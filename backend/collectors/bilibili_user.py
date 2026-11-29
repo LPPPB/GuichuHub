@@ -5,6 +5,7 @@ import html
 from collections import Counter
 from collectors.bilibili_auth import get_cookie_str, get_headers, get_user_info, safe_get_with_wbi
 from collectors.bilibili import parse_video_item, fetch_video_detail, KICHU_TIDS, _to_int_tid
+from services.collection_contracts import nonnegative_int
 from utils.scorer import calc_trend_score, get_trend_label
 
 CONTENT_TYPES = {
@@ -130,7 +131,7 @@ def _filter_and_dedup_videos(all_videos, recent_days=HOT_VIDEO_RECENT_DAYS):
     results = []
     for bvid, copies in grouped.items():
         # 保留播放量最高的副本作为主记录
-        best = max(copies, key=lambda x: x.get('views', 0))
+        best = max(copies, key=lambda x: (x.get('views', 0), not x.get('views_missing')))
         # 收集所有出现过的 (mid, name)：按 mid 成对去重（联合投稿显示全部作者）。
         # 修复前独立收集 up_names/up_mids 再 zip 配对，长度不一致时会静默截断
         # 丢作者甚至错位（同副本缺 name/mid 时两列表长度不同）。
@@ -761,7 +762,8 @@ def get_user_latest_videos(mid, count=5, strict=False):
         # UP空间API标题/简介含 HTML 实体（&amp; → &、&quot; → " 等），必须反转义
         title = html.unescape(v.get('title', ''))
         bvid = v.get('bvid', '')
-        play = v.get('play', 0)
+        observed_play = nonnegative_int(v.get('play'))
+        play = observed_play or 0
         review = v.get('review', 0)
         video_review = v.get('video_review', 0)
         favorites = v.get('favorites', 0)
@@ -797,6 +799,7 @@ def get_user_latest_videos(mid, count=5, strict=False):
             'tid': _to_int_tid(v.get('typeid', 0)),
             'tname': '',
             'views': play,
+            **({'views_missing': True} if observed_play is None else {}),
             'danmaku': video_review,
             'comments': review,
             'likes': likes_est,

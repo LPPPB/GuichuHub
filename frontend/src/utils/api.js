@@ -200,8 +200,8 @@ export const api = {
   getFollowerGrowth: (days = 7, limit = 10) =>
     request(`/up-trends/follower-growth?days=${days}&limit=${limit}`),
   // 高增速视频榜：追踪 UP 主视频中播放量增速最快的（跨批次快照对比）
-  getUpTrendsHotGrowth: (lookback = 14, limit = 10) =>
-    request(`/up-trends/hot-growth?lookback=${lookback}&limit=${limit}`),
+  getUpTrendsHotGrowth: (lookback = 14, limit = 10, sort = 'speed') =>
+    request(`/up-trends/hot-growth?lookback=${lookback}&limit=${limit}&sort=${encodeURIComponent(sort)}`),
   // UP追踪申请（访客提交 / 站长审核，方案C 多用户）
   searchUps: (keyword) => request(`/up-trends/search?keyword=${encodeURIComponent(keyword)}`),
   getObservationRoster: () => request('/up-trends/roster'),

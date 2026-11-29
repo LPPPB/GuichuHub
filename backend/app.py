@@ -2011,7 +2011,11 @@ def route_up_trends_hot_growth():
     from storage.video_snapshot_reader import get_hot_growth_videos
     lookback = request.args.get('lookback', 14, type=int)
     limit = request.args.get('limit', 10, type=int)
+    sort_by = request.args.get('sort', 'speed')
+    if sort_by not in ('speed', 'growth_views', 'growth_rate'):
+        return jsonify({'success': False, 'error': '无效的高增速视频排序方式'}), 400
     data = get_hot_growth_videos(
+        sort_by=sort_by,
         lookback_days=max(1, min(lookback, 90)),
         limit=max(1, min(limit, 30)),
     )

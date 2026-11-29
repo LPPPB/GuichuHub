@@ -321,3 +321,35 @@ def test_same_ts_conflicting_views_keeps_first(growth_db):
     assert len(items) == 1
     assert items[0]['obs_count'] == 2        # 同批次双字段只计一个点
     assert items[0]['growth_views'] == 1000  # 起点用先写入的 all_videos(1000) 而非 hot_videos(999)
+
+
+def test_modes_rank_all_candidates_before_limit(growth_db):
+    start = 1_000_000_000
+    regular = [_video(f'R{i}', '常规样本', 10000) for i in range(11)]
+    _seed_batch(start, [_video('LONG', '长间隔', 10000)])
+    _seed_batch(start + 9 * 3600, regular + [
+        _video('LOW', '低基数', 1), _video('ZERO', '零基数', 0),
+        dict(_video('MISSING', '缺测', 0), views_missing=True),
+        _video('NULL', '缺失', None),
+    ])
+    _seed_batch(start + 10 * 3600, [
+        dict(v, views=10200 + i) for i, v in enumerate(regular)
+    ] + [
+        _video('LONG', '长间隔', 11000), _video('LOW', '低基数', 51),
+        _video('ZERO', '零基数', 900), _video('MISSING', '缺测', 20000),
+        _video('NULL', '缺失', 20000), _video('SINGLE', '仅一次采样', 30000),
+    ])
+
+    speed = get_hot_growth_videos()
+    delta = get_hot_growth_videos(sort_by='growth_views')
+    rate = get_hot_growth_videos(sort_by='growth_rate')
+    assert len(speed) == len(delta) == len(rate) == 10
+    assert speed[0]['bvid'] == 'ZERO'
+    assert [v['bvid'] for v in delta[:2]] == ['LONG', 'ZERO']
+    assert delta[1]['growth_rate'] is None
+    assert rate[0]['bvid'] == 'LOW' and rate[0]['growth_rate'] == 5000
+    assert 'LOW' not in {v['bvid'] for v in delta}
+    assert 'ZERO' not in {v['bvid'] for v in rate}
+    for ranking, field in [(speed, 'speed'), (delta, 'growth_views'), (rate, 'growth_rate')]:
+        assert [v[field] for v in ranking] == sorted((v[field] for v in ranking), reverse=True)
+        assert not {'MISSING', 'NULL', 'SINGLE'} & {v['bvid'] for v in ranking}
