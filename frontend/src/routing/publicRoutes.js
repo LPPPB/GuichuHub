@@ -11,6 +11,8 @@ export const PUBLIC_ROUTES = [
   {tabId: 'up-trends', path: '/up-trends', title: 'UP 主动态', noindex: true},
 ]
 export function resolvePublicPath(pathname) {
+  if (/^\/rankings\/topics\/[a-z0-9-]+$/.test(pathname))
+    return {kind: 'page', route: routeForTab('topics')}
   const route = PUBLIC_ROUTES.find(route => route.path === pathname)
   if (route) return {kind: 'page', route}
   const canonical = PUBLIC_ROUTES.find(route => route.path !== '/' && `${route.path}/` === pathname)

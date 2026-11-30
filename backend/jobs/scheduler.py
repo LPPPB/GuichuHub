@@ -131,5 +131,8 @@ def setup_scheduler():
                       max_instances=1, coalesce=True)
     scheduler.add_job(preview_meme_cleanup, 'cron', hour=4, minute=20, id='meme_review_cleanup_preview', name='梗库过期数据统计',
                       max_instances=1, coalesce=True)
+    from services.topic_rankings import run_scheduled_topics
+    scheduler.add_job(run_scheduled_topics, 'interval', seconds=30, id='topic_rankings',
+                      name='专题榜发现及播放量更新', max_instances=1, coalesce=True)
     scheduler.start()
     return scheduler

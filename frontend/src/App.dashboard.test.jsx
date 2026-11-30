@@ -7,6 +7,7 @@ import App from './App'
 vi.mock('./utils/api', () => ({
   verifyAdminSilent: vi.fn().mockResolvedValue(false),
   api: {
+    topics: vi.fn().mockResolvedValue({success:true,data:[{id:'sifeng-music',name:'司凤版音乐',color:'#874555',focus:50}]}),
     getDashboard: vi.fn(),
     getFavorites: vi.fn().mockResolvedValue({ success: true, data: [] }),
     getAuthMe: vi.fn().mockResolvedValue({ success: true, data: { admin: false, user: null } }),
@@ -86,7 +87,7 @@ it('opens the same topic ranking from the dashboard card and sidebar', async () 
   expect(entry).toHaveAttribute('href', '/rankings/topics')
   expect(sidebarEntry).toHaveAttribute('href', '/rankings/topics')
   await user.click(entry)
-  expect(await screen.findByRole('heading', {level: 1, name: '司凤版音乐作品播放榜'})).toBeVisible()
-  expect(screen.getByRole('link', {name: /随安SuiAan/})).toHaveAttribute('href', 'https://www.bilibili.com/video/BV1faak6AEzm/')
+  expect(await screen.findByRole('heading', {level: 1, name: '专题榜'})).toBeVisible()
+  expect(screen.getByRole('link', {name: /司凤版音乐/})).toHaveAttribute('href', '/rankings/topics/sifeng-music')
   expect(screen.getByRole('link', {name: '专题榜', exact: true})).toHaveAttribute('aria-current', 'page')
 })

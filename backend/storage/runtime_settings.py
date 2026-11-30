@@ -34,6 +34,12 @@ def runtime_setting_version(name: str) -> int:
     return _state_repository.setting_version(name)
 
 
+def mutate_runtime_setting(name, initial, mutator):
+    if _state_repository is None:
+        raise RuntimeError("PostgreSQL state repository is not configured")
+    return _state_repository.mutate_setting(name, initial, mutator, int(time.time()))
+
+
 def save_runtime_setting(name: str, payload) -> None:
     if _state_repository is None:
         raise RuntimeError("PostgreSQL state repository is not configured")

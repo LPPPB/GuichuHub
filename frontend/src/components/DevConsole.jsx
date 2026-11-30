@@ -11,7 +11,10 @@ const DemoCenter = lazy(() => import('./DemoCenter'))
 const AdminAccountsPanel = lazy(() => import('./AdminAccountsPanel'))
 const ObservationAdmin = lazy(() => import('./ObservationAdmin'))
 
+const TopicAdmin = lazy(() => import('./TopicAdmin'))
+
 const MODULES = [
+  { id: 'topics', label: '专题榜管理', icon: Layers, desc: '关键词采集 · 封面设计 · 预览发布' },
   { id: 'review', label: '梗库审核', icon: Layers, desc: '每日审核 · 别名合并 · 采集种子词' },
   { id: 'observation', label: 'UP主观测', icon: Activity, desc: '观测名单 · 添加与停止申请 · 审核' },
   { id: 'admins', label: '管理员管理', icon: ShieldCheck, desc: 'B站账号管理员名单与采集账号' },
@@ -65,6 +68,7 @@ export default function DevConsole() {
         {/* 模块内容（全部挂载，hidden 切换） */}
         <Suspense fallback={<div className="text-sm text-slate-500 py-10 text-center">模块加载中...</div>}>
           {reviewVisited && <div className={module === 'review' ? '' : 'hidden'}><MemeReviewCenter initialTab={reviewTab} onRules={() => setModule('meme')} /></div>}
+          {module === 'topics' && <TopicAdmin />}
           {module === 'observation' && <ObservationAdmin />}
           <div className={module === 'admins' ? '' : 'hidden'}>
             <AdminAccountsPanel />

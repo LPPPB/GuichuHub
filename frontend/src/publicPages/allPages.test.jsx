@@ -17,7 +17,7 @@ const fields={
 }
 const sections=Object.fromEntries(Object.entries(fields).map(([tab,data])=>[tab,{status:'ready',content_version:tab,source_updated_at:null,data}]))
 it.each([
-  ['topics','随安SuiAan'],['dashboard','公开投稿样本'],['kichu-rank','公开投稿样本'],['memes','热梗样本'],['videos','公开投稿样本'],
+  ['topics','专题榜'],['dashboard','公开投稿样本'],['kichu-rank','公开投稿样本'],['memes','热梗样本'],['videos','公开投稿样本'],
   ['meme-materials','素材库样本'],['songs','曲目样本'],['materials','发掘样本'],['danmaku','高赞评论样本'],['up-trends','公开作者样本'],
 ])('publishes %s with meaningful content and one primary heading',async(tab,title)=>{
   const route=PUBLIC_ROUTES.find(r=>r.tabId===tab)

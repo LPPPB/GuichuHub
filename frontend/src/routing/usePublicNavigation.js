@@ -14,7 +14,8 @@ export function usePublicNavigation(initialTab, isAvailable=()=>true) {
     const route = routeForTab(tabId)
     if (!route && tabId !== 'dev') return
     if (route && !availability.current(tabId)) { window.location.assign(route.path); return }
-    if (route && window.location.pathname !== route.path) window.history.pushState({}, '', route.path)
+    if (route && (window.location.pathname !== route.path || window.location.search)) window.history.pushState({}, '', route.path)
+    if (route?.tabId === 'topics') window.dispatchEvent(new Event('popstate'))
     setActiveTab(tabId)
   }, [])
   useEffect(() => {

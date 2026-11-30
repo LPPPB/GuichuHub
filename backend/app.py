@@ -2089,6 +2089,8 @@ def route_up_trends():
 
 from routes.meme_review import register_meme_review_routes
 register_meme_review_routes(app, _require_admin, _request_actor)
+from routes.topic_rankings import register_topic_routes
+register_topic_routes(app, _require_admin)
 
 if __name__ == '__main__':
     setup_logging()

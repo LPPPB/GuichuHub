@@ -26,7 +26,10 @@ export function createPublicPageHandler({publisher,buildId}) {
         return send(503,'<h1>公开数据暂不可用</h1>',{'Retry-After':'15','X-Robots-Tag':'noindex'})
       }
     }
-    const page=publisher.snapshot().get(path)
+    const page=publisher.snapshot().get(resolved.route.path)
+    if (resolved.route.tabId === 'topics' && path !== resolved.route.path && page &&
+        !page.bootstrap?.sections?.topics?.data?.topics?.some(topic => topic.id === path.split('/').pop()))
+      return send(404,'<h1>专题不存在</h1>',{'X-Robots-Tag':'noindex'})
     if(!page)return send(503,'<h1>公开数据暂不可用</h1>',{'Retry-After':'60','X-Robots-Tag':'noindex'})
     if(['/', '/memes', '/meme-materials'].includes(path) &&
        Object.values(page.bootstrap?.sections || {}).some(section=>section.expires_at!=null && Date.now()>=section.expires_at*1000))

@@ -116,6 +116,10 @@ async function request(url, options = {}) {
 }
 
 export const api = {
+  topics: () => request('/topics'),
+  topic: id => request('/topics/' + encodeURIComponent(id)),
+  adminTopics: (id = '', method = 'GET', body) => request('/admin/topics' + (id ? '/' + encodeURIComponent(id) : ''),
+    {method, ...(body ? {body: JSON.stringify(body)} : {})}),
   getDashboard: () => request('/dashboard'),
   // 管理员登录（交互式：401 弹窗重试由 request() 内建处理）
   adminLogin: () => request('/auth/verify', { method: 'POST' }),

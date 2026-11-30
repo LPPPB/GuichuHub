@@ -4,7 +4,7 @@ import PublicLink, { PublicNavigationAvailability } from './routing/PublicLink'
 import PublicSnapshotTime from './publicPages/PublicSnapshotTime'
 import { api, verifyAdminSilent } from './utils/api'
 import Sidebar from './components/Sidebar'
-import TopicRanking from './components/TopicRanking'
+import TopicRanking, { TopicArt, useTopics } from './components/TopicRanking'
 import MemeCard from './components/MemeCard'
 import SongCard from './components/SongCard'
 import VideoCard from './components/VideoCard'
@@ -45,6 +45,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
   const isPublicTabAvailable = tab => tab === 'topics' || availableTabs.current.has(tab)
   const {activeTab, navigate: setActiveTab} = usePublicNavigation(initialTab, isPublicTabAvailable)
   const [data, setData] = useState(() => ({...EMPTY_DATA, ...initialData}))
+  const topicList = useTopics(initialData?.topics, activeTab === 'dashboard' || activeTab === 'topics')
   const [interactionQuality, setInteractionQuality] = useState([])
   const [tagHeat, setTagHeat] = useState([])
   const [risingWords, setRisingWords] = useState([])
@@ -349,7 +350,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
               </div>
             )}
 
-            {activeTab === 'topics' && <TopicRanking />}
+            {activeTab === 'topics' && <TopicRanking {...topicList} />}
             {loading && activeTab !== 'topics' && (
               <div className="flex items-center justify-center py-24">
                 <div className="flex flex-col items-center gap-4">
@@ -418,14 +419,9 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
 
                 <div className="lg:col-span-4 space-y-8">
                   <Section title="专题榜" icon={<Layers size={20} className="text-primary-500" />}>
-                    <PublicLink tabId="topics" onNavigate={setActiveTab} className="kb-card block p-5 hover:text-primary-500">
-                      <span className="inner flex items-center justify-between gap-3">
-                        <span>
-                          <strong className="block text-haze-50">司凤版音乐作品播放榜</strong>
-                          <span className="mt-1 block text-xs text-haze-400">按累计播放量查看已收录作品</span>
-                        </span>
-                        <ChevronRight size={18} aria-hidden="true" />
-                      </span>
+                    <PublicLink tabId="topics" onNavigate={setActiveTab} className="block">
+                      {topicList.topics?.[0] ? <TopicArt topic={topicList.topics[0]} compact /> :
+                        <span className="kb-card block p-4">进入专题大厅 →</span>}
                     </PublicLink>
                   </Section>
                   <Section title="热门BGM" icon={<Music size={20} className="text-primary-500" />}>
