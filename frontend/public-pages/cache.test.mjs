@@ -4,6 +4,7 @@ import * as fs from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createDiskCache } from './cache.mjs'
+import { PUBLIC_ROUTES } from '../src/routing/publicRoutes.js'
 const page={html:'<html>success</html>',etag:'"one"',bootstrap:{build_id:'build1'}}
 test('recovers only the committed generation after restart and ignores partial files',async t=>{
   const directory=await fs.mkdtemp(join(tmpdir(),'public-cache-'))
@@ -65,4 +66,13 @@ test('cleanup failure does not reject or undo a successfully committed page',asy
   await broken.commitBatch(new Map([['/',{...page,html:'third'}]]))
   assert.equal((await cache.load()).get('/').html,'third')
   assert.equal(warning.mock.callCount(),1)
+})
+
+test('persists and restores all registered public pages together', async t => {
+  const directory = await fs.mkdtemp(join(tmpdir(), 'public-cache-'))
+  t.after(() => fs.rm(directory, {recursive:true, force:true}))
+  const cache = createDiskCache({directory, buildId:'build1'})
+  const batch = new Map(PUBLIC_ROUTES.map(route => [route.path, page]))
+  await cache.commitBatch(batch)
+  assert.deepEqual(await cache.load(), batch)
 })

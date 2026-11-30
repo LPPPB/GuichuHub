@@ -32,12 +32,12 @@ export function createDiskCache({directory,buildId,io=fs}) {
         const payload=await io.readFile(join(base,'pages.json'),'utf8')
         if (sha(payload)!==manifest.sha256) return new Map()
         const rows=JSON.parse(payload)
-        if (!Array.isArray(rows) || rows.length>9 || rows.some(([path,value])=>!paths.has(path)||typeof value.html!=='string'||typeof value.etag!=='string')) return new Map()
+        if (!Array.isArray(rows) || rows.length>paths.size || rows.some(([path,value])=>!paths.has(path)||typeof value.html!=='string'||typeof value.etag!=='string')) return new Map()
         return new Map(rows)
       } catch { return new Map() }
     },
     async commitBatch(batch) {
-      if (!(batch instanceof Map) || batch.size>9 || [...batch.keys()].some(path=>!paths.has(path))) throw Error('Invalid public cache paths')
+      if (!(batch instanceof Map) || batch.size>paths.size || [...batch.keys()].some(path=>!paths.has(path))) throw Error('Invalid public cache paths')
       const payload=JSON.stringify([...batch])
       if (Buffer.byteLength(payload)>64*1024*1024) throw Error('Public cache too large')
       let previous=null
