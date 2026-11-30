@@ -17,7 +17,7 @@ summary 聚合：
   total_ups            ← COUNT(*) FROM up_obs WHERE ts=?
   total_views          ← SUM(views_30d)
   kichu_up_count       ← SUM(CASE WHEN kichu_count>0 THEN 1 ELSE 0 END)
-  active_up_count      ← SUM(CASE WHEN latest_pub_ts > now-7d THEN 1 ELSE 0 END)
+  active_up_count      ← SUM(CASE WHEN ts-7d < latest_pub_ts <= ts THEN 1 ELSE 0 END)
   up_details (全量)    ← up_obs JOIN ups（无 LIMIT）
 
 已知近似缺口（语义不同，不算错误）：
@@ -25,7 +25,6 @@ summary 聚合：
     属于视频维度聚合，up_obs 无视频级数据，用 video_count_30d 近似
   up_details.sign / following_count / latest_videos：V5 已补列解决
 """
-import time
 from storage.db import get_business_repository
 
 
@@ -98,9 +97,9 @@ def get_summary(ts, now=None):
 
     参数:
       ts: 批次时刻
-      now: 当前时刻（默认 time.time()），用于 active_up_count 的 7 天 cutoff
+      now: 可选统计截止时刻，默认使用该批次时刻
     """
-    now = now or int(time.time())
+    now = ts if now is None else now
     week_ago = now - 7 * 86400
     payloads = [row['payload'] for row in _repository().up_observation_rows(ts)]
     total_videos = sum(payload.get('recent_video_count') or 0 for payload in payloads)
@@ -115,7 +114,7 @@ def get_summary(ts, now=None):
         'avg_views_per_video': int(total_views / total_videos) if total_videos else 0,
         'kichu_up_count': sum(1 for payload in payloads if (payload.get('kichu_video_count') or 0) > 0),
         'kichu_video_count': kichu,
-        'active_up_count': sum(1 for payload in payloads if (payload.get('latest_pub_date') or 0) > week_ago),
+        'active_up_count': sum(1 for payload in payloads if max(week_ago, 0) < (payload.get('latest_pub_date') or 0) <= now),
     }
 
 

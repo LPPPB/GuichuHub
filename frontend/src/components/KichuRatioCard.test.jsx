@@ -39,71 +39,42 @@ function svgChart(option, width = 740) {
 }
 
 describe('鬼畜视频占比显示回归', () => {
-  it('折线、数字、面积渐变统一蓝色，不再残留粉色', () => {
+  it.each([280, 740])('宽度 %i 下曲线上没有常驻数字和逐点标记', width => {
     const option = cardOption(KichuRatioCard)
-    const chart = svgChart(option)
+    const chart = svgChart(option, width)
     try {
-      expect(labels(chart).length).toBeGreaterThan(0)
-      expect(labels(chart).every(label => label.color === '#00AEEC')).toBe(true)
-      const svg = chart.renderToSVGString()
-      expect(svg).toContain('stop-color="rgb(0,174,236)"')
-      expect(svg).not.toContain('#be185d')
+      expect(labels(chart)).toEqual([])
+      expect(option.series[0].showSymbol).toBe(false)
+      expect(option.series[0].markPoint.data[0].coord).toEqual([19, 42.1])
+      expect(chart.renderToSVGString()).toContain('stop-color="rgb(0,174,236)"')
+      expect(option.yAxis.max).toBe(60)
     } finally { chart.dispose() }
   })
 
-  it('窄屏减少拥挤标签，保留最新值，拉宽后恢复更多标签', () => {
-    const chart = svgChart(cardOption(KichuRatioCard), 1400)
-    try {
-      const wide = labels(chart)
-      chart.resize({ width: 280, height: 200 })
-      const narrow = labels(chart)
-      expect(narrow.length).toBeLessThan(wide.length)
-      expect(narrow.some(label => label.text === '42.1%')).toBe(true)
-      chart.resize({ width: 1400, height: 200 })
-      expect(labels(chart).length).toBe(wide.length)
-    } finally { chart.dispose() }
+  it('按北京时间分日，保留当天最后一个有效样本和对应的分子分母', () => {
+    const midnight = Date.parse('2026-11-30T00:00:00+08:00') / 1000
+    const sample = (offset, count) => ({ created_at: midnight + offset, analysis: {
+      summary: { total_ups: 10, total_videos: 100, kichu_video_count: count },
+    } })
+    const data = [sample(-1, 25), sample(300, 40), sample(0, 32), sample(600, null)]
+    const option = cardOption(KichuRatioCard, data)
+    expect(option.xAxis.data).toEqual(['11-29', '11-30'])
+    expect(option.series[0].data).toEqual([25, 40])
+    expect(option.tooltip.formatter([{ dataIndex: 1 }])).toContain('40 / 100')
   })
 
-  it('最新点与历史点同高度且互相挤占时仍优先保留最新值', () => {
-    const sameLevel = batches.map(batch => ({ ...batch,
-      analysis: { summary: { ...batch.analysis.summary, kichu_video_count: 554 } },
-    }))
-    const chart = svgChart(cardOption(KichuRatioCard, sameLevel), 180)
-    try {
-      const lastX = chart.convertToPixel({ xAxisIndex: 0 }, 19)
-      const doc = new JSDOM(chart.renderToSVGString(), { contentType: 'image/svg+xml' }).window.document
-      const visible = [...doc.querySelectorAll('text')].filter(node => node.style.fontWeight === '600')
-      expect(visible.length).toBeLessThan(20)
-      expect(visible.some(node => node.textContent === '55.4%' &&
-        Math.abs(Number(node.getAttribute('transform')?.match(/translate\(([-\d.]+)/)?.[1]) - lastX) < 0.01)).toBe(true)
-    } finally { chart.dispose() }
+  it('同一天多批只显示最新占比，真实零占比保留', () => {
+    const data = [batches[0], { ...batches[0], created_at: batches[0].created_at + 1,
+      analysis: { summary: { total_ups: 10, total_videos: 20, kichu_video_count: 0 } } }]
+    const html = renderToStaticMarkup(<KichuRatioCard batches={data} />)
+    expect(html).toContain('0.0%')
+    expect(html).toContain('至少需要两天')
+    expect(cardOption(KichuRatioCard, data)).toBeNull()
   })
 
-  it('相邻点高低交错时也为浏览器实际字体高度留出避让空间', () => {
-    const ratios = [55.2,55.4,59.4,59.3,62,54,53.5,45.8,45.8,45.8,48.1,52.9,55.3,53.1,46.3,47.2,49,42,41.5,41]
-    const data = batches.map((batch, index) => ({ ...batch,
-      analysis: { summary: { ...batch.analysis.summary, kichu_video_count: ratios[index] * 10 } },
-    }))
-    const chart = svgChart(cardOption(KichuRatioCard, data), 326)
-    try {
-      const doc = new JSDOM(chart.renderToSVGString(), { contentType: 'image/svg+xml' }).window.document
-      const boxes = [...doc.querySelectorAll('text')].filter(node => node.style.fontWeight === '600').map(node => {
-        const [, x, y] = node.getAttribute('transform').match(/translate\(([-\d.]+) ([-\d.]+)\)/)
-        // Measured browser bounds for this 11px bold font: 15px tall;
-        // decimal percentages <=35.5px wide, integer percentages <=25.6px.
-        return { x: Number(x), y: Number(y), width: node.textContent.includes('.') ? 35.5 : 25.6 }
-      })
-      const overlaps = boxes.flatMap((a, i) => boxes.slice(i + 1).filter(b =>
-        Math.abs(a.x - b.x) < (a.width + b.width) / 2 && Math.abs(a.y - b.y) < 15))
-      expect(overlaps).toEqual([])
-    } finally { chart.dispose() }
-  })
-
-  it('避让不丢失历史数据或悬停明细，也不改变活跃UP图', () => {
-    const option = cardOption(KichuRatioCard)
-    expect(option.series[0].data).toHaveLength(20)
-    expect(option.tooltip.formatter([{ dataIndex: 0 }])).toContain('55.4%')
-    expect(option.tooltip.formatter([{ dataIndex: 0 }])).toContain('554 / 1000')
-    expect(cardOption(ActiveUpCard).series[0].labelLayout).toBeUndefined()
+  it('活跃人数缺失保留断点，真实零值正常绘制', () => {
+    const data = [null, 0, 5].map((count, i) => ({ ...batches[i],
+      analysis: { summary: { total_ups: 10, active_up_count: count } } }))
+    expect(cardOption(ActiveUpCard, data).series[0].data).toEqual([null, 0, 5])
   })
 })

@@ -112,23 +112,24 @@ function useBatchData(batches) {
   const activeData = useMemo(() => {
     return validBatches.map((s) => ({
       date: formatDate(s.created_at),
-      count: s.analysis?.summary?.active_up_count || 0,
+      count: s.analysis.summary.active_up_count ?? null,
     }))
   }, [validBatches])
 
   // 鬼畜视频占比
   const kichuRatioData = useMemo(() => {
-    return validBatches.map((s) => {
-      const sum = s.analysis?.summary || {}
-      const kichu = sum.kichu_video_count || 0
-      const total = sum.total_videos || 1
-      return {
-        date: formatDate(s.created_at),
-        ratio: total > 0 ? kichu / total : 0,
-        kichu,
-        total,
+    const days = new Map()
+    for (const batch of validBatches) {
+      const { total_videos: total, kichu_video_count: kichu } = batch.analysis.summary
+      if (!(total > 0) || !Number.isInteger(kichu) || kichu < 0 || kichu > total) continue
+      const ts = Number(batch.created_at)
+      if (!Number.isFinite(ts) || ts <= 0) continue
+      const day = new Date((ts + 8 * 3600) * 1000).toISOString().slice(0, 10)
+      if (!days.has(day) || ts >= days.get(day).ts) {
+        days.set(day, { ts, date: day.slice(5), ratio: kichu / total, kichu, total })
       }
-    })
+    }
+    return [...days.values()].sort((a, b) => a.ts - b.ts)
   }, [validBatches])
   const latestKichu = kichuRatioData.length > 0 ? kichuRatioData[kichuRatioData.length - 1] : { ratio: 0, kichu: 0, total: 0 }
   const kichuPct = (latestKichu.ratio * 100).toFixed(1)
@@ -931,21 +932,18 @@ export function ActiveUpCard({ batches = [] }) {
 // 卡片3：鬼畜视频占比（比例条 + 趋势折线）
 // ════════════════════════════════════════════════════════════════════
 export function KichuRatioCard({ batches = [] }) {
-  const { kichuRatioData, latestKichu, kichuPct, singleMode } = useBatchData(batches)
-
-  // 鬼畜占比 Y 轴自动缩放：占比波动（如 25%→45%）从 0 起偏平，取 [min-5%, max+5%] 放大变化
-  const ratioMin = Math.max(0, Math.min(...kichuRatioData.map(d => d.ratio * 100), 0) - 5)
-  const ratioMax = Math.max(1, Math.max(...kichuRatioData.map(d => d.ratio * 100), 1) + 5)
+  const { kichuRatioData, latestKichu, kichuPct } = useBatchData(batches)
+  const ratioMax = Math.max(10, Math.ceil(Math.max(...kichuRatioData.map(d => d.ratio * 100)) / 10) * 10)
 
   const kichuOption = useMemo(() => (
     kichuRatioData.length >= 2 ? buildLineTrendOption({
       data: kichuRatioData.map(d => ({ date: d.date, value: +(d.ratio * 100).toFixed(1) })),
       color: '#00AEEC',
       startColor: 'rgba(0,174,236,0.2)',
-      yMin: ratioMin,
+      yMin: 0,
       yMax: ratioMax,
       labelColor: '#00AEEC',
-      hideOverlappingLabels: true,
+      showPointLabels: false,
       yLabelFmt: (v) => v + '%',
       // series label formatter 收到的是 params 对象，需取 .value
       labelFmt: (p) => p.value + '%',
@@ -961,14 +959,12 @@ export function KichuRatioCard({ batches = [] }) {
           <div style="font-size:10px;color:#94a3b8;margin-top:2px">鬼畜 ${d.kichu} / ${d.total} 个视频</div>`
       },
     }) : null
-  ), [kichuRatioData, ratioMin, ratioMax])
+  ), [kichuRatioData, ratioMax])
 
   return (
-    <ChartCard icon={Sparkles} iconColor="text-primary-500" title="鬼畜视频占比" note={singleMode ? '需要至少2次分析才能展示趋势' : null}>
-      {singleMode ? (
-        <div className="flex items-center justify-center py-8 text-slate-400 text-sm">
-          需要至少2次分析才能展示趋势
-        </div>
+    <ChartCard icon={Sparkles} iconColor="text-primary-500" title="鬼畜视频占比">
+      {kichuRatioData.length === 0 ? (
+        <div className="py-8 text-center text-sm text-slate-400">暂无有效的视频占比数据</div>
       ) : (
         <div className="space-y-3">
           {/* 双段比例条：鬼畜（蓝） + 非鬼畜（灰） */}
@@ -982,12 +978,12 @@ export function KichuRatioCard({ batches = [] }) {
             <div className="w-full h-4 bg-slate-100 rounded-full overflow-hidden flex">
               <div
                 className="h-full bg-gradient-to-r from-primary-400 to-primary-500 transition-all duration-500"
-                style={{ width: `${Math.max(1, latestKichu.ratio * 100)}%` }}
+                style={{ width: `${latestKichu.ratio * 100}%` }}
               />
               {latestKichu.ratio < 1 && (
                 <div
                   className="h-full bg-slate-200 transition-all duration-500"
-                  style={{ width: `${Math.max(1, (1 - latestKichu.ratio) * 100)}%` }}
+                  style={{ width: `${(1 - latestKichu.ratio) * 100}%` }}
                 />
               )}
             </div>
@@ -1009,10 +1005,10 @@ export function KichuRatioCard({ batches = [] }) {
             <div className="flex items-center justify-end mb-1 pr-1">
               <span className="text-[10px] text-slate-400 flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded-sm inline-block" style={{ background: '#00AEEC' }} />
-                鬼畜视频占比
+                每日最后一次有效观测（北京时间）
               </span>
             </div>
-            <EChart option={kichuOption} height={200} />
+            {kichuOption ? <EChart option={kichuOption} height={200} /> : <p className="text-center text-xs text-slate-400">至少需要两天的观测才能展示趋势</p>}
           </div>
         </div>
       )}
@@ -1048,7 +1044,7 @@ export function PlayRankingChangeCard({ batches = [] }) {
 
 // ── 折线趋势 option 工厂：折线类图表共用，避免配置重复 ─────────────
 // 统一风格：平滑曲线 + 渐变面积 + 逐点数值标签 + 末点强调 + axis tooltip
-function buildLineTrendOption({ data, color, startColor, yMin, yMax, labelColor, yLabelFmt, labelFmt, tooltipFormatter, hideOverlappingLabels = false }) {
+function buildLineTrendOption({ data, color, startColor, yMin, yMax, labelColor, yLabelFmt, labelFmt, tooltipFormatter, showPointLabels = true }) {
   if (!data || data.length < 2) return null
   return {
     grid: { left: 42, right: 30, top: 26, bottom: 22 },
@@ -1082,23 +1078,16 @@ function buildLineTrendOption({ data, color, startColor, yMin, yMax, labelColor,
       symbolSize: (value, params) => (params.dataIndex === data.length - 1 ? 7 : 5),
       itemStyle: { color },
       lineStyle: { width: 2, color },
+      showSymbol: showPointLabels,
       label: {
-        show: true,
+        show: showPointLabels,
         position: 'top',
         distance: 8,
         fontSize: 11,
         fontWeight: 600,
         color: labelColor,
         formatter: labelFmt,
-        // 字体实测高度可能高于图表的测量值，留少量安全间距。
-        ...(hideOverlappingLabels ? { padding: [2, 3], backgroundColor: 'transparent' } : {}),
       },
-      // 按实际标签包围盒避让，resize 后重新计算。末点符号较大，
-      // ECharts 按符号面积排序避让，优先保留最新数值。
-      ...(hideOverlappingLabels ? {
-        showAllSymbol: true,
-        labelLayout: { hideOverlap: true },
-      } : {}),
       areaStyle: {
         color: {
           type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
@@ -1111,7 +1100,7 @@ function buildLineTrendOption({ data, color, startColor, yMin, yMax, labelColor,
       // 末点强调：外圈描边圆环
       markPoint: {
         symbol: 'circle',
-        symbolSize: 16,
+        symbolSize: showPointLabels ? 16 : 7,
         itemStyle: { color: 'rgba(255,255,255,0.01)', borderColor: color, borderWidth: 1.5 },
         label: { show: false },
         data: [{ coord: [data.length - 1, data[data.length - 1].value] }],
