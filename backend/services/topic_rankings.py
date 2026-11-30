@@ -151,9 +151,20 @@ def collect(t, search, detail, now):
 
 
 def run_scheduled_topics():
-    from jobs.collection_lock import get_collection_lock
     now = int(time.time())
     if not any(not t['paused'] and t['due'] <= now for t in catalog().values()):
+        return
+    try:
+        from jobs.collection_lock import get_collection_lock
+    except ModuleNotFoundError as exc:
+        if exc.name != 'jobs.collection_lock':
+            raise
+        from jobs.crawl_jobs import _crawl_lock, try_acquire_lock
+        if try_acquire_lock():
+            try:
+                run_due_topics()
+            finally:
+                _crawl_lock.release()
         return
     guard = get_collection_lock().try_acquire(trigger='topic-rankings')
     if guard is not None:
