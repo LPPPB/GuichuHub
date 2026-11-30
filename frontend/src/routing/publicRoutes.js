@@ -1,6 +1,7 @@
 export const PUBLIC_ROUTES = [
   {tabId: 'dashboard', path: '/', title: 'GuichuHub · B站鬼畜创作灵感看板'},
   {tabId: 'kichu-rank', path: '/rankings/kichu', title: '鬼畜区排行榜'},
+  {tabId: 'topics', path: '/rankings/topics', title: '专题榜'},
   {tabId: 'memes', path: '/memes', title: '热梗'},
   {tabId: 'videos', path: '/rankings/potential', title: '潜力视频'},
   {tabId: 'meme-materials', path: '/meme-materials', title: '梗素材库'},

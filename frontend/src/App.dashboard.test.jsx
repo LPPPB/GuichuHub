@@ -75,3 +75,18 @@ it('keeps unknown metrics distinct from zero in a short ranking', async () => {
   expect(summary.getByText('0.0%')).toBeVisible()
   expect(summary.getAllByRole('link', { name: /^摘要测试视频/ })).toHaveLength(2)
 })
+
+it('opens the same topic ranking from the dashboard card and sidebar', async () => {
+  window.history.replaceState({}, '', '/')
+  const user = userEvent.setup()
+  render(<App />)
+  const section = (await screen.findByRole('heading', { name: '专题榜' })).closest('section')
+  const entry = within(section).getByRole('link')
+  const sidebarEntry = screen.getByRole('link', { name: '专题榜', exact: true })
+  expect(entry).toHaveAttribute('href', '/rankings/topics')
+  expect(sidebarEntry).toHaveAttribute('href', '/rankings/topics')
+  await user.click(entry)
+  expect(await screen.findByRole('heading', {level: 1, name: '司凤版音乐作品播放榜'})).toBeVisible()
+  expect(screen.getByRole('link', {name: /随安SuiAan/})).toHaveAttribute('href', 'https://www.bilibili.com/video/BV1faak6AEzm/')
+  expect(screen.getByRole('link', {name: '专题榜', exact: true})).toHaveAttribute('aria-current', 'page')
+})

@@ -19,7 +19,10 @@ const publisher=createPublisher({
       if(size>2*1024*1024)throw Error('Public export too large')
       chunks.push(chunk)
     }
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    const snapshot = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    // The curated chart ships with the frontend and changes with its build.
+    snapshot.sections.topics = {status: 'ready', content_version: buildId, source_updated_at: null, data: {}}
+    return snapshot
   },
 })
 const server=createServer(createPublicPageHandler({publisher,buildId}))
