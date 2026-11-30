@@ -1198,7 +1198,7 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
                           <p className="text-[10px] text-slate-400 truncate" title={authorStr}>{authorStr}</p>
                           {newRelease && <span className="text-[10px] text-primary-600">观测时发布未满 24 小时</span>}
                         </div>
-                        <div className="col-start-3 min-w-0 sm:w-36 sm:shrink-0">
+                        <div className="col-span-full min-w-0 sm:basis-[40%] sm:shrink-0 lg:basis-[46%]">
                           <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                             <span className="text-xs font-bold text-green-600 tabular-nums">{byRate ? rateStr : deltaStr}</span>
                             <span className="text-[10px] text-slate-400 tabular-nums"
