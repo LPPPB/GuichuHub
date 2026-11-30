@@ -2,6 +2,8 @@
 
 import time
 
+import config
+
 DEFAULT_CONFIG = {}
 REQUESTS_PENDING_LIMIT = 50
 REQUESTS_PROCESSED_KEEP = 100
@@ -98,6 +100,7 @@ def add_up_request(mid, snapshot, reason, visitor_id, request_type="add"):
             pending_limit=REQUESTS_PENDING_LIMIT,
             daily_limit=REQUESTS_DAILY_LIMIT,
             pool_limit=TRACK_POOL_LIMIT,
+            notify_reviewer=bool(config.UP_OBSERVATION_MAIL_TO),
         )
     except (TypeError, ValueError) as exc:
         return None, str(exc)
