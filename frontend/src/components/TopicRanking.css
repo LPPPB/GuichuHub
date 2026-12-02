@@ -1,0 +1,11 @@
+.topic-art{position:relative;display:block;isolation:isolate;overflow:hidden;border-radius:16px;aspect-ratio:3/1;background:linear-gradient(115deg,#17182c,var(--topic-color));color:white}
+.topic-art img{width:100%;height:100%;object-fit:cover}
+.topic-art::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(15,12,25,.82),transparent 70%);z-index:1}
+.topic-record{position:absolute;right:5%;top:-40%;width:52%;aspect-ratio:1;border-radius:50%;background:repeating-radial-gradient(circle,#191725 0 4%,#414053 4.5% 5%);display:grid;place-items:center;transform:rotate(-18deg);box-shadow:-15px 15px 0 #ffffff12}
+.topic-record svg{width:38%;height:38%;color:var(--topic-color);background:#fcdec6;border-radius:50%;padding:5%}
+.topic-caption{position:absolute;left:5%;right:5%;bottom:10%;z-index:2;display:grid;gap:.25rem;text-shadow:0 1px 6px #0008}
+.topic-caption strong{font-size:clamp(1.4rem,4vw,3rem);line-height:1.18}.topic-caption>span{font-size:.92rem}
+.topic-art-small{aspect-ratio:2.75/1}.topic-art-small strong{font-size:1.15rem}
+.topic-controls{display:flex;justify-content:flex-end;align-items:center;gap:.8rem;margin-top:.5rem}
+.topic-controls button{padding:.35rem;border-radius:50%;border:1px solid currentColor}
+@media(max-width:640px){.topic-art{aspect-ratio:2/1}}

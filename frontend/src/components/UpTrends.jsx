@@ -112,7 +112,11 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
   const [calendarTimeline, setCalendarTimeline] = useState([])  // 最近60个自然日（含零值日期）
   const [publishHabits, setPublishHabits] = useState(null)      // { hourly: [], weekly: [], meta: {} }
   const [followerGrowth, setFollowerGrowth] = useState([])       // 涨粉榜（up_obs 粉丝时序）
-  const [hotGrowth, setHotGrowth] = useState([])                 // 高增速视频榜（video_obs_snapshot 跨批次播放增速）
+  const [growthSort, setGrowthSort] = useState('growth_views')
+  const [hotGrowth, setHotGrowth] = useState(null)
+  const [growthError, setGrowthError] = useState(false)
+  const byRate = growthSort === 'growth_rate'
+
 
   // ─── Size Morph 展开态：同排互斥 + Esc / 空白关闭 ───
   const [expandedCard, setExpandedCard] = useState(null)
@@ -167,11 +171,17 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
   // ─── Fetch hot growth videos (跨批次播放量增速最快的视频) ───
   useEffect(() => {
     let cancelled = false
-    api.getUpTrendsHotGrowth(14, 10)
-      .then((res) => { if (!cancelled && res.success) setHotGrowth(res.data || []) })
-      .catch(() => {})
+    setHotGrowth(null)
+    setGrowthError(false)
+    api.getUpTrendsHotGrowth(14, 10, growthSort)
+      .then((res) => {
+        if (cancelled) return
+        if (res.success) setHotGrowth(res.data || [])
+        else setGrowthError(true)
+      })
+      .catch(() => { if (!cancelled) setGrowthError(true) })
     return () => { cancelled = true }
-  }, [history])
+  }, [history, growthSort])
 
   // ─── 最近 60 个自然日：日历为唯一主数据源，零投稿日期由后端补齐 ───
   const loadCalendarTimeline = useCallback(async () => {
@@ -1128,13 +1138,29 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
 
             {/* 高增速视频 TOP 10（横向列表 + 增速条，区别于热门TOP10 网格卡片） */}
             <div className="bg-white rounded-xl border border-slate-200 p-5">
-              <h3 className="text-lg font-bold text-slate-800 mb-1 flex items-center gap-2">
-                <Rocket className="text-primary-500" size={20} /> 高增速视频 TOP 10
-                <span className="text-xs font-normal text-slate-400 ml-1">最近分析间隔 · 按每小时新增播放</span>
-              </h3>
-              <p className="text-xs text-slate-400 mb-3">播放量增速最快的视频——新作发布即猛涨是选题风向标，增速条越长代表近期涨得越猛</p>
-              {hotGrowth.length === 0 ? (
-                <p className="text-sm text-slate-400 text-center py-4">暂无增速数据（需至少 2 个分析批次）</p>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                  <Rocket className="text-primary-500" size={20} /> 高增速视频 TOP 10
+                </h3>
+                <div role="group" aria-label="高增速视频排序" className="inline-flex rounded-lg bg-slate-100 p-1">
+                  {[['growth_views', '播放增量'], ['growth_rate', '增长率']].map(([key, label]) => (
+                    <button type="button" key={key} aria-pressed={growthSort === key}
+                      onClick={() => setGrowthSort(key)}
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium ${growthSort === key ? 'bg-white text-primary-600 shadow-sm' : 'text-slate-500'}`}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="text-xs text-slate-500 mb-3">
+                近 14 天内，比较每条视频最近两次相隔至少 1 小时的有效观测。
+                {byRate ? '按新增播放 ÷ 期初播放排序，期初为零时无法计算。' : '按观测间隔内新增的播放量排序。'}
+                条长相对于本榜第一名。
+              </p>
+              {growthError || !hotGrowth || hotGrowth.length === 0 ? (
+                <p role="status" className="text-sm text-slate-400 text-center py-4">
+                  {growthError ? '榜单加载失败' : !hotGrowth ? '正在加载榜单…' : '暂无符合当前排序条件的增长样本'}
+                </p>
               ) : (
                 <div className="space-y-1">
                   {hotGrowth.map((v, i) => {
@@ -1146,12 +1172,13 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
                     const extraCount = Math.max(0, authors.length - 2)
                     const authorStr = showAuthors.map(a => a.name).join(' / ') + (extraCount > 0 ? ` 等${extraCount + 2}人` : '')
                     const coverUrl = v.cover ? `/api/proxy/image?url=${encodeURIComponent(v.cover)}` : ''
-                    // 增速条长度：相对榜首速度的比例（最低 3% 保证可见）
-                    const speedPct = Math.max((v.speed / (hotGrowth[0]?.speed || 1)) * 100, 3)
-                    const rateStr = v.growth_rate != null ? `+${v.growth_rate}%` : ''
+                    const barPct = v[growthSort] / hotGrowth[0][growthSort] * 100
+                    const rateStr = v.growth_rate == null ? '增长率 —' : v.growth_rate < 0.1 ? '<0.1%' : `+${Number(v.growth_rate.toFixed(1))}%`
+                    const deltaStr = `+${formatNumber(v.growth_views)}`
+                    const newRelease = v.pub_date > 0 && v.pub_date <= v.latest_ts && v.latest_ts - v.pub_date <= 86400
                     return (
                       <a key={v.bvid} href={v.url} target="_blank" rel="noopener noreferrer"
-                        className="group flex items-center gap-3 p-2 rounded-lg hover:bg-slate-50 transition-colors">
+                        className="group grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 sm:flex sm:gap-3 p-2 rounded-lg hover:bg-slate-50 transition-colors">
                         <span className={`w-6 h-6 shrink-0 rounded-md flex items-center justify-center text-xs font-bold ${
                           isTop3
                             ? 'bg-gradient-to-br from-primary-500 to-bili-dark text-white'
@@ -1169,18 +1196,20 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
                             {v.title}
                           </p>
                           <p className="text-[10px] text-slate-400 truncate" title={authorStr}>{authorStr}</p>
+                          {newRelease && <span className="text-[10px] text-primary-600">观测时发布未满 24 小时</span>}
                         </div>
-                        <div className="w-44 shrink-0">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="text-xs font-bold text-green-600 tabular-nums">+{formatNumber(v.growth_views)}</span>
+                        <div className="col-span-full min-w-0 sm:basis-[40%] sm:shrink-0 lg:basis-[46%]">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                            <span className="text-xs font-bold text-green-600 tabular-nums">{byRate ? rateStr : deltaStr}</span>
                             <span className="text-[10px] text-slate-400 tabular-nums"
                               title={`近 ${v.hours} 小时新增 ${formatNumber(v.growth_views)} 播放`}>
-                              {rateStr}{rateStr && ' · '}{formatNumber(v.speed)}/时
+                              {byRate ? deltaStr + ' 播放' : rateStr} · {formatNumber(v.speed)}/时
                             </span>
                           </div>
+                          <p className="text-[10px] text-slate-500">期初 {formatNumber(v.prev_views)} · {v.hours} 小时</p>
                           <div className="h-1.5 bg-slate-100 rounded-full mt-1 overflow-hidden">
                             <div className="h-full rounded-full bg-gradient-to-r from-green-400 to-emerald-500 transition-all duration-500"
-                              style={{ width: `${speedPct}%` }} />
+                              style={{ width: `${barPct}%` }} />
                           </div>
                         </div>
                       </a>

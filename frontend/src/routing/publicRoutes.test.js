@@ -4,7 +4,7 @@ import { PUBLIC_ROUTES, resolvePublicPath } from './publicRoutes'
 describe('public destinations', () => {
   it.each([
     ['/', 'dashboard'], ['/rankings/kichu', 'kichu-rank'], ['/memes', 'memes'],
-    ['/rankings/potential', 'videos'], ['/meme-materials', 'meme-materials'],
+    ['/rankings/potential', 'videos'], ['/rankings/topics', 'topics'], ['/meme-materials', 'meme-materials'],
     ['/bgm', 'songs'], ['/materials', 'materials'], ['/insights/discussion', 'danmaku'], ['/up-trends', 'up-trends'],
   ])('opens %s as %s', (path, tabId) => {
     expect(resolvePublicPath(path).route.tabId).toBe(tabId)
@@ -14,6 +14,6 @@ describe('public destinations', () => {
     for (const path of ['/unknown', '/dev', '//memes', '/rankings%2fkichu', '/memes//', '/%6demes']) {
       expect(resolvePublicPath(path).kind).toBe('not-found')
     }
-    expect(PUBLIC_ROUTES).toHaveLength(9)
+    expect(PUBLIC_ROUTES).toHaveLength(10)
   })
 })

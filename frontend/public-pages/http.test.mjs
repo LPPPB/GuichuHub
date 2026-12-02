@@ -10,7 +10,14 @@ async function server(t, pages=new Map(PUBLIC_ROUTES.map(r=>[r.path,{html:`<h1>$
   t.after(()=>new Promise(resolve=>{instance.closeAllConnections();instance.close(resolve)}))
   return `http://127.0.0.1:${instance.address().port}`
 }
-test('nine exact pages, HEAD, conditional and query requests share cached documents',async t=>{
+test('public topic detail deep links resolve only for published topics',async t=>{
+  const page={html:'<h1>专题榜</h1>',etag:'"topics"',bootstrap:{sections:{topics:{data:{topics:[{id:'sifeng-music'}]}}}}}
+  const base=await server(t,new Map([['/rankings/topics',page]]))
+  assert.equal((await fetch(base+'/rankings/topics/sifeng-music')).status,200)
+  assert.equal((await fetch(base+'/rankings/topics/private-topic')).status,404)
+})
+
+test('exact pages, HEAD, conditional and query requests share cached documents',async t=>{
   const base=await server(t)
   for(const route of PUBLIC_ROUTES) {
     const response=await fetch(base+route.path+'?tracking=1')

@@ -257,4 +257,10 @@ def load_public_pages() -> dict:
         up_analysis = load_analysis()
     except Exception:
         up_analysis = None
-    return build_public_sections(dashboard, up_analysis)
+    result = build_public_sections(dashboard, up_analysis)
+    from services.topic_rankings import public_topics
+    try:
+        result['sections']['topics'] = _section({'topics': public_topics()})
+    except Exception:
+        result['sections']['topics'] = _unavailable()
+    return result

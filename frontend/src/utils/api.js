@@ -116,6 +116,10 @@ async function request(url, options = {}) {
 }
 
 export const api = {
+  topics: () => request('/topics'),
+  topic: id => request('/topics/' + encodeURIComponent(id)),
+  adminTopics: (id = '', method = 'GET', body) => request('/admin/topics' + (id ? '/' + encodeURIComponent(id) : ''),
+    {method, ...(body ? {body: JSON.stringify(body)} : {})}),
   getDashboard: () => request('/dashboard'),
   // 管理员登录（交互式：401 弹窗重试由 request() 内建处理）
   adminLogin: () => request('/auth/verify', { method: 'POST' }),
@@ -200,8 +204,8 @@ export const api = {
   getFollowerGrowth: (days = 7, limit = 10) =>
     request(`/up-trends/follower-growth?days=${days}&limit=${limit}`),
   // 高增速视频榜：追踪 UP 主视频中播放量增速最快的（跨批次快照对比）
-  getUpTrendsHotGrowth: (lookback = 14, limit = 10) =>
-    request(`/up-trends/hot-growth?lookback=${lookback}&limit=${limit}`),
+  getUpTrendsHotGrowth: (lookback = 14, limit = 10, sort = 'speed') =>
+    request(`/up-trends/hot-growth?lookback=${lookback}&limit=${limit}&sort=${encodeURIComponent(sort)}`),
   // UP追踪申请（访客提交 / 站长审核，方案C 多用户）
   searchUps: (keyword) => request(`/up-trends/search?keyword=${encodeURIComponent(keyword)}`),
   getObservationRoster: () => request('/up-trends/roster'),

@@ -4,6 +4,7 @@ import PublicLink, { PublicNavigationAvailability } from './routing/PublicLink'
 import PublicSnapshotTime from './publicPages/PublicSnapshotTime'
 import { api, verifyAdminSilent } from './utils/api'
 import Sidebar from './components/Sidebar'
+import TopicRanking, { TopicArt, useTopics } from './components/TopicRanking'
 import MemeCard from './components/MemeCard'
 import SongCard from './components/SongCard'
 import VideoCard from './components/VideoCard'
@@ -41,9 +42,10 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
     ? [initialTab, ...Object.entries(PUBLIC_FIELDS).filter(([,field])=>Array.isArray(initialData[field])).map(([tab])=>tab),
        ...(initialAux?.sections?.['up-trends'] ? ['up-trends'] : [])]
     : ['dashboard','up-trends',...Object.keys(PUBLIC_FIELDS)]))
-  const isPublicTabAvailable = tab => availableTabs.current.has(tab)
+  const isPublicTabAvailable = tab => tab === 'topics' || availableTabs.current.has(tab)
   const {activeTab, navigate: setActiveTab} = usePublicNavigation(initialTab, isPublicTabAvailable)
   const [data, setData] = useState(() => ({...EMPTY_DATA, ...initialData}))
+  const topicList = useTopics(initialData?.topics, activeTab === 'dashboard' || activeTab === 'topics')
   const [interactionQuality, setInteractionQuality] = useState([])
   const [tagHeat, setTagHeat] = useState([])
   const [risingWords, setRisingWords] = useState([])
@@ -283,6 +285,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
       id: 'group-trends', label: '内容趋势', icon: LineChart,
       tabs: [
         { id: 'kichu-rank', label: '鬼畜榜', icon: Trophy },
+        { id: 'topics', label: '专题榜', icon: Layers },
         { id: 'memes', label: '热梗', icon: Flame },
         { id: 'videos', label: '潜力视频', icon: Zap },
       ],
@@ -347,7 +350,8 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
               </div>
             )}
 
-            {loading && (
+            {activeTab === 'topics' && <TopicRanking {...topicList} />}
+            {loading && activeTab !== 'topics' && (
               <div className="flex items-center justify-center py-24">
                 <div className="flex flex-col items-center gap-4">
                   <div className="w-9 h-9 border-[3px] border-primary-500 border-t-transparent rounded-full animate-spin" />
@@ -414,6 +418,12 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
                 </div>
 
                 <div className="lg:col-span-4 space-y-8">
+                  <Section title="专题榜" icon={<Layers size={20} className="text-primary-500" />}>
+                    <PublicLink tabId="topics" onNavigate={setActiveTab} className="block">
+                      {topicList.topics?.[0] ? <TopicArt topic={topicList.topics[0]} compact /> :
+                        <span className="kb-card block p-4">进入专题大厅 →</span>}
+                    </PublicLink>
+                  </Section>
                   <Section title="热门BGM" icon={<Music size={20} className="text-primary-500" />}>
                     <div className="kb-card overflow-hidden">
                       <div className="inner divide-y divide-white/5">

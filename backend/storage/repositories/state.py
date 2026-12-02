@@ -82,6 +82,17 @@ class StateRepository:
                       "updated_at": now},
             ))
 
+    def mutate_setting(self, name, initial, mutator, now):
+        with self._sessions.begin() as session:
+            session.execute(insert(dashboard_state).values(name=name, payload=initial,
+                version=0, updated_at=now).on_conflict_do_nothing(index_elements=[dashboard_state.c.name]))
+            column = dashboard_state.c
+            payload = session.execute(select(column.payload).where(column.name == name).with_for_update()).scalar_one()
+            result = mutator(payload)
+            session.execute(dashboard_state.update().where(column.name == name).values(
+                payload=payload, version=column.version+1, updated_at=now))
+            return result
+
     def update_dashboard(self, mutator, now: int, initial: dict | None = None, *, connection=None) -> dict:
         """Apply one current-state mutation while holding its PostgreSQL row lock."""
         if connection is not None:

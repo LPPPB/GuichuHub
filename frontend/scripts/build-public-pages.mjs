@@ -25,5 +25,6 @@ await writeFile('dist-server/build-id.txt', buildId)
 await writeFile('dist-server/public-routes.inc', PUBLIC_ROUTES.map(route=>
   `location = ${route.path} { proxy_pass http://public-pages:8081; proxy_set_header Host $host; proxy_set_header X-Public-Pages-Build ${buildId}; }` +
   (route.path==='/'?'':`\nlocation = ${route.path}/ { return 308 ${route.path}$is_args$args; }`)
-).join('\n')+'\n')
+).join('\n')+'\n'+
+  `location ~ ^/rankings/topics/[a-z0-9-]+$ { proxy_pass http://public-pages:8081; proxy_set_header Host $host; proxy_set_header X-Public-Pages-Build ${buildId}; }\n`)
 console.log(`Public page build ${buildId.slice(0,12)}`)

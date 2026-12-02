@@ -464,3 +464,20 @@ def test_tag_heat_uses_latest_observations_for_last_30_beijing_dates(
     assert result[0]["tag"] == "鬼畜音MAD"
     assert result[0]["count"] == 2
     assert result[0]["avg_views"] == 2000
+
+
+def test_historical_active_ups_use_each_batch_week(monkeypatch):
+    from unittest.mock import Mock
+    from storage import up_obs_reader
+
+    day = 86400
+    first = 1_700_000_000
+    repository = Mock()
+    repository.up_observation_rows.return_value = [
+        {"payload": {"latest_pub_date": published}}
+        for published in (first - 7 * day, first - 7 * day + 1, first, first + day, None)
+    ]
+    monkeypatch.setattr(up_obs_reader, "_repository", lambda: repository)
+    assert up_obs_reader.get_summary(first)["active_up_count"] == 2
+    assert up_obs_reader.get_summary(first + 7 * day)["active_up_count"] == 1
+    assert up_obs_reader.get_summary(first + 15 * day)["active_up_count"] == 0

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 
 vi.mock('./EChart', () => ({ default: () => null }))
 vi.mock('../utils/api', () => ({
@@ -29,6 +29,7 @@ vi.mock('../utils/api', () => ({
   },
 }))
 
+import { api } from '../utils/api'
 import UpTrends from './UpTrends'
 
 describe('UP 主动态页面表面层级', () => {
@@ -42,5 +43,30 @@ describe('UP 主动态页面表面层级', () => {
       .filter((element) => element !== header && element.getAttribute('aria-hidden') === 'true')
 
     expect(pageLevelDecorations).toHaveLength(0)
+  })
+
+  it('切换后采用对应榜单、主指标和条长', async () => {
+    const first = { bvid: 'A', title: '增量第一', url: '/A', growth_views: 500, growth_rate: 50,
+      prev_views: 1000, speed: 250, hours: 2, latest_ts: 200000, pub_date: 199000 }
+    const second = { ...first, bvid: 'B', title: '新进增长率榜', growth_views: 10, growth_rate: 1000,
+      prev_views: 1, speed: 5, pub_date: 1000 }
+    api.getUpTrendsHotGrowth.mockImplementation(async (_days, _limit, mode) => ({
+      success: true, data: mode === 'growth_views' ? [first] : [second, first],
+    }))
+    render(<UpTrends formatNumber={String} isAdmin={false} />)
+    const row = (await screen.findByText('增量第一')).closest('a')
+    expect(row.querySelector('.font-bold.text-green-600')).toHaveTextContent('+500')
+    expect(row).toHaveTextContent('发布未满 24 小时')
+    const toggle = screen.getByRole('button', { name: '增长率' })
+    fireEvent.click(toggle)
+    const winner = (await screen.findByText('新进增长率榜')).closest('a')
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(winner.querySelector('.font-bold.text-green-600')).toHaveTextContent('+1000%')
+    expect(winner).not.toHaveTextContent('发布未满')
+    expect(winner).toHaveTextContent('+10 播放 · 5/时')
+    expect(screen.getByText('增量第一').closest('a').querySelector('[style]')).toHaveStyle({ width: '5%' })
+    fireEvent.click(screen.getByRole('button', { name: '播放增量' }))
+    await screen.findByText('增量第一')
+    expect(screen.queryByText('新进增长率榜')).toBeNull()
   })
 })
