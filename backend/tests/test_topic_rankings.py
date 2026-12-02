@@ -1,5 +1,6 @@
 from copy import deepcopy
 
+import pytest
 from flask import Flask
 
 from routes.topic_rankings import register_topic_routes
@@ -46,14 +47,48 @@ def test_review_publish_refresh_and_archive(monkeypatch):
     assert [r['bvid'] for r in result['works']] == [ids[0], ids[2]]
     assert act('refresh').status_code == 200
     monkeypatch.setattr(bilibili,'fetch_search_videos_by_keyword',lambda *a,**kw: [])
+    monkeypatch.setattr(bilibili, 'fetch_video_detail', lambda bv: {
+        **detail(bv), 'stat': {'view': seed['works'][bv]['views'] + 1},
+    })
+    topics.run_due_topics()
+    assert not db[slug]['error']
+    refreshed = client.get('/api/topics/' + slug).json['data']
+    assert [r['views'] for r in refreshed['works']] == [r['views'] + 1 for r in result['works']]
+
+    assert act('refresh').status_code == 200
+    monkeypatch.setattr(bilibili, 'fetch_video_detail', lambda bv: None)
     topics.run_due_topics()
     assert db[slug]['error']
-    assert client.get('/api/topics/' + slug).json['data'] == result
+    assert client.get('/api/topics/' + slug).json['data'] == refreshed
     assert db['sifeng-music']['public'] == published
     assert client.put(url,json={'name':'新草稿','revision':db[slug]['revision']}).status_code == 200
     assert client.get('/api/topics/' + slug).json['data']['name'] == '测试梗'
     assert act('archive').status_code == 200
     assert client.get('/api/topics/' + slug).status_code == 404
+
+
+@pytest.mark.parametrize('search_unavailable', [False, True])
+def test_collect_manual_inclusion_without_search_hits(search_unavailable):
+    topic = topics.new_topic('仅人工收录', 'manual')
+    stale_bvid = 'BV117HW6eE9Z'
+    manual_bvid = 'BV1faak6AEzm'
+    topic['include'] = [stale_bvid, manual_bvid]
+
+    def search(*args, **kwargs):
+        if search_unavailable:
+            raise TimeoutError('搜索超时')
+        return []
+
+    def detail(bvid):
+        if bvid == stale_bvid:
+            raise TimeoutError('详情超时')
+        return {'title': '未匹配关键词的视频', 'stat': {'view': 0}}
+
+    topic['works'] = topics.collect(topic, search, detail, now=123)
+    rows = topics.snapshot(topic)['works']
+    assert [(row['bvid'], row['views'], row['reason']) for row in rows] == [
+        (manual_bvid, 0, '人工收录'),
+    ]
 
 
 def test_private_routes_require_admin():
