@@ -62,7 +62,7 @@ export default function TopicRanking({topics, error}) {
   if (id) return <section>
     <a href="/rankings/topics" className="text-sm text-primary-500">← 全部专题</a>
     {detail ? <>
-      <h1 className="my-4 text-2xl font-bold">{detail.name}作品播放榜</h1>
+      <h1 className="my-4 text-2xl font-bold" data-back-to-top-target tabIndex={-1}>{detail.name}作品播放榜</h1>
       <TopicArt topic={detail} />
       <p className="my-4 text-sm text-haze-400">已收录 {detail.count} 条 · 按累计播放量排序 · {detail.updated
         ? '最近采集 ' + new Date(detail.updated * 1000).toLocaleString('zh-CN')
@@ -80,7 +80,7 @@ export default function TopicRanking({topics, error}) {
   const pos = count ? index % count : 0
   const link = t => '/rankings/topics/' + encodeURIComponent(t.id)
   return <section>
-    <h1 className="mb-5 text-2xl font-bold">专题榜</h1>
+    <h1 className="mb-5 text-2xl font-bold" data-back-to-top-target={count <= 1 ? '' : undefined} tabIndex={count <= 1 ? -1 : undefined}>专题榜</h1>
     {count ? <>
       <a href={link(topics[pos])} onTouchStart={e=>setTouchStart(e.touches[0].clientX)}
          onTouchEnd={e=>{
@@ -92,7 +92,7 @@ export default function TopicRanking({topics, error}) {
            setTouchStart(null)
          }}><TopicArt topic={topics[pos]} /></a>
       {count > 1 && <>
-        <div className="topic-controls">
+        <div className="topic-controls" role="group" aria-label="专题切换" data-back-to-top-target tabIndex={-1}>
           <button aria-label="上一个专题" onClick={() => setIndex((pos+count-1)%count)}><ChevronLeft /></button>
           <span>{pos+1} / {count}</span>
           <button aria-label="下一个专题" onClick={() => setIndex((pos+1)%count)}><ChevronRight /></button>

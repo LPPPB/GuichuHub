@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { usePlayer } from '../utils/player'
 import { X, Volume2, VolumeX, ExternalLink, Maximize2, Minimize2 } from 'lucide-react'
 
@@ -14,8 +14,8 @@ export default function MiniPlayer() {
   const embedUrl = `https://player.bilibili.com/player.html?bvid=${player.currentBvid}&autoplay=1&muted=${isMuted ? 1 : 0}&danmaku=1&high_quality=1`
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 shadow-2xl rounded-xl overflow-hidden bg-white border border-slate-200 transition-all duration-300"
-      style={{ width: isExpanded ? '560px' : '320px' }}>
+    <div className="mini-player shadow-2xl rounded-xl bg-white border border-slate-200 transition-[width] duration-300 motion-reduce:transition-none"
+      style={{ '--preview-width': isExpanded ? '560px' : '320px' }}>
       <div className="relative">
         <div
           className="w-full bg-black"

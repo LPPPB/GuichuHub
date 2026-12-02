@@ -1,0 +1,63 @@
+.floating-actions {
+  --floating-inset-start: calc(16px + env(safe-area-inset-left, 0px));
+  --floating-inset-end: calc(16px + env(safe-area-inset-right, 0px));
+  --floating-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  --floating-top: 16px;
+  position: fixed;
+  inset-inline-end: var(--floating-inset-end);
+  bottom: var(--floating-bottom);
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.floating-actions > * { pointer-events: auto; }
+
+.back-to-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 1px solid rgb(var(--haze-400) / .24);
+  border-radius: 999px;
+  color: rgb(var(--haze-50));
+  background: rgb(var(--void-900));
+  box-shadow: 0 4px 16px rgb(15 23 42 / .14);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.back-to-top:hover { background: rgb(var(--void-800)); }
+
+.back-to-top:focus-visible,
+[data-back-to-top-target]:focus-visible {
+  outline: 2px solid rgb(var(--bili-default));
+  outline-offset: 3px;
+}
+
+.mini-player {
+  width: min(var(--preview-width), calc(100vw - var(--floating-inset-start) - var(--floating-inset-end)));
+  max-height: 65vh;
+  max-height: min(65dvh, calc(100dvh - var(--floating-top) - var(--floating-bottom) - 56px));
+  overflow-y: auto;
+}
+
+/* The review console keeps its publish controls against the bottom edge. */
+.floating-actions--console .back-to-top {
+  position: fixed;
+  top: var(--floating-top);
+  inset-inline-end: var(--floating-inset-end);
+}
+
+@media (max-width: 1023px) {
+  .floating-actions {
+    --floating-top: calc(var(--site-header-height) + 60px);
+    inset-inline-start: var(--floating-inset-start);
+  }
+
+  .back-to-top { align-self: center; }
+}

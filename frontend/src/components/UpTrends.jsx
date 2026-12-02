@@ -874,7 +874,7 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
   if (phase === 'setup') {
     return (
       <div className="max-w-3xl mx-auto">
-        <h2 className="text-xl font-bold mb-3">UP主动态</h2>
+        <h2 className="text-xl font-bold mb-3" data-back-to-top-target tabIndex={-1}>UP主动态</h2>
         <p className="text-sm text-slate-500 mb-4">观测尚未配置，管理员可在开发者后台的“UP主观测”中维护名单。</p>
         <button className="rounded-lg bg-primary-500 text-white px-4 py-2 mb-4" onClick={() => setShowRequestModal(true)}>申请观测</button>
         <ObservationRoster />
@@ -941,7 +941,8 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
           {/* View toggle */}
-          <div className="flex rounded-xl border border-slate-200/90 bg-white/90 p-0.5 shadow-sm">
+          <div className="flex rounded-xl border border-slate-200/90 bg-white/90 p-0.5 shadow-sm"
+            role="group" aria-label="UP主动态视图" data-back-to-top-target tabIndex={-1}>
             <button
               onClick={() => setView('analysis')}
               className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${view === 'analysis' ? 'bg-primary-500 text-white' : 'text-slate-600 hover:bg-slate-50'}`}
