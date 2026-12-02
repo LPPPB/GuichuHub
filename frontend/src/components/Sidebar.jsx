@@ -4,12 +4,13 @@ import { createPortal } from 'react-dom'
 import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import SidebarContent from './SidebarContent'
 import MobileDrawerContent from './MobileDrawerContent'
+import BackToTop from './BackToTop'
 import './Sidebar.css'
 
 const shortcuts = ['kichu-rank', 'videos', 'up-trends']
 
 export default function Sidebar(props) {
-  const { tabGroups = [], activeTab, onTabChange, isLive, liveExpired, onAdminLogin } = props
+  const { tabGroups = [], activeTab, onTabChange, isLive, liveExpired, onAdminLogin, onBackToTop } = props
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const headerRef = useRef(null)
@@ -86,10 +87,11 @@ export default function Sidebar(props) {
           <Menu size={19} aria-hidden="true" /><span>菜单</span>
         </button>
       </div>
-      <nav className="site-shortcuts" aria-label="快捷导航">
+      <nav className={`site-shortcuts${onBackToTop ? ' site-shortcuts--with-return' : ''}`} aria-label="快捷导航">
         {quickTabs.map(tab => <PublicLink tabId={tab.id} onNavigate={navigate} key={tab.id} aria-current={activeTab === tab.id ? 'page' : undefined}>
           <tab.icon size={15} aria-hidden="true" /><span>{tab.label}</span>
         </PublicLink>)}
+        {onBackToTop && <BackToTop onClick={onBackToTop} />}
       </nav>
     </header>
     <aside className={`site-sidebar${collapsed ? ' site-sidebar--collapsed' : ''}`} aria-label="桌面侧边栏">
@@ -99,6 +101,7 @@ export default function Sidebar(props) {
         {collapsed ? <PanelLeftOpen size={17} aria-hidden="true" /> : <PanelLeftClose size={17} aria-hidden="true" />}
       </button>
       <SidebarContent {...actions} tabGroups={tabGroups} collapsed={collapsed} label="主导航" onTabChange={navigate} onLogoClick={registerBrandClick} />
+      {onBackToTop && <BackToTop onClick={onBackToTop} />}
     </aside>
     {mobileOpen && createPortal(<div className="site-drawer-layer">
       <button type="button" className="site-drawer-backdrop" tabIndex={-1} aria-label="关闭导航遮罩" onClick={() => setMobileOpen(false)} />

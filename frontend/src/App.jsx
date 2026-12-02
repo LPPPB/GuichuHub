@@ -14,7 +14,7 @@ import DashboardRanking from './components/DashboardRanking'
 import DanmakuCloud from './components/DanmakuCloud'
 import CommentList from './components/CommentList'
 import FavoritesPanel from './components/FavoritesPanel'
-import BackToTop from './components/BackToTop'
+import { useBackToTop } from './components/BackToTop'
 import MiniPlayer from './components/MiniPlayer'
 import './components/FloatingActions.css'
 import OnlineBreakerChart from './components/OnlineBreakerChart'
@@ -312,6 +312,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
   const devTab = { id: 'dev', label: '开发者后台', icon: Code2 }
 
   const mainRef = useRef(null)
+  const onBackToTop = useBackToTop(mainRef, activeTab)
   const d = (idx, step = 45) => idx * step
 
   return (
@@ -327,6 +328,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
         isAdmin={isAdmin} onAdminLogin={handleAdminLogin}
         onDevBlocked={() => flashNotice('需要管理员权限')}
         theme={theme} onToggleTheme={toggleTheme}
+        onBackToTop={showFavorites ? null : onBackToTop}
       />
 
       <main ref={mainRef} className="flex-1 min-w-0 relative z-10 flex flex-col">
@@ -731,10 +733,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
         <FavoritesPanel favorites={favorites} onClose={() => setShowFavorites(false)}
                         onRemove={handleRemoveFavorite} formatNumber={formatNumber} onRefresh={loadFavorites} />
       )}
-      <div className={`floating-actions${activeTab === 'dev' ? ' floating-actions--console' : ''}`}>
-        {!showFavorites && <BackToTop mainRef={mainRef} activeTab={activeTab} />}
-        <MiniPlayer />
-      </div>
+      <MiniPlayer />
     </div>
     </PublicNavigationAvailability.Provider>
   )

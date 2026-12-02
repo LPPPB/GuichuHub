@@ -1,25 +1,9 @@
-.floating-actions {
-  --floating-inset-start: calc(16px + env(safe-area-inset-left, 0px));
-  --floating-inset-end: calc(16px + env(safe-area-inset-right, 0px));
-  --floating-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  --floating-top: 16px;
-  position: fixed;
-  inset-inline-end: var(--floating-inset-end);
-  bottom: var(--floating-bottom);
-  z-index: 35;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 12px;
-  pointer-events: none;
-}
-
-.floating-actions > * { pointer-events: auto; }
-
 .back-to-top {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  min-width: 44px;
   min-height: 44px;
   padding: 0 13px;
   border: 1px solid rgb(var(--haze-400) / .24);
@@ -29,9 +13,13 @@
   box-shadow: 0 4px 16px rgb(15 23 42 / .14);
   font-size: .8125rem;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .back-to-top:hover { background: rgb(var(--void-800)); }
+.site-sidebar > .back-to-top { margin: 0 12px 12px; flex-shrink: 0; }
+.site-sidebar--collapsed > .back-to-top { align-self: center; padding: 0; }
+.site-sidebar--collapsed .back-to-top__label { display: none; }
 
 .back-to-top:focus-visible,
 [data-back-to-top-target]:focus-visible {
@@ -40,24 +28,35 @@
 }
 
 .mini-player {
-  width: min(var(--preview-width), calc(100vw - var(--floating-inset-start) - var(--floating-inset-end)));
+  --preview-left: calc(16px + env(safe-area-inset-left, 0px));
+  --preview-right: calc(16px + env(safe-area-inset-right, 0px));
+  --preview-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  --preview-top: 16px;
+  position: fixed;
+  right: var(--preview-right);
+  bottom: var(--preview-bottom);
+  z-index: 35;
+  width: min(var(--preview-width), calc(100vw - var(--preview-left) - var(--preview-right)));
   max-height: 65vh;
-  max-height: min(65dvh, calc(100dvh - var(--floating-top) - var(--floating-bottom) - 56px));
+  max-height: min(65dvh, calc(100dvh - var(--preview-top) - var(--preview-bottom)));
   overflow-y: auto;
 }
 
-/* The review console keeps its publish controls against the bottom edge. */
-.floating-actions--console .back-to-top {
-  position: fixed;
-  top: var(--floating-top);
-  inset-inline-end: var(--floating-inset-end);
+@media (max-width: 1023px) {
+  .mini-player { --preview-top: calc(var(--site-header-height) + 60px); }
+  .site-shortcuts--with-return { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+  .site-shortcuts > .back-to-top {
+    padding: 0 8px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    font-size: 12px;
+  }
+  .site-shortcuts > .back-to-top:hover { background: rgba(var(--haze-400), .09); }
+  .site-shortcuts > .back-to-top:focus-visible { outline-offset: -3px; }
 }
 
-@media (max-width: 1023px) {
-  .floating-actions {
-    --floating-top: calc(var(--site-header-height) + 60px);
-    inset-inline-start: var(--floating-inset-start);
-  }
-
-  .back-to-top { align-self: center; }
+@media (max-width: 379px) {
+  .site-shortcuts .back-to-top__label { display: none; }
 }

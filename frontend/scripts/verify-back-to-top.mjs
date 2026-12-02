@@ -74,8 +74,18 @@ try {
   await scroll(desktop, 1.25)
   await backButton(desktop).waitFor({ timeout: 4000 })
 
+  const favorite = desktop.getByTitle('收藏BGM').nth(25)
+  await favorite.evaluate(el => {
+    const bounds = el.getBoundingClientRect()
+    window.scrollTo({ top: scrollY + bounds.y + bounds.height / 2 - (innerHeight - 38), behavior: 'instant' })
+  })
+  await backButton(desktop).waitFor()
+  await favorite.click({ trial: true, timeout: 2500 })
+  assert.equal(await backButton(desktop).evaluate(el => Boolean(el.closest('.site-sidebar'))), true)
+
   // Start at the preceding stop and use the browser's real sequential focus order.
-  await desktop.locator('footer a[href]').last().evaluate(el => el.focus({ preventScroll: true }))
+  await desktop.locator('.site-sidebar').locator('a[href], button:not(:disabled)').filter({ visible: true }).nth(-2)
+    .evaluate(el => el.focus({ preventScroll: true }))
   await desktop.keyboard.press('Tab')
   assert.equal(await backButton(desktop).evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineWidth !== '0px'), true)
   await watchScrollBehavior(desktop)
@@ -99,8 +109,9 @@ try {
     return bounds
   }
   const buttonBounds = await backButton(phone).boundingBox()
+  assert.equal(await backButton(phone).evaluate(el => Boolean(el.closest('.site-shortcuts'))), true)
   assert.ok(buttonBounds.x + buttonBounds.width <= 390 - 24)
-  assert.ok(buttonBounds.y + buttonBounds.height <= 844 - 34)
+  assert.ok(buttonBounds.y >= 44 && buttonBounds.y + buttonBounds.height <= 844 - 34)
   assert.ok(buttonBounds.height >= 44)
   await phone.getByRole('heading', { name: '测试 BGM 13', exact: true }).click()
   const close = phone.getByTitle('关闭（停止播放）')
@@ -156,7 +167,7 @@ try {
   await backButton(phone).waitFor()
   await phone.getByRole('button', { name: '打开导航菜单' }).click()
   await phone.getByRole('dialog', { name: '站点导航' }).waitFor()
-  const inertBackButton = phone.locator('.app-shell[inert] .back-to-top')
+  const inertBackButton = phone.locator('.app-shell[inert] .site-shortcuts .back-to-top')
   await inertBackButton.waitFor({ state: 'attached' })
   assert.equal(await inertBackButton.evaluate(el => {
     el.focus({ preventScroll: true })
@@ -174,9 +185,26 @@ try {
   await phone.getByTitle('放大', { exact: true }).click()
   const landscapeButton = await backButton(phone).boundingBox()
   const preview = await phone.locator('.mini-player').boundingBox()
-  assert.equal(await isClearOfHeader(backButton(phone)), true)
+  const header = await phone.locator('.site-header').boundingBox()
+  assert.ok(landscapeButton.y + landscapeButton.height <= header.y + header.height)
+  assert.ok(preview.y >= header.y + header.height)
   assert.ok(landscapeButton.y + landscapeButton.height < preview.y)
   assert.ok(preview.x >= 44 && preview.x + preview.width <= 844 - 44 && preview.y + preview.height <= 390 - 21)
+
+  await phone.setViewportSize({ width: 320, height: 640 })
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 44, right: 0, bottom: 34, left: 0 } })
+  await scroll(phone, 1.4)
+  await backButton(phone).waitFor()
+  const shortcutBoxes = await phone.locator('.site-shortcuts').evaluate(el => [...el.children].map(item => {
+    const rect = item.getBoundingClientRect()
+    return { left: rect.left, right: rect.right, width: rect.width, height: rect.height, contentWidth: item.scrollWidth }
+  }))
+  assert.equal(shortcutBoxes.length, 4)
+  for (const [index, bounds] of shortcutBoxes.entries()) {
+    assert.ok(bounds.left >= 0 && bounds.right <= 320 && bounds.height >= 44)
+    assert.ok(bounds.contentWidth <= Math.ceil(bounds.width))
+    if (index > 0) assert.ok(bounds.left >= shortcutBoxes[index - 1].right)
+  }
   await phone.close()
 
   const short = await openPage({ viewport: { width: 1440, height: 780 } }, { short: true })

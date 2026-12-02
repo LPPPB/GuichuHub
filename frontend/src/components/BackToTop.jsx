@@ -9,7 +9,7 @@ function targetScrollTop(target) {
   return Math.max(0, window.scrollY + target.getBoundingClientRect().top - clearance)
 }
 
-export default function BackToTop({ mainRef, activeTab }) {
+export function useBackToTop(mainRef, activeTab) {
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {
@@ -47,7 +47,7 @@ export default function BackToTop({ mainRef, activeTab }) {
 
   if (!visible) return null
 
-  const goBack = () => {
+  return () => {
     const target = mainRef.current.querySelector(targetSelector)
     if (!target) return
     const top = targetScrollTop(target)
@@ -55,9 +55,11 @@ export default function BackToTop({ mainRef, activeTab }) {
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     window.scrollTo({ top, behavior: reduceMotion ? 'instant' : 'smooth' })
   }
+}
 
-  return <button type="button" className="back-to-top" onClick={goBack}>
+export default function BackToTop({ onClick }) {
+  return <button type="button" className="back-to-top" aria-label="回到顶部" title="回到顶部" onClick={onClick}>
     <ArrowUp size={17} aria-hidden="true" />
-    回到顶部
+    <span className="back-to-top__label">回到顶部</span>
   </button>
 }
