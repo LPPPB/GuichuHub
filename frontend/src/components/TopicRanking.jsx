@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { startTransition, useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, Disc3 } from 'lucide-react'
 import { api } from '../utils/api'
 import './TopicRanking.css'
@@ -12,9 +12,14 @@ export function useTopics(initial, enabled) {
     async function load() {
       try {
         const reply = await api.topics()
-        if (active && reply.success) setResult(reply.data)
-        else if (active) setError(reply.message || '专题暂时无法加载')
-      } catch { if (active) setError('专题暂时无法加载') }
+        if (!active) return
+        startTransition(() => {
+          if (reply.success) setResult(reply.data)
+          else setError(reply.message || '专题暂时无法加载')
+        })
+      } catch {
+        if (active) startTransition(() => setError('专题暂时无法加载'))
+      }
     }
     load()
     return () => { active = false }
