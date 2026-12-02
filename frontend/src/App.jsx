@@ -14,7 +14,9 @@ import DashboardRanking from './components/DashboardRanking'
 import DanmakuCloud from './components/DanmakuCloud'
 import CommentList from './components/CommentList'
 import FavoritesPanel from './components/FavoritesPanel'
+import { useBackToTop } from './components/BackToTop'
 import MiniPlayer from './components/MiniPlayer'
+import './components/FloatingActions.css'
 import OnlineBreakerChart from './components/OnlineBreakerChart'
 import SiteFooter from './components/SiteFooter'
 import { Flame, Music, Video, MessageCircle, Star, TrendingUp, Trophy, Zap, Sparkles, Users, Search, Tag, Code2, LayoutDashboard, LineChart, Layers, ScanSearch, ChevronRight, AlertTriangle } from 'lucide-react'
@@ -309,6 +311,8 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
   // 底部独立入口（不参与折叠展开）
   const devTab = { id: 'dev', label: '开发者后台', icon: Code2 }
 
+  const mainRef = useRef(null)
+  const onBackToTop = useBackToTop(mainRef, activeTab)
   const d = (idx, step = 45) => idx * step
 
   return (
@@ -324,9 +328,10 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
         isAdmin={isAdmin} onAdminLogin={handleAdminLogin}
         onDevBlocked={() => flashNotice('需要管理员权限')}
         theme={theme} onToggleTheme={toggleTheme}
+        onBackToTop={showFavorites ? null : onBackToTop}
       />
 
-      <main className="flex-1 min-w-0 relative z-10 flex flex-col">
+      <main ref={mainRef} className="flex-1 min-w-0 relative z-10 flex flex-col">
         {notice && <div role="status" className="sticky top-4 z-30 mx-auto mt-4 rounded-xl border border-white/10 bg-void-900 px-4 py-3 text-sm text-haze-50">{notice}</div>}
         {activeTab === 'not-found' && <div className="p-8"><h1>页面不存在</h1><PublicLink tabId="dashboard" onNavigate={setActiveTab}>返回首页</PublicLink></div>}
         {activeTab === 'dashboard' && (
@@ -362,7 +367,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
 
             {/* ═══════════ 总览 ═══════════ */}
             {!loading && activeTab === 'dashboard' && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8" role="region" aria-label="总览" data-back-to-top-target tabIndex={-1}>
                 <div className="lg:col-span-8 space-y-10">
                   <Suspense fallback={<LazyFallback />}><BurstingVideos /></Suspense>
 
@@ -771,7 +776,7 @@ function PageHeader({ title, icon, subtitle, note }) {
         {/* icon 扁平直接出现，不再用渐变圆角矩形底包裹；颜色由调用方 className 决定 */}
         {icon}
         <div>
-          <h1 className="text-[1.45rem] md:text-[1.6rem] font-bold text-haze-50 leading-tight">{title}</h1>
+          <h1 className="text-[1.45rem] md:text-[1.6rem] font-bold text-haze-50 leading-tight" data-back-to-top-target tabIndex={-1}>{title}</h1>
         </div>
       </div>
       {subtitle && (
