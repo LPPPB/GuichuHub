@@ -11,6 +11,9 @@
 """
 
 import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from threading import Event
 
 import pytest
 from sqlalchemy.dialects.postgresql import insert
@@ -392,3 +395,95 @@ class TestMutualListGuard:
     def test_up_trends_list_requires_admin(self, client):
         assert client.get('/api/up-trends/list').status_code == 403
         assert client.get('/api/up-trends/list', headers={'X-Visitor-Id': VID_A}).status_code == 403
+
+
+@pytest.mark.parametrize(('request_type', 'title', 'roster_name', 'expected_name'), [
+    ('add', '添加观测', None, 'UP101'),
+    ('remove', '停止观测', 'UP101', 'UP101'),
+    ('remove', '停止观测', 123, '未知'),
+])
+def test_new_request_gets_one_review_email(client, monkeypatch, request_type, title,
+                                            roster_name, expected_name):
+    import config
+    from jobs import observation_mail
+
+    monkeypatch.setattr(config, 'UP_OBSERVATION_MAIL_TO', 'review@example.com')
+    if request_type == 'remove':
+        tracked_ups.save_tracked_list([{'mid': 101, 'name': roster_name, 'enabled': True}])
+    sent = []
+    monkeypatch.setattr(observation_mail, 'send_observation_mail',
+                        lambda subject, body: sent.append((subject, body)) or True)
+    body = {'mid': 101, 'reason': '申请理由', 'request_type': request_type}
+    response = client.post('/api/up-trends/requests', json=body, headers={'X-Visitor-Id': VID_A})
+    assert response.status_code == 200
+    assert client.post('/api/up-trends/requests', json=body, headers={'X-Visitor-Id': VID_B}).status_code == 409
+    assert sent == []
+    repo = tracked_ups._require_state_repository()
+    now = response.get_json()['data']['submitted_at']
+    observation_mail.run_observation_mail_queue(repo, now=now)
+    observation_mail.run_observation_mail_queue(repo, now=now + 60)
+    assert len(sent) == 1
+    subject, message = sent[0]
+    assert title in subject
+    for text in (f'UP 主：{expected_name}', 'MID：101', '申请理由', '北京时间', '申请审核'):
+        assert text in message
+    submitted = datetime.fromtimestamp(now, timezone(timedelta(hours=8)))
+    assert submitted.strftime('%Y-%m-%d %H:%M:%S') in message
+    assert VID_A not in message
+
+
+def test_mail_retries_without_backfilling_requests_submitted_while_disabled(client, monkeypatch):
+    import config
+    from jobs import observation_mail
+
+    monkeypatch.setattr(config, 'UP_OBSERVATION_MAIL_TO', '')
+    _submit(client, VID_A, 101)
+    monkeypatch.setattr(config, 'UP_OBSERVATION_MAIL_TO', 'review@example.com')
+    request = _submit(client, VID_A, 102).get_json()['data']
+    attempts = []
+
+    def fake_send(subject, body):
+        attempts.append(body)
+        return len(attempts) == 2
+
+    monkeypatch.setattr(observation_mail, 'send_observation_mail', fake_send)
+    repo = tracked_ups._require_state_repository()
+    now = request['submitted_at']
+    observation_mail.run_observation_mail_queue(repo, now=now)
+    observation_mail.run_observation_mail_queue(repo, now=now + 59)
+    assert len(attempts) == 1
+    observation_mail.run_observation_mail_queue(repo, now=now + 60)
+    observation_mail.run_observation_mail_queue(repo, now=now + 3600)
+    assert len(attempts) == 2
+    assert all('UP102' in body and 'UP101' not in body for body in attempts)
+
+
+def test_two_workers_do_not_send_the_same_queued_request(client, monkeypatch):
+    import config
+    from jobs import observation_mail
+
+    monkeypatch.setattr(config, 'UP_OBSERVATION_MAIL_TO', 'review@example.com')
+    request = _submit(client, VID_A, 101).get_json()['data']
+    repo = tracked_ups._require_state_repository()
+    sending = Event()
+    release = Event()
+    sent = []
+
+    def fake_send(subject, body):
+        sent.append(body)
+        sending.set()
+        assert release.wait(5)
+        return True
+
+    monkeypatch.setattr(observation_mail, 'send_observation_mail', fake_send)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        kwargs = {'now': request['submitted_at']}
+        first = pool.submit(observation_mail.run_observation_mail_queue, repo, **kwargs)
+        try:
+            assert sending.wait(5)
+            second = pool.submit(observation_mail.run_observation_mail_queue, repo, **kwargs)
+            second.result(timeout=3)
+        finally:
+            release.set()
+        first.result(timeout=3)
+    assert len(sent) == 1

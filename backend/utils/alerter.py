@@ -14,7 +14,9 @@
     reset_breaker_alert()                  # 恢复闭合时重置去重标志
 """
 import smtplib
+import ssl
 import time
+from contextlib import suppress
 from email.header import Header
 from email.mime.text import MIMEText
 from email.utils import formataddr
@@ -28,47 +30,59 @@ _log = get_logger(__name__)
 _sent_flags = {'open': False, 'reopen': False}
 
 
-def _smtp_configured():
-    """SMTP 是否已配置（动态读 config，便于测试 monkeypatch）。"""
-    return bool(config.ALERT_SMTP_HOST and config.ALERT_MAIL_TO)
-
-
-def _send_mail(subject, body):
-    """发送一封纯文本邮件。未配置/发送失败均静默处理，返回是否成功。"""
-    if not _smtp_configured():
+def _send_mail(subject, body, *, recipient=None):
+    """Send a plain-text email, returning whether SMTP accepted it."""
+    addresses = config.ALERT_MAIL_TO if recipient is None else recipient
+    if not (config.ALERT_SMTP_HOST and addresses):
         _log.info(f'[告警邮件] 未配置 SMTP，跳过发送: {subject}')
         return False
-    # 支持逗号分隔多收件人（ALERT_MAIL_TO="a@x.com,b@y.com"）
-    to_list = [a.strip() for a in config.ALERT_MAIL_TO.split(',') if a.strip()]
+    to_list = ([address.strip() for address in addresses.split(',') if address.strip()]
+               if recipient is None else [recipient])
     if not to_list:
         _log.info(f'[告警邮件] 收件人列表为空，跳过发送: {subject}')
         return False
-    msg = MIMEText(body, 'plain', 'utf-8')
-    msg['Subject'] = Header(subject, 'utf-8')
-    msg['From'] = formataddr(('鬼畜热度看板', config.ALERT_SMTP_USER or config.ALERT_SMTP_HOST))
-    msg['To'] = ', '.join(to_list)
+
+    sender = config.ALERT_SMTP_USER or config.ALERT_SMTP_HOST
+    server = None
     try:
+        msg = MIMEText(body, 'plain', 'utf-8')
+        msg['Subject'] = Header(subject, 'utf-8')
+        msg['From'] = formataddr(('鬼畜热度看板', sender))
+        msg['To'] = ', '.join(to_list)
+        tls_options = {} if recipient is None else {'context': ssl.create_default_context()}
         if config.ALERT_SMTP_PORT == 465:
-            server = smtplib.SMTP_SSL(config.ALERT_SMTP_HOST, config.ALERT_SMTP_PORT, timeout=10)
+            server = smtplib.SMTP_SSL(config.ALERT_SMTP_HOST, config.ALERT_SMTP_PORT,
+                                      timeout=10, **tls_options)
         else:
             server = smtplib.SMTP(config.ALERT_SMTP_HOST, config.ALERT_SMTP_PORT, timeout=10)
             try:
-                # 587/25 通常走 STARTTLS；但部分内网/测试服务器不支持，
-                # 失败降级明文发送（记 warning 不阻断），避免告警因 TLS 不可用全丢
-                server.starttls()
+                server.starttls(**tls_options)
             except smtplib.SMTPException:
+                if tls_options:
+                    raise
                 _log.warning('[告警邮件] STARTTLS 不可用，降级明文发送')
         if config.ALERT_SMTP_USER:
             server.login(config.ALERT_SMTP_USER, config.ALERT_SMTP_PASS)
-        server.sendmail(config.ALERT_SMTP_USER or config.ALERT_SMTP_HOST,
-                        to_list, msg.as_string())
-        server.quit()
+        server.sendmail(sender, to_list, msg.as_string())
         _log.info(f'[告警邮件] 已发送: {subject}')
         return True
-    except Exception as e:
-        # 发送失败只记日志，绝不向上抛出影响主流程
-        _log.warning(f'[告警邮件] 发送失败: {e}')
+    except Exception as exc:
+        detail = str(exc) if recipient is None else type(exc).__name__
+        _log.warning(f'[告警邮件] 发送失败: {detail}')
         return False
+    finally:
+        if server is not None:
+            try:
+                server.quit()
+            except (OSError, smtplib.SMTPException):
+                with suppress(OSError):
+                    server.close()
+
+
+def send_observation_mail(subject: str, body: str) -> bool:
+    """Send one encrypted review email to the dedicated observation mailbox."""
+    return _send_mail(subject, body, recipient=config.UP_OBSERVATION_MAIL_TO)
+
 
 
 def send_breaker_alert(state, fails):

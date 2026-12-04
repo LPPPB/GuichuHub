@@ -4,12 +4,14 @@ import uuid
 import pytest
 from alembic import command
 from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
 
 from storage.migrations import _config, alembic_heads, upgrade_database
+from storage.repositories.state import StateRepository
 
 
 def test_analysis_job_chain_has_one_current_head():
-    assert alembic_heads() == ["0005_meme_review"]
+    assert alembic_heads() == ["0006_observation_mail"]
 
 
 def test_upgrade_from_0002_preserves_observations(empty_postgres_url):
@@ -43,6 +45,15 @@ def test_job_permissions_do_not_expand_api_collection_writes(empty_postgres_url)
         connection.execute(text("INSERT INTO app.up_analysis_jobs(id,status,roster,created_at,updated_at,requested_by) VALUES(:id,'queued','[]',1,1,'test')"), {"id": str(uuid.uuid4())})
         with pytest.raises(Exception, match="permission denied"):
             connection.execute(text("UPDATE app.up_analysis_jobs SET status='running'"))
+        connection.execute(text("RESET ROLE"))
+
+        connection.execute(text("SET ROLE kichu_api"))
+        repository = StateRepository(sessionmaker(bind=connection))
+        request_id = repository.create_tracking_request(101, 'visitor', {}, '', 1, notify_reviewer=True)
+        with pytest.raises(Exception, match="permission denied"):
+            connection.execute(text("SELECT request_id FROM app.observation_request_mail"))
+        connection.execute(text("SET ROLE kichu_worker"))
+        assert repository.process_due_observation_mail(lambda request: True, 1, ()) == (request_id, 'sent')
         connection.execute(text("RESET ROLE"))
         # Release privileges before later tests bootstrap the same role names.
         for name in ("kichu_api", "kichu_worker", "kichu_backup"):

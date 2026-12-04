@@ -134,6 +134,7 @@ services:
       <<: *backend-environment
       KICHU_WRITE_TOKEN_FILE: /run/secrets/write_token
       KICHU_API_DATABASE_URL_FILE: /run/secrets/api_database_url
+      UP_OBSERVATION_MAIL_TO: ${UP_OBSERVATION_MAIL_TO:-}
       KICHU_COOKIE_WRITES_ENABLED: "0"
       HTTP_PROXY: http://api-egress:8080
       HTTPS_PROXY: http://api-egress:8080
@@ -168,6 +169,11 @@ services:
       <<: *backend-environment
       KICHU_COOKIE_WRITES_ENABLED: "1"
       KICHU_WORKER_DATABASE_URL_FILE: /run/secrets/worker_database_url
+      UP_OBSERVATION_MAIL_TO: ${UP_OBSERVATION_MAIL_TO:-}
+      ALERT_SMTP_HOST: ${ALERT_SMTP_HOST:-}
+      ALERT_SMTP_PORT: ${ALERT_SMTP_PORT:-465}
+      ALERT_SMTP_USER: ${ALERT_SMTP_USER:-}
+      ALERT_SMTP_PASS: ${ALERT_SMTP_PASS:-}
     init: true
     logging: *default-logging
     networks:
