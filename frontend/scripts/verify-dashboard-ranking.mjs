@@ -57,13 +57,13 @@ try {
         ).map(animation => animation.finished.catch(() => {})))
       })
       assert.equal(await summary.getByRole('listitem').count(), 5)
-      const headingColors = await summary.locator('.dashboard-ranking-heading').evaluate(el => ({
-        icon: getComputedStyle(el.querySelector('svg')).color,
-        title: getComputedStyle(el.querySelector('h2')).color,
+      const heading = summary.getByRole('heading', { level: 2, name: '鬼畜区排行榜', exact: true })
+      const headingColors = await heading.evaluate(el => ({
+        title: getComputedStyle(el).color,
         theme: `rgb(${getComputedStyle(el).getPropertyValue('--haze-50').trim().split(/[,\s]+/).join(', ')})`,
       }))
-      assert.equal(headingColors.icon, headingColors.theme)
-      assert.equal(headingColors.icon, headingColors.title)
+      assert.equal(headingColors.title, headingColors.theme)
+      assert.ok(await summary.getByText('Top 5', { exact: true }).isVisible())
       assert.equal(await summary.getByRole('button', { name: '观测趋势', exact: true }).count(), 5)
       assert.equal(await summary.getByRole('button', { name: '收藏', exact: true }).count(), 0)
       assert.equal(await summary.getByRole('button', { name: 'AI 总结' }).count(), 0)
