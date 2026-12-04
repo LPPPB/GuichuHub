@@ -532,6 +532,7 @@ def route_refresh():
 def route_status():
     """抓取状态查询：前端状态条轮询用"""
     data = get_data()
+    from jobs.collection_status import public_status
     status = get_status()
     # 登录态检测：未登录时 412 限流风险升高，前端提示用户重新扫码
     try:
@@ -564,6 +565,7 @@ def route_status():
     return jsonify({
         'success': True,
         'data': {
+            **public_status(),
             'crawling': status['crawling'],
             'started_at': status['started_at'],
             'last_finished_at': status['last_finished_at'],

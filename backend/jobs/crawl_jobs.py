@@ -9,7 +9,7 @@
 import os
 import time
 from uuid import uuid4
-from jobs import observation_queue
+from jobs import collection_status, observation_queue
 from storage.repositories.state import StateRepository
 
 from storage.cache import get_data, persist_data
@@ -112,9 +112,15 @@ def _crawl_once(trigger):
     except Exception as e:
         logger.warning(f'[抓取] 登录态检测失败: {e}，继续以游客模式抓取')
 
-    with observation_queue.full_request():
-        guard = _acquire_crawl_lock_with_wait()
+    collection_status.full_phase('waiting', trigger)
+    try:
+        with observation_queue.full_request():
+            guard = _acquire_crawl_lock_with_wait()
+    except Exception as error:
+        collection_status.full_phase('failed', trigger, type(error).__name__)
+        raise
     if guard is None:
+        collection_status.full_phase('failed', trigger, 'lock_timeout')
         msg = f'抓取锁等待超时（{_CRAWL_LOCK_WAIT_TIMEOUT}秒），已有任务长时间占用（触发源: {trigger}）'
         logger.warning(f'[抓取] {msg}')
         raise RuntimeError(msg)  # 抛异常让 _run_with_retry 延迟重试，不再静默跳过
@@ -160,6 +166,7 @@ def _crawl_job_locked(trigger,*,guard):
     try:
         guard.assert_held()
         mode=load_collection_policy(os.environ).mode
+        collection_status.full_phase('running', trigger)
         run_id=tsdb.begin_crawl_run(trigger)
         new_data=_collect_round()
         review=new_data.pop('_meme_review',None)
@@ -206,8 +213,10 @@ def _crawl_job_locked(trigger,*,guard):
             get_meme_review_service().ingest(str(run_id), review['boards'], int(time.time()), review['context'])
         tsdb.finish_crawl_run(run_id,'success',dict(summary,mode='startup_no_obs' if trigger=='startup' else summary.get('mode','legacy'),
                                                   videos_registered=len(all_videos),videos_recorded=records_written))
+        collection_status.full_phase('success', trigger)
         _crawl_status['last_finished_at']=int(time.time())
     except Exception as error:
+        collection_status.full_phase('failed', trigger, type(error).__name__)
         _crawl_status['last_error']=str(error)
         if mode in ('shadow','official'):
             from services.collection_contracts import PotentialResult
@@ -262,6 +271,7 @@ def run_observe_job():
         print('[观测] 全量抓取进行中，跳过本轮')
         return
     run_id = None
+    progress = {}
     try:
         targets = tsdb.get_observation_targets(hot_limit=OBSERVE_HOT_LIMIT)
         # 方案A：榜单视频（鬼畜榜/热门视频）强制纳入观测，无论 A4 分级如何。
@@ -289,11 +299,15 @@ def run_observe_job():
         ready = [key for key in targets if failures.get(key, {}).get('next_retry_at', 0) <= ts]
         pending = observation_queue.fair_targets(ready, ranked, state)
         if not pending:
+            phase = 'cooldown' if failures else 'empty'
+            collection_status.publish_observation(collection_status.observation(phase, cooldown=len(failures)))
             return
         ranked = set(ranked)
         run_id = tsdb.begin_crawl_run('observe')
         observed = failed = 0
         reason = None
+        progress = collection_status.observation('running', remaining=len(pending), cooldown=len(failures))
+        collection_status.publish_observation(progress)
         for index, bvid in enumerate(pending):
             if observation_queue.full_pending():
                 reason = 'full_pending'
@@ -350,10 +364,14 @@ def run_observe_job():
                 else:
                     observed += 1
                     failures.pop(bvid, None)
+                checkpoint = collection_status.observation(
+                    'running', observed, failed, len(pending) - index - 1, len(failures))
+                StateRepository.save_setting_on(connection, collection_status.OBSERVE, checkpoint, checkpoint['updated_at'])
                 StateRepository.save_setting_on(connection, observation_queue.OBSERVE_STATE_KEY, {
                     'queue': pending[index + 1:], 'failures': failures,
                     'next_lane': 1 if bvid in ranked else 0,
                 }, int(time.time()))
+            progress = checkpoint
         guard.assert_held()
         if observed:
             _radar_observations_changed()
@@ -368,6 +386,8 @@ def run_observe_job():
             'ordinary_targets': len(targets) - len(reference_only), 'observed': observed,
             'failed': failed, 'deferred_reason': reason, 'retired_to_cold': retired,
         })
+        collection_status.publish_observation(collection_status.observation(
+            status, observed, failed, progress['remaining'], len(failures), reason))
     except CollectionLockLost:
         logger.exception('观测锁失效，本轮停止写入')
     except Exception as error:
@@ -375,6 +395,8 @@ def run_observe_job():
         if run_id is not None:
             guard.assert_held()
             tsdb.finish_crawl_run(run_id, 'failed', {'error': type(error).__name__})
+        collection_status.publish_observation({**progress, 'phase': 'failed',
+                                               'updated_at': int(time.time()), 'reason': type(error).__name__})
     finally:
         guard.release()
 
