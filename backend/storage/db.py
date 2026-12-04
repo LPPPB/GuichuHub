@@ -59,8 +59,8 @@ def record_video(video, ts, source):
     _repository().record_video(payload, ts=ts, source=source)
 
 
-def record_obs(bvid, ts, metrics):
-    _repository().record_observation(bvid, ts, metrics)
+def record_obs(bvid, ts, metrics, *, connection=None):
+    _repository().record_observation(bvid, ts, metrics, connection=connection)
 
 
 def record_words(words, ts, scope='danmaku'):

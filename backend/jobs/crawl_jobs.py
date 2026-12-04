@@ -9,6 +9,8 @@
 import os
 import time
 from uuid import uuid4
+from jobs import observation_queue
+from storage.repositories.state import StateRepository
 
 from storage.cache import get_data, persist_data
 from storage import db as tsdb
@@ -110,7 +112,8 @@ def _crawl_once(trigger):
     except Exception as e:
         logger.warning(f'[抓取] 登录态检测失败: {e}，继续以游客模式抓取')
 
-    guard=_acquire_crawl_lock_with_wait()
+    with observation_queue.full_request():
+        guard = _acquire_crawl_lock_with_wait()
     if guard is None:
         msg = f'抓取锁等待超时（{_CRAWL_LOCK_WAIT_TIMEOUT}秒），已有任务长时间占用（触发源: {trigger}）'
         logger.warning(f'[抓取] {msg}')
@@ -245,16 +248,20 @@ def _crawl_job_live(trigger='manual',*,guard):
 
 
 def run_observe_job():
-    """每小时轻量观测：只对 tier 命中的视频补 obs（view+online），不动 dashboard state。
+    """每半小时限时观测榜单、分级及雷达参考视频，不更新看板内容。
 
     与全量抓取的差异：不发现新视频、不抓弹幕/评论，只记录已知视频的指标变化。
     观测对象由 A4 分级策略给出（hot每小时/warm每天/cold停测），成本有恒定上界。
     """
     from collectors.bilibili import fetch_video_detail, fetch_online_count, _online_breaker_open, _online_pacing
-    guard=try_acquire_lock('observe')
+    if observation_queue.full_pending():
+        return
+    deadline = time.monotonic() + observation_queue.OBSERVE_BUDGET_SECONDS
+    guard = try_acquire_lock('observe')
     if guard is None:
         print('[观测] 全量抓取进行中，跳过本轮')
         return
+    run_id = None
     try:
         targets = tsdb.get_observation_targets(hot_limit=OBSERVE_HOT_LIMIT)
         # 方案A：榜单视频（鬼畜榜/热门视频）强制纳入观测，无论 A4 分级如何。
@@ -275,19 +282,32 @@ def run_observe_job():
                 targets = list(dict.fromkeys(targets+references))
             except Exception as error:
                 logger.warning('雷达参考观测目标读取失败，保留常规观测: %s', type(error).__name__)
-        if not targets:
-            print('[观测] 无观测目标')
-            return
-        print(f'[观测] 开始，目标 {len(targets)} 个视频（hot_limit={OBSERVE_HOT_LIMIT}，含榜单 {len(ranked)} 个）...')
+        state = observation_queue.read_observe_state()
+        eligible = set(targets)
+        failures = {key: value for key, value in state.get('failures', {}).items() if key in eligible}
         ts = int(time.time())
+        ready = [key for key in targets if failures.get(key, {}).get('next_retry_at', 0) <= ts]
+        pending = observation_queue.fair_targets(ready, ranked, state)
+        if not pending:
+            return
+        ranked = set(ranked)
         run_id = tsdb.begin_crawl_run('observe')
-        observed = 0
-        for bvid in targets:
+        observed = failed = 0
+        reason = None
+        for index, bvid in enumerate(pending):
+            if observation_queue.full_pending():
+                reason = 'full_pending'
+                break
+            if time.monotonic() >= deadline:
+                reason = 'time_budget'
+                break
+            metrics = None
+            error_name = None
             try:
                 detail = fetch_video_detail(bvid)
                 _online_pacing()
                 if not detail:
-                    continue
+                    raise ValueError('missing detail')
                 stat = detail.get('stat', {})
                 observed_at = int(time.time())
                 cid = detail.get('cid')
@@ -298,8 +318,7 @@ def run_observe_job():
                     _online_pacing()
                 else:
                     online_display = None
-                guard.assert_held()
-                tsdb.record_obs(bvid, ts, {
+                metrics = {
                     'views': stat.get('view'),
                     'likes': stat.get('like'),
                     'coins': stat.get('coin'),
@@ -314,21 +333,48 @@ def run_observe_job():
                     'observed_at': observed_at,
                     'metrics_source': 'bilibili_stat' if all(stat.get(k) is not None for k in
                         ('view', 'like', 'coin', 'favorite', 'share', 'reply', 'danmaku')) else 'legacy_unknown',
-                })
-                observed += 1
-            except CollectionLockLost:
-                raise
-            except Exception as e:
-                print(f'  [观测] {bvid} 失败: {e}')
+                }
+            except Exception as error:
+                error_name = type(error).__name__
+            with guard.publication_connection() as connection:
+                if metrics is not None:
+                    try:
+                        with connection.begin_nested():
+                            tsdb.record_obs(bvid, ts, metrics, connection=connection)
+                    except Exception as error:
+                        error_name = type(error).__name__
+                if error_name:
+                    failed += 1
+                    observation_queue.failed_target(failures, bvid, int(time.time()), error_name)
+                    logger.warning('视频观测失败 %s: %s', bvid, error_name)
+                else:
+                    observed += 1
+                    failures.pop(bvid, None)
+                StateRepository.save_setting_on(connection, observation_queue.OBSERVE_STATE_KEY, {
+                    'queue': pending[index + 1:], 'failures': failures,
+                    'next_lane': 1 if bvid in ranked else 0,
+                }, int(time.time()))
+        guard.assert_held()
         if observed:
             _radar_observations_changed()
-        retired = tsdb.refresh_observe_tiers()
-        tsdb.finish_crawl_run(run_id, 'success', {
-            'targets': len(targets), 'reference_only':len(reference_only), 'ordinary_targets':len(targets)-len(reference_only), 'observed': observed, 'retired_to_cold': retired,
+        retired = tsdb.refresh_observe_tiers() if not reason else None
+        status = 'success'
+        if reason:
+            status = 'deferred'
+        elif failed:
+            status = 'partial' if observed else 'failed'
+        tsdb.finish_crawl_run(run_id, status, {
+            'targets': len(targets), 'reference_only': len(reference_only),
+            'ordinary_targets': len(targets) - len(reference_only), 'observed': observed,
+            'failed': failed, 'deferred_reason': reason, 'retired_to_cold': retired,
         })
-        print(f'[观测] 完成: {observed}/{len(targets)} 条，{retired} 视频退役cold')
-    except Exception as e:
-        print(f'[观测] 失败: {e}')
+    except CollectionLockLost:
+        logger.exception('观测锁失效，本轮停止写入')
+    except Exception as error:
+        logger.exception('观测中断，保留最近一次已提交的进度')
+        if run_id is not None:
+            guard.assert_held()
+            tsdb.finish_crawl_run(run_id, 'failed', {'error': type(error).__name__})
     finally:
         guard.release()
 
