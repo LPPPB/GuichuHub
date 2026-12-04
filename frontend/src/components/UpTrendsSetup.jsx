@@ -328,8 +328,8 @@ export default function UpTrendsSetup({ onComplete, onCancel, localOnly = false 
     <div className="flex flex-col h-full">
       {/* Top bar: title + counts */}
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-          <Users className="text-primary-500" /> {localOnly ? '配置观测名单' : '配置关注名单'}
+        <h2 className="kb-heading-compact text-2xl font-bold text-slate-800 flex items-center gap-2">
+           {localOnly ? '配置观测名单' : '配置关注名单'}
         </h2>
         <div className="flex items-center gap-3 text-sm text-slate-500">
           <span>{localOnly ? '名单总数' : '互粉总数'}: <strong className="text-slate-700">{totalCount}</strong></span>

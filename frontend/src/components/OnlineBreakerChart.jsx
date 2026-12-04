@@ -20,12 +20,6 @@ export default function OnlineBreakerChart({ trend = [], threshold = 3 }) {
   const maxFails = Math.max(threshold, ...trend.map((p) => p.fails))
 
   const option = {
-    title: {
-      text: '同接熔断状态趋势',
-      left: 8,
-      top: 4,
-      textStyle: { fontSize: 11, fontWeight: 600, color: '#475569' },
-    },
     tooltip: {
       trigger: 'axis',
       formatter: (params) => {
@@ -35,7 +29,7 @@ export default function OnlineBreakerChart({ trend = [], threshold = 3 }) {
         return `${fmtTime(p.ts)}<br/>失败计数: <b>${p.fails}</b><br/>事件: ${meta ? meta.label : p.state}`
       },
     },
-    grid: { left: 34, right: 16, top: 30, bottom: 22 },
+    grid: { left: 34, right: 16, top: 12, bottom: 22 },
     xAxis: {
       type: 'category',
       data: times,
@@ -79,5 +73,10 @@ export default function OnlineBreakerChart({ trend = [], threshold = 3 }) {
       },
     ],
   }
-  return <EChart option={option} height={110} className="online-breaker-chart" />
+  return (
+    <>
+      <h2 className="kb-heading-compact px-2 pt-2 text-haze-50">同接熔断状态趋势</h2>
+      <EChart option={option} height={92} className="online-breaker-chart" />
+    </>
+  )
 }

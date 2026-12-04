@@ -327,8 +327,8 @@ describe('[UI Regression] 卡片背景统一：日间必须纯白，且所有主
   })
 
   describe('BurstingVideos（正在爆发卡片）：必须接入 kb-card 语义层，禁止 slate 写死', () => {
-    it('最外层 <section> 必须使用 kb-card 语义类，禁止单独写死 bg-white + border-slate + shadow-sm', () => {
-      const sectionRegex = /<section\s+[^>]*className="([^"]+)"[^>]*>/g
+    it('标题下方的内容卡片必须使用 kb-card 语义类，禁止单独写死 bg-white + border-slate + shadow-sm', () => {
+      const sectionRegex = /<div className="([^"]+)"><div className="inner">/g
       const sectionClasses = [...burstingSrc.matchAll(sectionRegex)].map((m) => m[1])
       expect(sectionClasses.length >= 2, `BurstingVideos 应至少有 2 个 section（加载/正常），当前=${sectionClasses.length}`).toBe(true)
 
@@ -1094,30 +1094,14 @@ describe('[PageHeader Icon] 去掉渐变圆角矩形底+4板块图标改白色',
     ).toBe(true)
   })
 
-  it('2. 四个板块（鬼畜区排行榜/热梗库/鬼畜潜力视频/梗素材库）的 PageHeader 图标必须为白色，禁止 neon 彩色', () => {
-    const targets = [
-      ['鬼畜区排行榜', 'Trophy'],
-      ['热梗库', 'Flame'],
-      ['鬼畜潜力视频', 'Zap'],
-      ['梗素材库', 'Sparkles'],
-    ]
-    const results = []
-    for (const [title, iconName] of targets) {
-      const idx = appJsx.indexOf(`<PageHeader title="${title}"`)
-      expect(idx, `App.jsx 必须存在 <PageHeader title="${title}"`).toBeGreaterThan(-1)
-      // 取该 PageHeader 后 400 字符内找它自己的 icon 元素
-      const seg = appJsx.slice(idx, idx + 600)
-      const iconTag = seg.match(new RegExp(`<${iconName}[^>]*className="([^"]*)"[^>]*>`))
-      expect(iconTag, `${title} 的 PageHeader 必须用 ${iconName} 图标`).not.toBe(null)
-      const cls = iconTag[1]
-      const isWhite = /text-white|text-haze-50/.test(cls)
-      results.push(`${title}: ${cls} (白色=${isWhite})`)
+  it('四个板块使用统一标题并继承主题文字颜色', () => {
+    for (const title of ['鬼畜区排行榜', '热梗库', '鬼畜潜力视频', '梗素材库']) {
+      const start = appJsx.indexOf('<ContentHeading backToTopTarget title="' + title + '"')
+      expect(start).toBeGreaterThan(-1)
+      expect(appJsx.slice(start, appJsx.indexOf('description=', start))).not.toMatch(/text-neon-/)
     }
-    const allWhite = results.every(r => r.includes('白色=true'))
-    expect(
-      allWhite,
-      `四个板块 PageHeader 图标必须全部白色：\n  ${results.join('\n  ')}`,
-    ).toBe(true)
+    expect(readFileSync(resolve(__dirname, 'src/components/ContentHeading.css'), 'utf8')).toContain('color: rgb(var(--haze-50))')
+
   })
 })
 

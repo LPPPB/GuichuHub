@@ -4,6 +4,7 @@ import { X, UserPlus, Search, Link2, Clock, Undo2, Loader2 } from 'lucide-react'
 import { api } from '../utils/api'
 import { proxyImage } from '../utils/image'
 import ObservationRoster from './ObservationRoster'
+import ContentHeading from './ContentHeading'
 
 // 申请单状态徽章（与后端 tracked_ups.py 状态机一致）
 const STATUS_META = {
@@ -160,10 +161,8 @@ export default function UpRequestModal({ onClose, initialTab = 'search' }) {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex flex-shrink-0 items-center justify-between px-5 py-4 border-b border-slate-100">
-          <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-            <UserPlus className="text-primary-500" size={20} />申请观测
-          </h3>
+        <div className="kb-panel-titlebar flex flex-shrink-0 items-center justify-between px-5 py-4 border-b border-slate-100">
+          <ContentHeading as="h2" title="申请观测" icon={<UserPlus />} />
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 transition-colors" aria-label="关闭">
             <X size={18} />
           </button>

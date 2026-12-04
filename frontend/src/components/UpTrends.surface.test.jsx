@@ -36,8 +36,9 @@ describe('UP 主动态页面表面层级', () => {
   it('环境装饰被限制在首屏卡片内部，不在页面根节点另铺一层背景', async () => {
     render(<UpTrends formatNumber={String} isAdmin={false} />)
 
-    const heading = await screen.findByRole('heading', { name: 'UP主动态' })
-    const header = heading.closest('section')
+    await screen.findByRole('heading', { name: 'UP主动态', level: 1 })
+    await screen.findByRole('button', { name: '增长率' })
+    const header = screen.getByRole('heading', {name: 'UP主动态', level: 1}).closest('section')
     const pageRoot = header.parentElement
     const pageLevelDecorations = [...pageRoot.children]
       .filter((element) => element !== header && element.getAttribute('aria-hidden') === 'true')

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { X, Trash2, Tag, FileText, Edit3, Check, Flame, Music, Video } from 'lucide-react'
+import { Bookmark, X, Trash2, Tag, FileText, Edit3, Check, Flame, Music, Video } from 'lucide-react'
+import ContentHeading from './ContentHeading'
 import { api } from '../utils/api'
 
 export default function FavoritesPanel({ favorites, onClose, onRemove, formatNumber, onRefresh }) {
@@ -57,8 +58,8 @@ export default function FavoritesPanel({ favorites, onClose, onRemove, formatNum
       <div className="absolute inset-0 bg-black/30" onClick={onClose} />
 
       <div className="relative w-full max-w-md bg-white h-full shadow-2xl flex flex-col">
-        <div className="p-4 border-b border-slate-200 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-800">我的收藏夹</h2>
+        <div className="kb-panel-titlebar p-4 border-b border-slate-200 flex items-center justify-between">
+          <ContentHeading as="h2" title="我的收藏夹" icon={<Bookmark />} />
           <button
             ref={closeRef}
             aria-label="关闭收藏夹"
@@ -108,7 +109,7 @@ export default function FavoritesPanel({ favorites, onClose, onRemove, formatNum
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <h4 className="font-semibold text-slate-800 truncate">
+                        <h4 className="kb-heading-compact font-semibold text-slate-800 truncate">
                           {getItemTitle(fav)}
                         </h4>
                         <p className="text-xs text-slate-500 mt-0.5">

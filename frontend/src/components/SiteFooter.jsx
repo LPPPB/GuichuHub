@@ -2,6 +2,7 @@ import PublicLink from '../routing/PublicLink'
 import { ExternalLink } from 'lucide-react'
 import { friendLinks } from '../config/friendLinks'
 import './SiteFooter.css'
+import HomeIntroduction from './HomeIntroduction'
 
 const footerTabIds = new Set(['dashboard', 'kichu-rank', 'memes', 'videos', 'meme-materials', 'up-trends'])
 
@@ -21,14 +22,12 @@ export default function SiteFooter({ tabGroups, activeTab, onNavigate, renderYea
               </span>
               <p className="site-footer__name">GuichuHub</p>
             </div>
-            <p className="site-footer__description">
-              发现鬼畜热点，追踪创作趋势。
-            </p>
+            <HomeIntroduction />
             <span aria-hidden="true" className="site-footer__accent" />
           </div>
 
           <nav aria-label="站内导航">
-            <h2 className="site-footer__heading">探索内容</h2>
+            <h2 className="kb-heading-compact site-footer__heading">探索内容</h2>
             <ul className="site-footer__links">
               {navigation.map((tab) => (
                 <li key={tab.id}>
@@ -45,7 +44,7 @@ export default function SiteFooter({ tabGroups, activeTab, onNavigate, renderYea
           </nav>
 
           <div>
-            <h2 className="site-footer__heading">友情链接</h2>
+            <h2 className="kb-heading-compact site-footer__heading">友情链接</h2>
             <ul className="site-footer__links">
               {friendLinks.map(({ name, href }) => (
                 <li key={href}>

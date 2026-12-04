@@ -35,7 +35,7 @@ export default function ObservationRoster({ onRequestStop }) {
   const rows = (data?.ups || []).filter(up => `${up.name} ${up.mid}`.toLowerCase().includes(query.trim().toLowerCase()))
   return <section className="space-y-3">
     <div className="flex items-center justify-between gap-3">
-      <h3 className="font-semibold text-slate-800">当前观测名单{data ? ` · ${data.total} 位` : ''}</h3>
+      <h3 className="kb-heading-compact font-semibold text-slate-800">当前观测名单{data ? ` · ${data.total} 位` : ''}</h3>
       <button onClick={load} className="text-sm text-primary-600">刷新名单</button>
     </div>
     <p className="text-xs text-slate-500">这是当前启用的名单。停止观测须经审核，历史数据会保留。</p>

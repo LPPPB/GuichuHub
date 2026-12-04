@@ -164,7 +164,7 @@ function ChartCard({ icon: Icon, iconColor, title, children, note, fullWidth, ex
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <Icon className={iconColor} size={20} />
-          <h3 className="text-base font-bold text-slate-800">{title}</h3>
+          <h3 className="kb-heading-compact text-base font-bold text-slate-800">{title}</h3>
         </div>
         {extra && <div>{extra}</div>}
       </div>
@@ -789,7 +789,7 @@ export function PublishCalendarCard({ batches = [], isAdmin = false, onCalendarU
             {calendarDetail && (
               <div className="mt-4 p-4 bg-slate-50 rounded-lg border border-slate-200">
                 <div className="flex items-center justify-between mb-3">
-                  <h4 className="text-sm font-bold text-slate-700">
+                  <h4 className="kb-heading-compact text-sm font-bold text-slate-700">
                     {calendarDetail.dateStr} 发布详情
                   </h4>
                   <button

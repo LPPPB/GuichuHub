@@ -111,8 +111,8 @@ export default function AdminAccountsPanel() {
       {/* ── 管理员名单 ── */}
       <section className="bg-white border border-slate-200 rounded-2xl p-5">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
-            <ShieldCheck size={18} className="text-primary-500" />管理员名单
+          <h3 className="kb-heading-compact text-base font-bold text-slate-800 flex items-center gap-2">
+            管理员名单
           </h3>
           <button onClick={load} disabled={loading}
                   className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-700 disabled:opacity-40">
@@ -172,8 +172,8 @@ export default function AdminAccountsPanel() {
 
       {/* ── 最近扫码登录 ── */}
       <section className="bg-white border border-slate-200 rounded-2xl p-5">
-        <h3 className="text-base font-bold text-slate-800 flex items-center gap-2 mb-1">
-          <UserCog size={18} className="text-primary-500" />最近扫码登录
+        <h3 className="kb-heading-compact text-base font-bold text-slate-800 flex items-center gap-2 mb-1">
+          最近扫码登录
         </h3>
         <p className="text-xs text-slate-500 mb-4 flex items-start gap-1.5">
           <Info size={13} className="shrink-0 mt-0.5" />
@@ -214,8 +214,8 @@ export default function AdminAccountsPanel() {
 
       {/* ── 采集账号 ── */}
       <section className="bg-white border border-slate-200 rounded-2xl p-5">
-        <h3 className="text-base font-bold text-slate-800 flex items-center gap-2 mb-1">
-          <Camera size={18} className="text-primary-500" />采集账号（爬虫凭证）
+        <h3 className="kb-heading-compact text-base font-bold text-slate-800 flex items-center gap-2 mb-1">
+          采集账号（爬虫凭证）
         </h3>
         <p className="text-xs text-slate-500 mb-4 flex items-start gap-1.5">
           <Info size={13} className="shrink-0 mt-0.5" />
