@@ -39,6 +39,9 @@ jobs:
         run: node scripts/verify-seo.mjs
       - name: Install layout browser
         run: npx playwright-core install --with-deps chromium
+      - name: Verify admin authentication and navigation
+        working-directory: frontend
+        run: node scripts/verify-admin-entry.mjs
       - name: Verify public hydration with delayed chunks and fast startup updates
         run: node scripts/verify-public-hydration.mjs
       - name: Verify responsive layout and radar interactions

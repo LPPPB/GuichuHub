@@ -1505,7 +1505,7 @@ describe('[UP Requests · UpTrends/App] 文案改造与门禁接线', () => {
 
   it('3. 管理功能迁出公开页面，后台由 isAdmin 门禁保护', () => {
     expect(upTrendsJsx).not.toMatch(/<UpRequestsAdmin|<UpTrendsSetup/)
-    expect(appJsx).toMatch(/activeTab === 'dev' && isAdmin/)
+    expect(appJsx).not.toContain('<DevConsole')
   })
 
   it('4. UpTrends 接收 isAdmin prop，App.jsx 渲染时传入', () => {
@@ -1611,11 +1611,10 @@ describe('[Admin Identity · DevConsole] 管理员管理模块', () => {
     expect(panelJsx, '找不到 AdminAccountsPanel.jsx').not.toBe(null)
   })
 
-  it('1. DevConsole 挂载 admins 模块（懒加载 + hidden 切换）', () => {
-    const hasImport = /import\('\.\/AdminAccountsPanel'\)/.test(devJsx)
-    const hasMount = /<AdminAccountsPanel\s*\/>/.test(devJsx)
-    const hasEntry = /id:\s*'admins'/.test(devJsx)
-    expect(hasImport && hasMount && hasEntry, `懒加载=${hasImport}, 挂载=${hasMount}, 导航项=${hasEntry}`).toBe(true)
+  it('管理员管理通过独立路由按需加载', () => {
+    expect(devJsx).toContain("import('./AdminAccountsPanel')")
+    expect(devJsx).toContain("'administrators', '管理员管理', AdminAccountsPanel")
+
   })
 
   it('2. 名单管理接线：adminAccounts 读取 + 添加 + 删除（带确认）', () => {

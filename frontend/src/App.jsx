@@ -25,7 +25,6 @@ import { Flame, Music, Video, MessageCircle, Star, TrendingUp, Trophy, Zap, Spar
 
 const UpTrends = lazy(() => import('./components/UpTrends'))
 const BurstingVideos = lazy(() => import('./components/BurstingVideos'))
-const DevConsole = lazy(() => import('./components/DevConsole'))
 
 const LazyFallback = () => (
   <div className="flex items-center justify-center py-16">
@@ -311,7 +310,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
     },
   ]
   // 底部独立入口（不参与折叠展开）
-  const devTab = { id: 'dev', label: '开发者后台', icon: Code2 }
+  const devTab = { id: 'dev', label: '管理控制台', icon: Code2 }
 
   const mainRef = useRef(null)
   const onBackToTop = useBackToTop(mainRef, activeTab)
@@ -336,12 +335,6 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
       <main ref={mainRef} className="flex-1 min-w-0 relative z-10 flex flex-col">
         {notice && <div role="status" className="sticky top-4 z-30 mx-auto mt-4 rounded-xl border border-white/10 bg-void-900 px-4 py-3 text-sm text-haze-50">{notice}</div>}
         {activeTab === 'not-found' && <div className="p-8"><ContentHeading title="页面不存在" icon={<Search />} action={<PublicLink tabId="dashboard" onNavigate={setActiveTab}>返回首页</PublicLink>} /></div>}
-        {activeTab === 'dev' && isAdmin && (
-          <Suspense fallback={null}><DevConsole /></Suspense>
-        )}
-        {activeTab === 'dev' && !isAdmin && <p className="p-8 text-slate-500">需要管理员权限才能访问开发者后台。</p>}
-
-        {activeTab !== 'dev' && (
           <div className="kb-page-content w-full max-w-[1400px] mx-auto px-4 md:px-8 py-6 md:py-10 space-y-10 animate-stagger-in">
             {activeTab === 'dashboard' && <h1 className="sr-only">GuichuHub · B站鬼畜创作灵感看板</h1>}
 
@@ -722,7 +715,6 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
             )}
             <PublicSnapshotTime bootstrap={initialAux} tab={activeTab} />
           </div>
-        )}
         <SiteFooter renderYear={renderYear}
           tabGroups={tabGroups}
           activeTab={activeTab}

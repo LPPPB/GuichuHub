@@ -176,7 +176,7 @@ try {
       await settled()
       await screenshot('admin-home')
       assert.equal(await page.getByRole('button', { name: 'B 站账号登录' }).count(), 0)
-      await page.locator('.site-sidebar').getByRole('button', { name: '开发者后台' }).waitFor()
+      await page.locator('.site-sidebar').getByRole('button', { name: '管理控制台' }).waitFor()
       const getStyles = button => button.evaluate(el => {
         const style = getComputedStyle(el)
         return Object.fromEntries(['fontSize', 'fontWeight', 'color', 'backgroundColor', 'borderColor', 'borderRadius',
@@ -191,7 +191,7 @@ try {
       const drawer = page.getByRole('dialog', { name: '站点导航' })
       await settled()
       const drawerBox = await drawer.boundingBox()
-      await drawer.getByRole('button', { name: '开发者后台' }).waitFor()
+      await drawer.getByRole('button', { name: '管理控制台' }).waitFor()
       assert.equal(drawerBox.x, 0, 'Drawer must attach to the viewport edge')
       assert.equal(await drawer.evaluate(el => getComputedStyle(el).borderRadius), '0px', 'Drawer must not use an island frame')
       if (screenshotDir) await page.screenshot({ path: resolve(screenshotDir, `390-${theme}-admin-drawer.png`) })

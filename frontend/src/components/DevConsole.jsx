@@ -1,9 +1,6 @@
-import ContentHeading from './ContentHeading'
-import { useState, lazy, Suspense } from 'react'
-import { Layers, LineChart, Activity, FlaskConical, ShieldCheck } from 'lucide-react'
-
-// 开发者后台：整页控制台，五个模块按需懒加载
-// 模块全部挂载后用 hidden 切换（保留各自状态：回测结果/配置草稿不因切 tab 丢失）
+import {lazy, Suspense, useEffect, useState} from 'react'
+import {api} from '../utils/api'
+import {resolvePublicPath} from '../routing/publicRoutes'
 const MemeReviewCenter = lazy(() => import('./MemeReviewCenter'))
 const MemeConfig = lazy(() => import('./DevPanel'))
 const BacktestPanel = lazy(() => import('./BacktestPanel'))
@@ -14,75 +11,95 @@ const ObservationAdmin = lazy(() => import('./ObservationAdmin'))
 
 const TopicAdmin = lazy(() => import('./TopicAdmin'))
 
-const MODULES = [
-  { id: 'topics', label: '专题榜管理', icon: Layers, desc: '关键词采集 · 封面设计 · 预览发布' },
-  { id: 'review', label: '梗库审核', icon: Layers, desc: '每日审核 · 别名合并 · 采集种子词' },
-  { id: 'observation', label: 'UP主观测', icon: Activity, desc: '观测名单 · 添加与停止申请 · 审核' },
-  { id: 'admins', label: '管理员管理', icon: ShieldCheck, desc: 'B站账号管理员名单与采集账号' },
-  { id: 'meme', label: '词汇规则', icon: Layers, desc: '公共底座 + 榜单规则 + 规则测试' },
-  { id: 'backtest', label: '回测面板', icon: LineChart, desc: '验证潜力分公式的预测力' },
-  { id: 'health', label: '数据体检', icon: Activity, desc: 'DB 健康概览与脏数据' },
-  { id: 'demo', label: '示例演示', icon: FlaskConical, desc: '可视化样例中心' },
+const pages = [
+  ['内容运营', 'topics', '专题榜管理', TopicAdmin],
+  ['内容运营', 'memes', '梗库审核', MemeReviewCenter],
+  ['内容运营', 'creators', 'UP 主观测', ObservationAdmin],
+  ['数据与策略', 'rules', '词汇规则', MemeConfig],
+  ['数据与策略', 'backtest', '回测面板', BacktestPanel],
+  ['数据与策略', 'health', '数据体检', DataHealth],
+  ['系统管理', 'administrators', '管理员管理', AdminAccountsPanel],
+  ['系统管理', 'demo', '示例演示', DemoCenter],
 ]
 
+function returnPath() {
+  try {
+    const url = new URL(sessionStorage.getItem('kb-admin-return') || '/', location.origin)
+    if (url.origin === location.origin && resolvePublicPath(url.pathname).kind === 'page') {
+      return url.pathname + url.search + url.hash
+    }
+  } catch {}
+  return '/'
+}
+
 export default function DevConsole() {
-  const [module, setModule] = useState('admins')
+  const [access, setAccess] = useState('checking')
+  const [message, setMessage] = useState('')
+  const [path, setPath] = useState(location.pathname)
   const [reviewTab, setReviewTab] = useState('today')
-  const [reviewVisited, setReviewVisited] = useState(false)
-  const openReview = (tab='today') => {setReviewTab(tab);setReviewVisited(true);setModule('review')}
+  const [theme, setTheme] = useState(() => localStorage.getItem('kb-theme') ||
+    (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
+  const slug = path.replace(/^\/admin\/?/, '').replace(/\/$/, '')
+  const page = pages.find(([, id]) => id === slug)
+  const [visited, setVisited] = useState([])
+  useEffect(() => {
+    if (page) setVisited(previous => previous.includes(slug) ? previous : [...previous, slug])
+  }, [page, slug])
+  const title = page?.[2] || (slug ? '页面不存在' : '控制台概览')
+  useEffect(() => {
+    let active = true
+    api.getAuthMe().then(res => {
+      if (!active) return
+      setAccess(res.success && res.data?.admin ? 'admin' : 'guest')
+      if (!res.success) setMessage(res.message || '身份验证暂不可用')
+    })
+    const onPop = () => setPath(location.pathname)
+    window.addEventListener('popstate', onPop)
+    return () => { active = false; window.removeEventListener('popstate', onPop) }
+  }, [])
+  useEffect(() => { document.title = title + ' · GuichuHub 管理控制台' }, [title])
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark')
+    localStorage.setItem('kb-theme', theme)
+  }, [theme])
 
-  return (
-    <div className="min-h-full bg-slate-50 text-slate-800">
-      <div className="max-w-7xl mx-auto px-4 py-5">
-        {/* 头部 */}
-        <div className="mb-4">
-          <ContentHeading title="开发者后台" icon={<Layers />} description="管理员账号与采集凭证 · 配置梗素材库 · 回测评分预测力 · 体检数据健康 · 演示可视化样例" />
-        </div>
-
-        {/* 模块导航 */}
-        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 mb-5"
-          role="group" aria-label="开发者后台模块" data-back-to-top-target tabIndex={-1}>
-          {MODULES.map((m) => (
-            <button
-              key={m.id}
-              onClick={() => m.id==='review' ? openReview() : setModule(m.id)}
-              className={`text-left rounded-xl border p-3 transition-colors ${
-                module === m.id
-                  ? 'bg-white border-primary-300 shadow-sm'
-                : 'bg-white border-slate-200 hover:border-slate-300'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <m.icon size={16} className={module === m.id ? 'text-primary-500' : 'text-slate-500'} />
-                <span className="text-sm font-semibold">{m.label}</span>
-              </div>
-              <p className="text-xs text-slate-500 mt-1">{m.desc}</p>
-            </button>
-          ))}
-        </div>
-
-        {/* 模块内容（全部挂载，hidden 切换） */}
-        <Suspense fallback={<div className="text-sm text-slate-500 py-10 text-center">模块加载中...</div>}>
-          {reviewVisited && <div className={module === 'review' ? '' : 'hidden'}><MemeReviewCenter initialTab={reviewTab} onRules={() => setModule('meme')} /></div>}
-          {module === 'topics' && <TopicAdmin />}
-          {module === 'observation' && <ObservationAdmin />}
-          <div className={module === 'admins' ? '' : 'hidden'}>
-            <AdminAccountsPanel />
-          </div>
-          <div className={module === 'meme' ? '' : 'hidden'}>
-            <MemeConfig onOpenReview={() => openReview('seeds')} />
-          </div>
-          <div className={module === 'backtest' ? '' : 'hidden'}>
-            <BacktestPanel />
-          </div>
-          <div className={module === 'health' ? '' : 'hidden'}>
-            <DataHealth />
-          </div>
-          <div className={module === 'demo' ? '' : 'hidden'}>
-            <DemoCenter />
-          </div>
-        </Suspense>
-      </div>
-    </div>
-  )
+  async function login() {
+    setAccess('checking')
+    const result = await api.adminLogin()
+    const identity = result.success && await api.getAuthMe()
+    setAccess(identity?.data?.admin ? 'admin' : 'guest')
+    setMessage(identity?.data?.admin ? '' : result.message || '请重新验证管理员身份')
+  }
+  function go(id) {
+    const next = id ? '/admin/' + id : '/admin'
+    if (next !== location.pathname) history.pushState({}, '', next)
+    setPath(next)
+  }
+  function link(id, label) {
+    return <a key={id} href={id ? '/admin/' + id : '/admin'} aria-current={slug === id ? 'page' : undefined}
+      onClick={event => {
+        if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
+          event.preventDefault()
+          if (id === 'memes') setReviewTab('today')
+          go(id)
+        }
+      }}>{label}</a>
+  }
+  if (access !== 'admin') return <main className="admin-gate"><h1>管理控制台</h1>
+    {access === 'checking' ? <p>正在确认管理员身份…</p> : <>
+      <p>{message || '请验证管理员身份以进入控制台。'}</p><button onClick={login}>验证管理员身份</button>
+    </>}<a href={returnPath()}>返回主站</a></main>
+  return <div className="admin-layout"><aside><strong>GuichuHub 管理控制台</strong>
+    <nav aria-label="管理导航">{link('', '控制台概览')}
+      {Array.from(new Set(pages.map(([group]) => group))).map(group => <section key={group}>
+        <h2>{group}</h2>{pages.filter(([g]) => g === group).map(([, id, label]) => link(id, label))}
+      </section>)}</nav><button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>切换主题</button>
+    <a href={returnPath()}>返回主站</a></aside>
+    <main><header>管理控制台 / {page && page[0] + ' / '}{title}</header>
+      <h1>{title}</h1><Suspense fallback={<p>模块加载中…</p>}>
+      {pages.filter(([, id]) => id === slug || visited.includes(id)).map(([, id, , Panel]) =>
+        <div key={id} hidden={slug !== id}><Panel initialTab={reviewTab} onRules={() => go('rules')}
+          onOpenReview={() => { setReviewTab('seeds'); go('memes') }} /></div>)}
+      {!page && (slug ? link('', '返回控制台概览') : <div className="admin-shortcuts">{pages.map(([, id, label]) => link(id,label))}</div>)}
+      </Suspense></main></div>
 }

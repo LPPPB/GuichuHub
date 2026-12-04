@@ -29,7 +29,7 @@ try {
           url.pathname === '/api/status' ? { crawling: false } : null
         return route.fulfill({ json: { success: data != null, data, message: '离线样例未提供此模块的数据' } })
       }
-      const file = resolve(root, url.pathname === '/' ? 'index.html' : `.${url.pathname}`)
+      const file = resolve(root, url.pathname === '/' ? 'index.html' : url.pathname.startsWith('/admin') ? 'admin.html' : `.${url.pathname}`)
       assert.ok(file.startsWith(root + sep))
       const contentType = file.endsWith('.js') ? 'application/javascript' : file.endsWith('.css') ? 'text/css' :
         file.endsWith('.svg') ? 'image/svg+xml' : file.endsWith('.png') ? 'image/png' : 'text/html'
@@ -37,8 +37,8 @@ try {
     })
     await page.goto('https://demo.test/')
     if (width < 1024) await page.getByRole('button', { name: '打开导航菜单' }).click()
-    await page.getByRole('button', { name: '开发者后台', exact: true }).click()
-    await page.getByRole('button', { name: /示例演示/ }).click().catch(error => {
+    await page.getByRole('button', { name: '管理控制台', exact: true }).click()
+    await page.getByRole('navigation',{name:'管理导航'}).getByRole('link', { name: '示例演示' }).click().catch(error => {
       throw new Error(`${error.message}; runtime errors: ${JSON.stringify(errors)}`)
     })
     await page.getByRole('button', { name: '视频雷达图', exact: true }).click()
