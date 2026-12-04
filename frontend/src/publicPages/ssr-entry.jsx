@@ -4,6 +4,7 @@ import { PassThrough } from 'node:stream'
 import App from '../App'
 import { initialProps, serializeBootstrap, validateBootstrap } from './contract'
 import { routeForTab, PUBLIC_ROUTES } from '../routing/publicRoutes'
+import { publicPageMetadata } from '../routing/pageMetadata'
 export { PUBLIC_ROUTES }
 
 const escape = text => text.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -31,9 +32,15 @@ export async function renderPublicPage({route, bootstrap, template}) {
   if (!known || known.path !== route.path || bootstrap.tab_id !== route.tabId || !validateBootstrap(bootstrap)) throw new Error('Invalid public page')
   if (!template.includes('<div id="root"></div>')) throw new Error('Missing empty public root template')
   const body = await renderTree(initialProps(bootstrap))
-  const title = known.tabId === 'dashboard' ? known.title : `${known.title} · GuichuHub`
-  return template.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escape(title)}</title>`)
-    .replace('</head>', () => `<meta name="robots" content="${known.noindex ? 'noindex' : 'index'}, follow"></head>`)
-    .replace(/<link\s+rel="canonical"[^>]*>/, () => `<link rel="canonical" href="https://guichuhub.cn${known.path}">`)
+  const {title,canonical,metas}=publicPageMetadata(known)
+  let head=template.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escape(title)}</title>`)
+    .replace(/<link\s+rel="canonical"[^>]*>/, () => `<link rel="canonical" href="${escape(canonical)}">`)
+  for(const [attribute,key] of metas) {
+    // The trusted build template uses double-quoted metadata attributes.
+    const existing=new RegExp(`<meta\\s+[^>]*${attribute}="${key}"[^>]*>`, 'g')
+    head=head.replace(existing,'')
+  }
+  head=head.replace('</head>',()=>metas.map(([attribute,key,value])=>`<meta ${attribute}="${key}" content="${escape(value)}">`).join('\n')+'</head>')
+  return head
     .replace('<div id="root"></div>', () => `<div id="root">${body}</div><script id="public-page-bootstrap" type="application/json">${serializeBootstrap(bootstrap)}</script>`)
 }

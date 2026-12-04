@@ -29,7 +29,7 @@ export default function MemeCard({
                : 'kb-rank--n')
             }>{index + 1}</span>
             <div className="min-w-0">
-              <h3 className="font-bold text-haze-50 text-[1.02rem]">{meme.keyword}</h3>
+              <h3 className="kb-heading-compact font-bold text-haze-50 text-[1.02rem]">{meme.keyword}</h3>
               {meme.manual_position && <p className="text-xs text-sky-600">人工位置 · 第 {meme.manual_position} 位</p>}
               <div className="mt-1.5">
                 {meme.trend_label?.trim() && <span className={chipCls(meme.trend_label)}>{meme.trend_label}</span>}

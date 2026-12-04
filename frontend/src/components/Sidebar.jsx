@@ -80,7 +80,7 @@ export default function Sidebar(props) {
           <img src="/favicon.svg" width="36" height="36" alt="" />
           <span className="site-brand__name">GuichuHub</span>
         </PublicLink>
-        <p className="site-brand__description">发现鬼畜热点，追踪创作趋势。</p>
+        <p className="site-brand__description">B站鬼畜热点与素材看板</p>
         {isLive && <span className={`site-live ${liveExpired ? 'is-expired' : ''}`}><i />{liveExpired ? '数据已过期' : 'LIVE'}</span>}
         <button type="button" className="site-menu-button" ref={menuRef} onClick={() => setMobileOpen(true)}
           aria-label="打开导航菜单" aria-expanded={mobileOpen} aria-controls="site-navigation-drawer" aria-haspopup="dialog">

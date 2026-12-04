@@ -84,7 +84,7 @@ export default function SongCard({
       {/* 信息 */}
       <div className="flex-1 min-w-0" onClick={handlePlay}>
         <h4 className={
-          'font-semibold text-[0.92rem] truncate leading-snug ' +
+          'kb-heading-compact truncate ' +
           (isCurrent ? 'text-primary-500' : 'text-haze-50 group-hover:text-primary-500') +
           ' transition-colors'
         }>{song.name}</h4>

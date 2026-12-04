@@ -1,21 +1,16 @@
-import PublicLink from '../routing/PublicLink'
-import { Trophy } from 'lucide-react'
-import VideoCard from './VideoCard'
 import RankingSource from './RankingSource'
+import PublicLink from '../routing/PublicLink'
+import ContentHeading, { RankingHeadingIcon } from './ContentHeading'
+import VideoCard from './VideoCard'
 import './DashboardRanking.css'
 
 export default function DashboardRanking({ videos = [], meta, formatNumber, onViewAll }) {
   return (
     <section className="dashboard-ranking" aria-labelledby="dashboard-ranking-title">
       <div className="inner">
-        <header className="dashboard-ranking-header">
-          <div className="dashboard-ranking-heading">
-            <Trophy size={19} aria-hidden="true" />
-            <h2 id="dashboard-ranking-title">鬼畜区排行榜</h2>
-            <span className="dashboard-ranking-label">Top 5</span>
-          </div>
-          <PublicLink tabId="kichu-rank" onNavigate={onViewAll} className="dashboard-ranking-more">查看全部 →</PublicLink>
-        </header>
+        <ContentHeading as="h2" id="dashboard-ranking-title" title="鬼畜区排行榜" icon={<RankingHeadingIcon />}
+                        meta="Top 5"
+                        action={<PublicLink tabId="kichu-rank" onNavigate={onViewAll} className="kb-heading-link">查看全部 →</PublicLink>} />
         <RankingSource meta={meta} />
         {videos.length ? (
           <ol className="dashboard-ranking-list">

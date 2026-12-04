@@ -56,7 +56,7 @@ export default function VideoCard({ video, index, displayRank, formatNumber, onF
           <div className="video-card-heading">
             <div className="video-card-title-row">
               {rank != null && <span className={`kb-rank shrink-0 ${rank <= 3 ? `kb-rank--${rank}` : 'kb-rank--n'}`}>{rank}</span>}
-              <h4><a href={videoUrl} target="_blank" rel="noopener noreferrer" title={video.title}>{video.title}</a></h4>
+              <h4 className="kb-heading-compact"><a href={videoUrl} target="_blank" rel="noopener noreferrer" title={video.title}>{video.title}</a></h4>
             </div>
             {label && <span className={`kb-label kb-label--status video-card-status ${statusClass}`}>{label}</span>}
           </div>

@@ -1,10 +1,13 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
 import { JSDOM } from 'jsdom'
+import { PUBLIC_ROUTES, SITE_ORIGIN } from '../src/routing/publicRoutes.js'
 
-// Discover built pages, not React tabs or guessed routes. No requests to the
+// Discover built pages; --public-routes also includes the explicit SSR allowlist
+// used to generate Nginx proxy routes. No requests to the
 // production site, API, Git history, user identity, or runtime data are needed.
 const output = resolve(process.argv[2] || 'dist')
+const includePublicRoutes = process.argv.includes('--public-routes')
 
 async function inspectPage(path) {
   const dom = new JSDOM(await readFile(path, 'utf8'))
@@ -41,6 +44,10 @@ async function discover(directory) {
 }
 
 const urls = []
+if (includePublicRoutes) {
+  if (canonical.origin !== SITE_ORIGIN) throw new Error('Invalid sitemap home: runtime routes require the public site origin')
+  urls.push(...PUBLIC_ROUTES.filter(route => !route.noindex).map(route => new URL(route.path, canonical.origin).href))
+}
 // Encode literal #, ?, %, spaces and Unicode in filesystem names, while
 // preserving RFC 3986 path-segment delimiters such as & and :.
 const encodeSegment = segment => encodeURIComponent(segment).replace(
@@ -49,7 +56,8 @@ for (const file of await discover(output)) {
   const page = file === join(output, 'index.html') ? home : await inspectPage(file)
   const path = '/' + relative(output, file).split(sep).map(encodeSegment).join('/').replace(/(^|\/)index\.html$/, '$1')
   const expected = new URL(path, canonical.origin).href
-  if (!page.noindex && !page.redirect && page.canonical?.href === expected) urls.push(expected)
+  const servedRuntimePage = !includePublicRoutes || PUBLIC_ROUTES.some(route => !route.noindex && new URL(route.path, canonical.origin).href === expected)
+  if (!page.noindex && !page.redirect && servedRuntimePage && page.canonical?.href === expected) urls.push(expected)
 }
 if (!urls.includes(canonical.href)) throw new Error('Invalid sitemap home: homepage was not discovered')
 const escapeXml = value => value.replace(/[&<>"']/g, character => ({

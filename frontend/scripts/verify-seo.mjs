@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
 import { JSDOM } from 'jsdom'
+import { PUBLIC_ROUTES } from '../src/routing/publicRoutes.js'
 
 const document = new JSDOM(await readFile('dist/index.html', 'utf8')).window.document
 assert.equal(document.querySelectorAll('h1').length, 1)
@@ -31,6 +32,11 @@ for (const href of urls) {
   const url = new URL(href)
   assert.equal(url.origin, 'https://guichuhub.cn')
   assert.equal(url.search + url.hash, '')
+  const runtimeRoute = PUBLIC_ROUTES.find(route => route.path === url.pathname)
+  if (runtimeRoute) {
+    assert.ok(!runtimeRoute.noindex, 'Noindex public pages must not appear in sitemap')
+    continue // Runtime HTML is verified through SSR and candidate HTTP tests.
+  }
   const path = resolve('dist', `.${decodeURIComponent(url.pathname)}`, url.pathname.endsWith('/') ? 'index.html' : '')
   assert.ok(path.startsWith(resolve('dist') + sep))
   const page = new JSDOM(await readFile(path, 'utf8')).window.document

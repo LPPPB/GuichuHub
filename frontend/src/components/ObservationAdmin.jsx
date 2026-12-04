@@ -7,7 +7,7 @@ export default function ObservationAdmin() {
   const [tab, setTab] = useState('review')
   const [revision, setRevision] = useState(0)
   return <section className="space-y-4">
-    <div><h2 className="text-lg font-bold">UP主观测管理</h2><p className="mt-1 text-sm text-slate-500">审核添加与停止申请，查看当前名单，维护观测配置。</p></div>
+    <div><h2 className="kb-heading-compact text-lg font-bold">UP主观测管理</h2><p className="mt-1 text-sm text-slate-500">审核添加与停止申请，查看当前名单，维护观测配置。</p></div>
     <nav aria-label="观测管理" className="flex flex-wrap gap-2">
       {[['review', '申请审核'], ['roster', '当前名单'], ['config', '名单配置']].map(([id, title]) => <button key={id} onClick={() => setTab(id)} className={`rounded-lg px-4 py-2 text-sm ${tab === id ? 'bg-primary-500 text-white' : 'bg-white border border-slate-200 text-slate-600'}`}>{title}</button>)}
     </nav>

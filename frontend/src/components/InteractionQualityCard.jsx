@@ -29,7 +29,7 @@ export default function InteractionQualityCard({ video, rank, formatNumber, dela
     <span className="treasure-rank" aria-label={`第 ${rank} 名`}>{String(rank).padStart(2, '0')}</span>
     <div className="treasure-main">
       <div className="treasure-title-row">
-        <h3 className="treasure-title">{video.title}</h3>
+        <h3 className="kb-heading-compact treasure-title">{video.title}</h3>
         {video.is_treasure && <span className="treasure-badge" title="播放低于中位且投币率高于中位"><Sparkles size={12} />宝藏</span>}
       </div>
       <div className="treasure-byline">
