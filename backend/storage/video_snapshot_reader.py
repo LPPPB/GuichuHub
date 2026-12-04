@@ -9,7 +9,6 @@
   2. 历史 timeline：/api/up-trends/history 的数据源
 """
 from collections import defaultdict
-from services.collection_contracts import nonnegative_int
 from storage.db import get_business_repository
 
 
@@ -75,14 +74,14 @@ def get_batch_ts_list(start_ts, end_ts):
     )})
 
 
-def get_hot_growth_videos(lookback_days=14, limit=10, sort_by='speed'):
+def get_hot_growth_videos(lookback_days=14, limit=10):
     """高增速视频榜：追踪 UP 主视频中播放量增速最快的。
 
     数据源：video_obs_snapshot 的 all_videos（新批次全量视频）/ hot_videos（老批次
     播放量 TOP10 兜底——历史批次只有该字段，两者同批次 views 一致）。
 
     增速口径：取每个 bvid 的最新观测 vs 距其 >= MIN_GAP_HOURS 的最近观测点，
-      speed = (最新播放 - 起点播放) / 间隔小时   ← 每小时播放增量，旧客户端默认排序
+      speed = (最新播放 - 起点播放) / 间隔小时   ← 每小时播放增量，排序主键
     附带增量 / 倍率 / 观测点迷你趋势线，供前端多维度展示。
     仅统计观测点 >= 2 且最近间隔播放净增长的视频（停涨/倒退不入榜）。
 
@@ -109,13 +108,13 @@ def get_hot_growth_videos(lookback_days=14, limit=10, sort_by='speed'):
         if not isinstance(videos, list):
             continue  # 非列表 payload（手工编辑/旧版本写入的 dict 等）视为异常跳过
         for v in videos:
-            if not isinstance(v, dict) or v.get('views_missing'):
-                continue
             bvid = v.get('bvid')
             if not bvid:
                 continue  # 缺 bvid 的脏数据跳过
-            views = nonnegative_int(v.get('views'))
-            if views is None:
+            try:
+                # B 站部分字段可能以字符串数字返回，int() 归一；非数字视为异常数据跳过
+                views = int(v.get('views'))
+            except (TypeError, ValueError):
                 continue
             key = (bvid, r['ts'])
             if key in seen_keys:
@@ -155,14 +154,12 @@ def get_hot_growth_videos(lookback_days=14, limit=10, sort_by='speed'):
         if hours <= 0:
             continue
         growth_rate = (delta / prev['views'] * 100) if prev['views'] else None
-        if sort_by == 'growth_rate' and growth_rate is None:
-            continue
         results.append({
             **meta[bvid],
             'views': latest['views'],
             'prev_views': prev['views'],
             'growth_views': delta,
-            'growth_rate': growth_rate,
+            'growth_rate': round(growth_rate, 1) if growth_rate is not None else None,
             'speed': round(delta / hours, 1),
             'hours': round(hours, 1),
             'obs_count': len(pts),
@@ -170,5 +167,5 @@ def get_hot_growth_videos(lookback_days=14, limit=10, sort_by='speed'):
             'spark': [p['views'] for p in pts],
         })
 
-    results.sort(key=lambda item: (-item[sort_by], item['bvid']))
+    results.sort(key=lambda x: x['speed'], reverse=True)
     return results[:limit]

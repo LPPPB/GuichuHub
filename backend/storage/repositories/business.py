@@ -35,11 +35,7 @@ class BusinessRepository:
         engine = create_engine(url, pool_pre_ping=True)
         return cls(sessionmaker(bind=engine, expire_on_commit=False))
 
-    def register_video_metadata(self, video: dict, *, new_tier: str = 'warm') -> None:
-        self.record_video({**video, 'observe_tier': new_tier}, preserve_tier=True)
-
-    def record_video(self, video: dict, ts: int | None = None, source: str | None = None,
-                     *, preserve_tier: bool = False) -> None:
+    def record_video(self, video: dict, ts: int | None = None, source: str | None = None) -> None:
         bvid = video.get("bvid")
         if not bvid:
             return
@@ -64,7 +60,7 @@ class BusinessRepository:
                 index_elements=[videos.c.bvid],
                 set_={
                     key: value for key, value in row.items()
-                    if key not in ({"bvid", "first_seen", "observe_tier"} if preserve_tier else {"bvid", "first_seen"}) and value is not None
+                    if key not in {"bvid", "first_seen"} and value is not None
                 },
             ))
             if ts is not None:
@@ -106,6 +102,25 @@ class BusinessRepository:
         )
         with self._sessions.begin() as session:
             session.execute(statement)
+
+    def register_video_metadata_batch(self, rows: list[dict], now: int) -> None:
+        """Insert missing parents atomically; preserve existing tiers and history."""
+        unique = {}
+        for row in rows:
+            if row.get('bvid'):
+                unique.setdefault(row['bvid'], row)
+        if not unique:
+            return
+        with self._sessions.begin() as session:
+            for bvid, row in unique.items():
+                session.execute(insert(videos).values(
+                    bvid=bvid, mid=row.get('mid'), title=unescape(row.get('title') or '')[:200],
+                    tid=row.get('tid'), tname=row.get('tname'), pub_date=row.get('pub_date'),
+                    duration=row.get('duration'), first_seen=row.get('first_seen') or now,
+                    source=row.get('_source') or row.get('source') or 'collector_metadata',
+                    observe_tier=row.get('observe_tier') or 'hot',
+                    pic=row.get('cover') or row.get('pic'),
+                ).on_conflict_do_nothing(index_elements=[videos.c.bvid]))
 
     def scored_batches(self) -> list[dict]:
         """Return historical score batches without exposing query primitives."""
@@ -262,15 +277,10 @@ class BusinessRepository:
             })
         return sorted(items, key=lambda item: item["growth"], reverse=True)[:limit]
 
-    def tag_heat_rows(self, tids: list[int], min_count: int, *,
-                      start_ts: int, end_ts: int) -> list[dict]:
+    def tag_heat_rows(self, tids: list[int], min_count: int) -> list[dict]:
         latest = select(
             video_observations.c.bvid,
             func.max(video_observations.c.ts).label("ts"),
-        ).join(videos, videos.c.bvid == video_observations.c.bvid).where(
-            videos.c.tid.in_(tids),
-            videos.c.pub_date >= start_ts,
-            videos.c.pub_date < end_ts,
         ).group_by(video_observations.c.bvid).subquery()
         query = select(
             video_tags.c.tag,
@@ -279,12 +289,12 @@ class BusinessRepository:
             func.avg(video_observations.c.likes).label("avg_likes"),
             func.avg(video_observations.c.coins).label("avg_coins"),
             func.avg(video_observations.c.favorites).label("avg_favs"),
-        ).select_from(video_tags).join(
+        ).join(videos, videos.c.bvid == video_tags.c.bvid).join(
             latest, latest.c.bvid == video_tags.c.bvid,
         ).join(video_observations, and_(
             video_observations.c.bvid == latest.c.bvid,
             video_observations.c.ts == latest.c.ts,
-        )).group_by(video_tags.c.tag).having(
+        )).where(videos.c.tid.in_(tids)).group_by(video_tags.c.tag).having(
             func.count(distinct(video_tags.c.bvid)) >= min_count,
         )
         with self._sessions() as session:

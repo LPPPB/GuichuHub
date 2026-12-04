@@ -6,10 +6,7 @@ import time
 import uuid
 from copy import deepcopy
 
-from logger import get_logger
 from storage.runtime_settings import load_runtime_setting, mutate_runtime_setting
-
-logger = get_logger(__name__)
 
 KEY = 'topic_rankings_v1'
 BV = re.compile(r'BV[0-9A-Za-z]{10}')
@@ -130,24 +127,17 @@ def collect(t, search, detail, now):
     rows=deepcopy(t['works'])
     hits={}
     for word in t['keywords']:
-        try:
-            results = search(word, tid=0, pages=2, order='click')
-        except Exception:
-            logger.warning('专题 %s 搜索关键词 %r 失败', t['id'], word, exc_info=True)
-            continue
-        for item in results:
+        for item in search(word,tid=0,pages=2,order='click'):
             bv=item.get('bvid','')
             if BV.fullmatch(bv):
                 hits[bv]=word
+    if not hits:
+        raise ValueError('搜索未返回候选，保留上次榜单')
     successes=0
     for bv in dict.fromkeys([*t['include'], *hits, *rows]):
         if bv in t['exclude']:
             continue
-        try:
-            info = detail(bv) or {}
-        except Exception:
-            logger.warning('专题 %s 获取视频 %s 详情失败', t['id'], bv, exc_info=True)
-            continue
+        info=detail(bv) or {}
         views=(info.get('stat') or {}).get('view')
         if not info.get('title') or type(views) is not int or views<0:
             continue

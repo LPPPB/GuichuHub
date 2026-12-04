@@ -97,14 +97,29 @@ print('[API] 写操作口令已启用（写接口需 X-Write-Token 请求头）'
 
 
 def _current_identity():
-    """扫码登录已下线：仅写口令可获得管理员身份，不读取旧 B 站会话。"""
+    """身份判定链（三态，每请求缓存一次）：
+    1. X-Write-Token 命中 → 超级管理员（应急后门，永不过期）
+    2. HttpOnly 会话 Cookie → 会话有效且 mid ∈ PostgreSQL 管理员名单 → 管理员
+    3. 其余 → 访客（含"已登录B站但不在名单"的有身份访客）
+    """
     ident = getattr(g, 'kb_identity', None)
     if ident is not None:
         return ident
     vid = request.headers.get('X-Visitor-Id', '').strip()
     vid = vid if vid and 0 < len(vid) <= 64 else None
+    # B站会话用户信息先统一解析（写口令与会话同时携带时，写口令只决定 admin 权限，
+    # 不吞掉 user，否则站长扫码登录后 /auth/me 仍返回 user=null → 前端误判未登录）。
+    token = request.cookies.get(SESSION_COOKIE_NAME, '').strip()
+    sess = get_session(token) if token else None
+    user = None
+    if sess:
+        user = {'mid': sess.get('mid'), 'name': sess.get('name'), 'face': sess.get('face')}
     if request.headers.get('X-Write-Token', '') == WRITE_TOKEN:
-        ident = {'admin': True, 'via': 'write_token', 'user': None, 'visitor_id': vid}
+        # 应急后门：写口令命中即超管，但仍透传 B站会话 user
+        ident = {'admin': True, 'via': 'write_token', 'user': user, 'visitor_id': vid}
+    elif sess:
+        ident = {'admin': is_admin_mid(sess.get('mid')), 'via': 'session',
+                 'user': user, 'visitor_id': vid}
     else:
         ident = {'admin': False, 'via': None, 'user': None, 'visitor_id': vid}
     g.kb_identity = ident
@@ -184,21 +199,6 @@ def _clear_verify_failures(ip):
 
 
 @app.before_request
-def _disable_legacy_bilibili_login():
-    """Fail closed before any QR generation, polling, session or collector write."""
-    if request.path.rstrip('/') in {
-        '/api/bili-auth/qrcode', '/api/bili-auth/check',
-        '/api/bili-auth/collect-login', '/api/bili-auth/collect-check',
-    }:
-        response = jsonify({
-            'success': False, 'code': 'BILIBILI_LOGIN_DISABLED',
-            'message': 'B站登录已下线，后续将接入官方授权',
-        })
-        response.headers['Cache-Control'] = 'no-store'
-        return response, 410
-
-
-@app.before_request
 def _require_write_token():
     # 收藏接口豁免全局写口令：访客凭 X-Visitor-Id 即可收藏自己的内容（路由内自行校验归属）
     if request.path.startswith('/api/favorites'):
@@ -246,37 +246,26 @@ def _with_radar_metrics(videos):
     ]
 
 
-def _with_video_observations(videos):
-    from services.radar_service import RadarService
-    from storage.repositories.radar import get_radar_repository
-    return RadarService(get_radar_repository()).decorate(videos or [], int(time.time()))
-
-
 def _build_dashboard_payload(data, is_live, live_cached_at=None, now=None):
     """组装 /api/dashboard 响应体（弹幕热词过滤在数据变化时只执行一次）"""
     from services.radar_service import RadarService
     from storage.repositories.radar import get_radar_repository
     now = int(time.time()) if now is None else now
     fields = ('kichu_rank', 'hot_videos', 'material_candidates')
-    all_rows = [v for field in fields for v in (data.get(field) or [])]
+    all_rows = [v for field in fields for v in (data.get(field) or []) if isinstance(v, dict)]
     decorated = RadarService(get_radar_repository()).decorate(all_rows, now)
-    # Keep each section's own scores/metadata, even when a bvid occurs in several lists.
-    sections = {}
-    offset = 0
-    for field in fields:
-        count = len(data.get(field) or [])
-        sections[field] = decorated[offset:offset+count]
-        offset += count
+    metrics = {v.get('bvid'): v for v in decorated if v.get('bvid')}
     def rows(field, v2=False):
-        source = sections[field]
-        return source if v2 else _with_radar_metrics(source)
+        source = data.get(field) or []
+        source = source if v2 else _with_radar_metrics(source)
+        return [{**v, 'online_observation': metrics.get(v.get('bvid'), {}).get('online_observation'),
+                 **({'radar': metrics.get(v.get('bvid'), {}).get('radar')} if v2 else {})}
+                if isinstance(v, dict) else v for v in source]
     return {
         'kichu_rank': rows('kichu_rank', True),
-        'kichu_rank_meta': data.get('kichu_rank_meta'),
-        'potential_meta': data.get('potential_meta'),
         'hot_memes': data.get('hot_memes', []),
         'hot_songs': data.get('hot_songs', []),
-        'hot_videos': rows('hot_videos', True),
+        'hot_videos': rows('hot_videos'),
         'material_candidates': rows('material_candidates'),
         'meme_materials': data.get('meme_materials', []),
         'danmaku_words': filter_danmaku_words(data.get('danmaku_words', [])),
@@ -287,16 +276,6 @@ def _build_dashboard_payload(data, is_live, live_cached_at=None, now=None):
     }
 
 
-@app.route('/internal/public-pages', methods=['GET'])
-def route_public_pages():
-    from services.public_pages import load_public_pages
-    try:
-        return jsonify(load_public_pages())
-    except Exception:
-        app.logger.error('Public page export unavailable')
-        return jsonify({'success': False}), 503
-
-
 @app.route('/api/dashboard', methods=['GET'])
 def route_dashboard():
     """看板数据：优先返回实时缓存（手动抓取，未过期），否则返回定时数据（数据库）。
@@ -305,27 +284,20 @@ def route_dashboard():
     - 实时缓存过期/不存在：返回定时数据 + is_live=False 标识
     """
     from storage.cache import get_live_cache, get_data_version
-    from services.collection_views import select_collection_views
-    from config import load_collection_policy
 
     # 优先读实时缓存（手动抓取数据，未过期则返回）
     live = get_live_cache()
-    persisted=get_data() or {}
-    mode=load_collection_policy(os.environ).mode
-    now=int(time.time())
     if live:
         data = live['data']
         is_live = True
         live_cached_at = live['cached_at']
-        cache_key = ('live', live_cached_at, get_data_version(),mode)
+        cache_key = ('live', live_cached_at)
     else:
-        data = persisted
+        data = get_data()
         is_live = False
         live_cached_at = None
         # 定时数据：以数据版本号为缓存键（数据未变则复用组装结果）
-        cache_key = ('timer', get_data_version(),mode)
-
-    data={**data,**select_collection_views(persisted,live=live,mode=mode,now=now)}
+        cache_key = ('timer', get_data_version())
 
     from storage.repositories.radar import get_radar_repository
     repository = get_radar_repository()
@@ -335,15 +307,13 @@ def route_dashboard():
         if _dash_payload_cache['key'] != cache_key:
             payload = _build_dashboard_payload(data, is_live, live_cached_at, now)
             _dash_payload_cache.update(key=cache_key, payload=payload)
-        from services.meme_visibility import filter_meme_sections
-        return jsonify({'success': True, 'data': filter_meme_sections(_dash_payload_cache['payload'])})
+        return jsonify({'success': True, 'data': _dash_payload_cache['payload']})
 
 
 @app.route('/api/memes', methods=['GET'])
 def route_memes():
-    from services.meme_visibility import filter_meme_sections
     data = get_data()
-    return jsonify({'success': True, 'data': filter_meme_sections(data).get('hot_memes', [])})
+    return jsonify({'success': True, 'data': data.get('hot_memes', [])})
 
 
 @app.route('/api/songs', methods=['GET'])
@@ -354,38 +324,29 @@ def route_songs():
 
 @app.route('/api/videos', methods=['GET'])
 def route_videos():
-    from services.collection_views import select_collection_views
-    from config import load_collection_policy
-    from storage.cache import get_live_cache
-    data=select_collection_views(get_data() or {},live=get_live_cache(),
-        mode=load_collection_policy(os.environ).mode,now=int(time.time()))
-    return jsonify({'success': True,'data':_with_video_observations(data['hot_videos']),
-                    'meta':data['potential_meta']})
+    data = get_data()
+    return jsonify({'success': True, 'data': data.get('hot_videos', [])})
 
 
 @app.route('/api/kichu-rank', methods=['GET'])
 def route_kichu_rank():
-    from services.collection_views import select_collection_views
-    from config import load_collection_policy
-    from storage.cache import get_live_cache
-    data=select_collection_views(get_data() or {},live=get_live_cache(),
-        mode=load_collection_policy(os.environ).mode,now=int(time.time()))
-    return jsonify({'success': True, 'meta':data['kichu_rank_meta'],
-                    'data':_with_video_observations(data.get('kichu_rank'))})
+    data = get_data()
+    from services.radar_service import RadarService
+    from storage.repositories.radar import get_radar_repository
+    return jsonify({'success': True, 'data': RadarService(get_radar_repository()).decorate(
+        data.get('kichu_rank') or [], int(time.time()))})
 
 
 @app.route('/api/meme-materials', methods=['GET'])
 def route_meme_materials():
-    from services.meme_visibility import filter_meme_sections
     data = get_data()
-    return jsonify({'success': True, 'data': filter_meme_sections(data).get('meme_materials', [])})
+    return jsonify({'success': True, 'data': data.get('meme_materials', [])})
 
 
 @app.route('/api/material-candidates', methods=['GET'])
 def route_material_candidates():
     data = get_data()
-    return jsonify({'success': True, 'data': _with_radar_metrics(
-        _with_video_observations(data.get('material_candidates')))})
+    return jsonify({'success': True, 'data': data.get('material_candidates', [])})
 
 
 @app.route('/api/danmaku', methods=['GET'])
@@ -494,8 +455,7 @@ def route_refresh():
     与定时抓取共用 _crawl_lock 互斥，不会并发。
     数据仅供即时展示，TTL 10 分钟后自动回退到定时数据（数据库）。
     """
-    guard=try_acquire_lock()
-    if guard is None:
+    if not try_acquire_lock():
         return jsonify({
             'success': False,
             'message': '数据正在更新中，请稍候',
@@ -509,18 +469,12 @@ def route_refresh():
         实时抓取失败时清空实时缓存，前端会自动回退到定时数据。
         """
         try:
-            _crawl_job_live('manual',guard=guard)
+            _crawl_job_live('manual')
         except Exception:
             pass  # 异常已记录在 _crawl_status，前端轮询 /api/status 可见
 
     thread = threading.Thread(target=_safe_crawl_live, daemon=True)
-    try:
-        thread.start()
-    except Exception:
-        guard.release()
-        from jobs.crawl_jobs import _crawl_status
-        _crawl_status['crawling']=False
-        raise
+    thread.start()
     return jsonify({
         'success': True,
         'message': '已开始实时刷新（约2-3分钟），数据不落库',
@@ -541,11 +495,7 @@ def route_status():
         bili_logged_in = False  # 模块加载失败视为未登录
     # 数据来源：实时缓存存在且未过期 = live，否则 = scheduled
     from storage.cache import get_live_cache
-    from storage.runtime_settings import runtime_setting_version
     data_source = 'live' if get_live_cache() else 'scheduled'
-    from storage.repositories.radar import get_radar_repository
-    repository = get_radar_repository()
-    observation_revision = repository.revision() if repository else (0, None)
     # 同接熔断器状态（L3）：fails/是否打开/冷却倒计时/半开态/状态趋势，便于运维排查风控
     try:
         from collectors.bilibili import (_ONLINE_BREAKER, _online_breaker_open,
@@ -571,8 +521,6 @@ def route_status():
             'last_updated': data.get('last_updated'),
             'bili_logged_in': bili_logged_in,      # B站登录态（过期时前端提示重新扫码）
             'data_source': data_source,             # 数据来源：live(实时)/scheduled(定时)
-            'observation_revision': observation_revision,
-            'meme_rules_version': runtime_setting_version('meme_stopwords'),
             'online_breaker': ob,                   # 同接熔断器状态（null=不可用）
         }
     })
@@ -1157,7 +1105,7 @@ def route_get_meme_stopwords():
 
 @app.route('/api/config/meme-stopwords', methods=['PUT'])
 def route_save_meme_stopwords():
-    """保存停用词表；已有素材和热梗在读取时立即隐藏命中词。"""
+    """保存梗素材库停用词表（下次抓取生效）。"""
     from collectors.bilibili import save_meme_stopwords
     payload = request.get_json(silent=True) or {}
     categories = payload.get('categories')
@@ -1170,8 +1118,8 @@ def route_save_meme_stopwords():
         cleaned[cat] = [str(w).strip() for w in words if str(w).strip()]
     save_meme_stopwords(cleaned)
     total = sum(len(v) for v in cleaned.values())
-    return jsonify({'success': True, 'message': f'已保存 {total} 个停用词；素材/热梗黑名单已立即生效',
-                    'effective': 'immediate'})
+    return jsonify({'success': True, 'message': f'已保存 {total} 个停用词；素材/热梗将在下次全量抓取后更新',
+                    'effective': 'next_crawl'})
 
 
 @app.route('/api/config/tag-filters', methods=['GET'])
@@ -1309,7 +1257,7 @@ def route_word_rules_overview():
         },
         'effects': {
             'common': '新抓取立即使用；已有弹幕榜在读取时同步过滤',
-            'meme': '保存后立即隐藏命中内容，无需重新抓取',
+            'meme': '下次全量抓取',
             'tag': '标签热度立即重算；素材派生结果下次全量抓取',
             'danmaku': '词云与升温榜立即生效',
             'seed': '下次全量抓取',
@@ -1950,9 +1898,8 @@ def route_bursting_videos():
 def route_interaction_quality():
     """互动质量榜：低播放高互动的宝藏视频（选材信号）。
 
-    只显示发布于近 14 天的视频。复用 radar-v2 的同龄样本分位口径：
-    点赞、投币、收藏、分享、评论、弹幕六项分位分等权平均。
-    缺少可信观测或有效基线时保留候选，但不伪造得分。
+    基于最新批次观测计算投币/收藏/点赞/分享/弹幕/同接率，
+    综合互动分 = (投币×3 + 收藏×2 + 其余互动) ÷ 播放。
     """
     from storage.db import get_interaction_quality
     limit = request.args.get('limit', 20, type=int)
@@ -2021,11 +1968,7 @@ def route_up_trends_hot_growth():
     from storage.video_snapshot_reader import get_hot_growth_videos
     lookback = request.args.get('lookback', 14, type=int)
     limit = request.args.get('limit', 10, type=int)
-    sort_by = request.args.get('sort', 'speed')
-    if sort_by not in ('speed', 'growth_views', 'growth_rate'):
-        return jsonify({'success': False, 'error': '无效的高增速视频排序方式'}), 400
     data = get_hot_growth_videos(
-        sort_by=sort_by,
         lookback_days=max(1, min(lookback, 90)),
         limit=max(1, min(limit, 30)),
     )
@@ -2089,8 +2032,6 @@ def route_up_trends():
 
 from routes.meme_review import register_meme_review_routes
 register_meme_review_routes(app, _require_admin, _request_actor)
-from routes.topic_rankings import register_topic_routes
-register_topic_routes(app, _require_admin)
 
 if __name__ == '__main__':
     setup_logging()
