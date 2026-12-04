@@ -1,11 +1,10 @@
+from collectors.meme_review_context import capture_meme_round, frozen_seeds, record_source, frozen_aliases, source_health
 import requests
 import random
 import time
 import re
 import os
 import html
-from collectors.meme_review_context import capture_meme_round, frozen_seeds, record_source, frozen_aliases, source_health
-from collectors.collection_context import record_http_attempt
 from datetime import datetime, timezone, timedelta
 from config import (
     POTENTIAL_VIEWS_MAX, POTENTIAL_VIEWS_MIN,
@@ -143,7 +142,6 @@ def get_headers():
 def _safe_get(url, params=None, max_retries=2, return_error_code=False):
     for i in range(max_retries + 1):
         try:
-            record_http_attempt()
             resp = requests.get(url, headers=get_headers(), params=params, timeout=10)
             # 412 限流：记录日志但不立即抛出，走重试逻辑
             if resp.status_code == 412:
@@ -169,11 +167,11 @@ def _safe_get(url, params=None, max_retries=2, return_error_code=False):
                 print(f'请求失败 {url}: {e}')
     return None
 
+
 def safe_get(url, params=None, max_retries=2, return_error_code=False):
     result = _safe_get(url, params, max_retries, return_error_code)
     record_source(url, result)
     return result
-
 
 def _normalize_url(url):
     """补全协议相对URL，如 //host/path → https://host/path"""
@@ -198,8 +196,8 @@ def fetch_ranking(tid=0, day=3):
 def fetch_ranking_v2(rid=0):
     """全站排行榜（ranking/v2）。
 
-    本函数保留旧的列表返回契约，默认 rid=0 用于独立发现。
-    新版官方鬼畜榜 rid=1007 的保序解析、状态及失败处理由 official_ranking 模块负责。
+    注意：B站已停止为分区维护独立排行榜，ranking/v2?rid=<子分区ID> 一律返回空列表。
+    因此本函数只支持 rid=0（全站榜），调用方需自行按 tid 过滤目标分区视频。
     字段结构与 popular feed 一致（stat/owner/pubdate/tid/tname/pic），可直接用 parse_video_item 解析。
     """
     url = 'https://api.bilibili.com/x/web-interface/ranking/v2'
@@ -1349,67 +1347,7 @@ def is_useless_tag(kw):
     """兼容旧调用；实际判定统一由 ``explain_tag_rule`` 完成。"""
     return not explain_tag_rule(kw)['accepted']
 
-
-def explain_meme_rule(kw, *, stopwords=None, seed_words=None, apply_tag_rules=True):
-    """Share conservative noise checks; hot memes retain their legacy tag gate."""
-    from utils.meme_filters import is_meme_noise
-
-    raw = str(kw or '').strip()
-    if seed_words is None:
-        seed_words = set(load_meme_seed_words())
-    if raw in seed_words:
-        return {'accepted': True, 'layer': 'meme_allow', 'category': '种子热梗词', 'match': 'exact'}
-    if apply_tag_rules:
-        tag_result = explain_tag_rule(raw)
-        if not tag_result['accepted']:
-            return tag_result
-    if is_meme_noise(raw, allowed_words=_get_tag_filters()['allowed_two_char']):
-        return {'accepted': False, 'layer': 'meme', 'category': '公共噪声词或不完整词', 'match': 'format_or_exact'}
-    if stopwords is None:
-        stopwords = load_meme_stopwords()
-    for category, words in stopwords.items():
-        if raw.casefold() in {w.strip().casefold() for w in words}:
-            return {'accepted': False, 'layer': 'meme', 'category': category, 'match': 'exact'}
-    return {'accepted': True, 'layer': 'none', 'category': '未命中过滤规则', 'match': None}
-
 # ==================== 以上为共享关键词过滤 ====================
-
-
-def _hot_meme_rule_context(*, review=False):
-    """Read and normalize one rule snapshot for collection or operator preview."""
-    from utils.meme_aliases import load_meme_aliases
-
-    aliases = frozen_aliases() if review else load_meme_aliases()
-    seeds = set(load_meme_seed_words())
-    tags = _get_tag_filters()
-    allowed = {aliases.resolve(word)[0] for word in tags['allowed_two_char']}
-    blocked = {aliases.resolve(word)[0] for word in tags['stop_set']} - allowed
-    return {
-        'aliases': aliases,
-        'seed_words': seeds,
-        'seed_ids': {aliases.resolve(word)[0] for word in seeds},
-        'stopwords': {category: [aliases.resolve(word)[1] for word in words]
-                      for category, words in load_meme_stopwords().items()},
-        'blocked_tag_ids': blocked,
-    }
-
-
-def explain_hot_meme_rule(word, *, context=None):
-    """Apply hot-meme identity rules without changing material candidate policy."""
-    context = _hot_meme_rule_context() if context is None else context
-    identifier, name = context['aliases'].resolve(str(word or '').strip())
-    for category, words in context['stopwords'].items():
-        if name.casefold() in {w.strip().casefold() for w in words}:
-            return {'accepted': False, 'layer': 'meme', 'category': category,
-                    'match': 'exact', 'meme_id': identifier, 'canonical_keyword': name}
-    seeded = identifier in context['seed_ids']
-    if identifier in context['blocked_tag_ids'] and not seeded:
-        decision = {'accepted': False, 'layer': 'tag', 'category': '标签别名停用词', 'match': 'exact'}
-    else:
-        decision = explain_meme_rule(name, stopwords=context['stopwords'],
-                                     seed_words={name} if seeded else set())
-    return {**decision, 'meme_id': identifier, 'canonical_keyword': name}
-
 
 def get_hot_memes(kichu_videos, music_videos, funny_videos, popular_videos, *, evidence=None, review_aliases=False):
     """Aggregate title/tag mentions; require at least two independent BVs."""
@@ -1448,7 +1386,7 @@ def get_hot_memes(kichu_videos, music_videos, funny_videos, popular_videos, *, e
     for video in all_videos:
         title = video['title']
         tags = video.get('tags', [])
-        extracted = extract_keywords_from_title(title)
+        extracted = _extract_hot_meme_keywords_from_title(title)
 
         all_keywords = {kw.strip() for kw in extracted + tags if isinstance(kw, str)}
         candidates.update(all_keywords)
@@ -1719,6 +1657,7 @@ def get_meme_materials(all_videos, hot_songs, seed_words=None, *, evidence=None)
         print(f'  {r["name"]}: {r["video_count"]}条视频, 热度{r["heat"]}')
     return results
 
+
 DANMAKU_FALLBACK_WORDS = [
     # 弹幕热词回退词库:get_real_danmaku_words 抓不到弹幕时,用此词库扫描标题/标签/简介。
     # 已剔除与 STOP_TAGS 重叠的 17 个泛化评价词(名场面/离谱/魔性/洗脑/调音/空耳/鬼畜/
@@ -1807,7 +1746,6 @@ def fetch_danmaku_xml(cid):
     url = f'https://comment.bilibili.com/{cid}.xml'
     try:
         import xml.etree.ElementTree as ET
-        record_http_attempt()
         resp = requests.get(url, headers=get_headers(), timeout=10)
         resp.raise_for_status()
         root = ET.fromstring(resp.content)
@@ -1822,7 +1760,7 @@ def fetch_danmaku_xml(cid):
         return []
 
 
-def get_real_danmaku_words(videos, *, detail_loader=None):
+def get_real_danmaku_words(videos):
     """抓取真实弹幕并用 jieba 分词统计词频，返回热词列表。
 
     相比 get_danmaku_hot_words（预定义词库匹配标题），本函数直接抓取视频弹幕，
@@ -1862,7 +1800,7 @@ def get_real_danmaku_words(videos, *, detail_loader=None):
     if need_detail:
         print(f'  补抓 {len(need_detail)} 个视频的cid...')
         for v in need_detail:
-            detail = (detail_loader or fetch_video_detail)(v['bvid'])
+            detail = fetch_video_detail(v['bvid'])
             if detail:
                 cid = detail.get('cid')
                 if cid:
@@ -2250,46 +2188,8 @@ def _filter_material_candidates(music_videos, funny_videos, now):
     return material_candidates
 
 
-def make_collection_context(policy, now, seed_cursor=0):
-    """Adapt raw API envelopes without collapsing empty responses into errors."""
-    from collectors.collection_context import RoundContext, SourceResult
-    root = 'https://api.bilibili.com'
-    def paced(loader):
-        try:
-            return loader()
-        finally:
-            _online_pacing()
-    def source(path, params, keys, expected=list):
-        response = paced(lambda:safe_get(root+path,params=params,return_error_code=True))
-        if not isinstance(response,dict) or response.get('code') != 0:
-            return SourceResult(outcome='error',error_code='upstream')
-        value = response
-        for key in keys:
-            if not isinstance(value,dict) or key not in value:
-                return SourceResult(outcome='invalid',error_code='shape')
-            value = value[key]
-        return SourceResult(value) if isinstance(value,expected) else SourceResult(outcome='invalid',error_code='shape')
-    return RoundContext(policy,now=now,clock=time.time,loaders={
-        'popular_page':lambda page:source('/x/web-interface/popular',{'pn':page,'ps':50},('data','list')),
-        'search_page':lambda keyword,tid,order,page:source('/x/web-interface/search/type',
-            {'search_type':'video','keyword':keyword,'tids':tid,'order':order,'page':page,'page_size':20},('data','result')),
-        'all_ranking':lambda:source('/x/web-interface/ranking/v2',{'rid':0,'type':'all'},('data','list')),
-        'region_ranking':lambda rid:source('/x/web-interface/ranking/region',{'rid':rid,'day':3},('data',)),
-        'newest':lambda:source('/x/web-interface/newlist',{'rid':119,'type':0,'pn':1,'ps':20},('data','archives')),
-        'detail':lambda bvid:source('/x/web-interface/view',{'bvid':bvid},('data',),dict),
-        'tags':lambda bvid:paced(lambda:fetch_video_tags(bvid)),
-        'online':lambda bvid,cid:SourceResult(outcome='skipped',error_code='circuit')
-            if _online_breaker_open() else paced(lambda:fetch_online_count(bvid,cid)),
-        'seed_words':load_meme_seed_words,'seed_cursor':seed_cursor,
-    })
-
-
 @capture_meme_round
-def run_all_crawlers(*, context=None, official_snapshot=None, pending=None, mode=None):
-    if context is not None:
-        from collectors.generation import generate_collection
-        return generate_collection(context=context,official_snapshot=official_snapshot,
-                                   pending=pending or [],mode=mode or context.policy.mode)
+def run_all_crawlers():
     print('=' * 60)
     print('开始执行爬虫任务...')
     start_time = time.time()
@@ -2348,16 +2248,13 @@ def run_all_crawlers(*, context=None, official_snapshot=None, pending=None, mode
     # ── 其他板块 ──
     review_health = {'hot_memes': source_health()}
     review_evidence = {'hot_memes': [], 'meme_materials': []}
-    hot_memes = get_hot_memes(kichu_videos, music_videos, funny_videos, popular_videos,
-                              evidence=review_evidence['hot_memes'])
+    hot_memes = get_hot_memes(kichu_videos, music_videos, funny_videos, popular_videos, evidence=review_evidence['hot_memes'])
     hot_songs = get_hot_songs(music_videos, kichu_videos)
     # 梗素材库: 4 路候选池都是制作/类型词搜索,常驻热梗(哈基米/叮咚鸡等)频次不足易被过滤,
     # 按种子热梗词主动搜索鬼畜区补足候选池,保证热梗不丢
     meme_seed_videos = fetch_meme_seed_videos()
     review_health['meme_materials'] = source_health()
-    meme_materials = get_meme_materials(
-        kichu_videos + kichu_newest + music_videos + funny_videos + popular_videos + meme_seed_videos,
-        hot_songs, seed_words=load_meme_seed_words(), evidence=review_evidence['meme_materials'])
+    meme_materials = get_meme_materials(kichu_videos + kichu_newest + music_videos + funny_videos + popular_videos + meme_seed_videos, hot_songs, seed_words=load_meme_seed_words(), evidence=review_evidence['meme_materials'])
     # 真实弹幕热词:抓取鬼畜榜+潜力视频+素材发掘的弹幕,jieba分词统计
     danmaku_words = get_real_danmaku_words(kichu_videos[:20] + hot_videos[:30] + material_candidates[:20])
     golden_comments = get_golden_comments(kichu_videos[:10])
@@ -2400,3 +2297,87 @@ def run_all_crawlers(*, context=None, official_snapshot=None, pending=None, mode
         '_meme_review_evidence': review_evidence,
         '_meme_review_health': review_health,
     }
+
+
+def explain_meme_rule(kw, *, stopwords=None, seed_words=None, apply_tag_rules=True):
+    """Share conservative noise checks; hot memes retain their legacy tag gate."""
+    from utils.meme_filters import is_meme_noise
+
+    raw = str(kw or '').strip()
+    if seed_words is None:
+        seed_words = set(load_meme_seed_words())
+    if raw in seed_words:
+        return {'accepted': True, 'layer': 'meme_allow', 'category': '种子热梗词', 'match': 'exact'}
+    if apply_tag_rules:
+        tag_result = explain_tag_rule(raw)
+        if not tag_result['accepted']:
+            return tag_result
+    if is_meme_noise(raw, allowed_words=_get_tag_filters()['allowed_two_char']):
+        return {'accepted': False, 'layer': 'meme', 'category': '公共噪声词或不完整词', 'match': 'format_or_exact'}
+    if stopwords is None:
+        stopwords = load_meme_stopwords()
+    for category, words in stopwords.items():
+        if raw.casefold() in {w.strip().casefold() for w in words}:
+            return {'accepted': False, 'layer': 'meme', 'category': category, 'match': 'exact'}
+    return {'accepted': True, 'layer': 'none', 'category': '未命中过滤规则', 'match': None}
+
+
+def _hot_meme_rule_context(*, review=False):
+    """Read and normalize one rule snapshot for collection or operator preview."""
+    from utils.meme_aliases import load_meme_aliases
+
+    aliases = frozen_aliases() if review else load_meme_aliases()
+    seeds = set(load_meme_seed_words())
+    tags = _get_tag_filters()
+    allowed = {aliases.resolve(word)[0] for word in tags['allowed_two_char']}
+    blocked = {aliases.resolve(word)[0] for word in tags['stop_set']} - allowed
+    return {
+        'aliases': aliases,
+        'seed_words': seeds,
+        'seed_ids': {aliases.resolve(word)[0] for word in seeds},
+        'stopwords': {category: [aliases.resolve(word)[1] for word in words]
+                      for category, words in load_meme_stopwords().items()},
+        'blocked_tag_ids': blocked,
+    }
+
+
+def explain_hot_meme_rule(word, *, context=None):
+    """Apply hot-meme identity rules without changing material candidate policy."""
+    context = _hot_meme_rule_context() if context is None else context
+    identifier, name = context['aliases'].resolve(str(word or '').strip())
+    for category, words in context['stopwords'].items():
+        if name.casefold() in {w.strip().casefold() for w in words}:
+            return {'accepted': False, 'layer': 'meme', 'category': category,
+                    'match': 'exact', 'meme_id': identifier, 'canonical_keyword': name}
+    seeded = identifier in context['seed_ids']
+    if identifier in context['blocked_tag_ids'] and not seeded:
+        decision = {'accepted': False, 'layer': 'tag', 'category': '标签别名停用词', 'match': 'exact'}
+    else:
+        decision = explain_meme_rule(name, stopwords=context['stopwords'],
+                                     seed_words={name} if seeded else set())
+    return {**decision, 'meme_id': identifier, 'canonical_keyword': name}
+
+
+def _extract_hot_meme_keywords_from_title(title):
+    keywords = []
+
+    # Suffix names must stay inside one title segment. Otherwise 《代号：神不言》
+    # produces the truncated candidate 《代号：神, and 【哈基米】面筋哥 can merge.
+    segment = r'[^\s，。、！？,.!?：:；;【】「」『』《》〈〉（）()“”"\[\]{}]'
+    
+    patterns = [
+        r'【([^】]+)】',
+        r'「([^」]+)」',
+        r'『([^』]+)』',
+        r'"([^"]+)"',
+        *[rf'({segment}{{2,6}}{suffix})'
+          for suffix in ('哥', '姐', '侠', '帝', '神', '之王', '名场面', '神曲')],
+    ]
+    
+    for pattern in patterns:
+        matches = re.findall(pattern, title)
+        for m in matches:
+            if len(m) >= 2 and len(m) <= 15:
+                keywords.append(m)
+
+    return list(set(keywords))

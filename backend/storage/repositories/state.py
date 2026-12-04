@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
@@ -10,7 +11,10 @@ from storage.postgres import create_engine
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import sessionmaker
 
-from storage.models import dashboard_state, favorites, tracked_up_settings, tracked_ups, tracking_requests, worker_heartbeats
+from storage.models import (
+    dashboard_state, favorites, observation_request_mail, tracked_up_settings,
+    tracked_ups, tracking_requests, worker_heartbeats,
+)
 
 
 class StateRepository:
@@ -93,24 +97,23 @@ class StateRepository:
                 payload=payload, version=column.version+1, updated_at=now))
             return result
 
-    def update_dashboard(self, mutator, now: int, initial: dict | None = None, *, connection=None) -> dict:
+    def update_dashboard(self, mutator, now: int, initial: dict | None = None) -> dict:
         """Apply one current-state mutation while holding its PostgreSQL row lock."""
-        if connection is not None:
-            return self._mutate_dashboard(connection, mutator, now, initial)
         with self._sessions.begin() as session:
-            return self._mutate_dashboard(session, mutator, now, initial)
-
-    @staticmethod
-    def _mutate_dashboard(session, mutator, now, initial):
-        session.execute(insert(dashboard_state).values(name='current',payload=initial or {},
-            version=0,updated_at=now).on_conflict_do_nothing(index_elements=[dashboard_state.c.name]))
-        row = session.execute(select(dashboard_state.c.payload).where(
-            dashboard_state.c.name == 'current').with_for_update()).mappings().one()
-        payload = dict(row['payload'])
-        mutator(payload)
-        session.execute(dashboard_state.update().where(dashboard_state.c.name == 'current').values(
-            payload=payload,version=dashboard_state.c.version+1,updated_at=now))
-        return payload
+            row = session.execute(select(dashboard_state.c.payload).where(
+                dashboard_state.c.name == "current",
+            ).with_for_update()).mappings().first()
+            payload = dict(row["payload"]) if row else dict(initial or {})
+            mutator(payload)
+            if row is None:
+                session.execute(insert(dashboard_state).values(
+                    name="current", payload=payload, version=1, updated_at=now,
+                ))
+            else:
+                session.execute(dashboard_state.update().where(
+                    dashboard_state.c.name == "current",
+                ).values(payload=payload, version=dashboard_state.c.version + 1, updated_at=now))
+            return payload
 
     def add_favorite(self, item_type: str, item: dict, owner: str | None, now: int) -> dict:
         favorite_id = f"{item_type}_{uuid.uuid4().hex}"
@@ -181,7 +184,7 @@ class StateRepository:
     def create_tracking_request(self, mid: int, visitor_id: str, snapshot: dict,
                                 reason: str, now: int, request_type: str = "add",
                                 pending_limit: int = 50, daily_limit: int = 3,
-                                pool_limit: int = 300) -> str:
+                                pool_limit: int = 300, *, notify_reviewer: bool = False) -> str:
         if request_type not in {"add", "remove"}:
             raise ValueError("INVALID_TYPE")
         reason = str(reason or "")
@@ -243,7 +246,40 @@ class StateRepository:
                          "request_type": request_type},
                 created_at=now,
             ))
+            if notify_reviewer:
+                session.execute(insert(observation_request_mail).values(
+                    request_id=request_id, next_attempt_at=now,
+                ))
         return request_id
+
+    def process_due_observation_mail(self, deliver: Callable[[dict], bool], now: int,
+                                     retry_delays: tuple[int, ...]) -> tuple[str, str] | None:
+        queue = observation_request_mail
+        statement = (
+            select(queue.c.request_id, queue.c.attempts, tracking_requests.c.mid,
+                   tracking_requests.c.payload, tracking_requests.c.created_at)
+            .join_from(queue, tracking_requests, queue.c.request_id == tracking_requests.c.id)
+            .where(queue.c.next_attempt_at <= now)
+            .order_by(queue.c.next_attempt_at, queue.c.request_id)
+            .limit(1)
+            .with_for_update(of=queue, skip_locked=True)
+        )
+        with self._sessions.begin() as session:
+            request = session.execute(statement).mappings().first()
+            if request is None:
+                return None
+            # Hold only the queue row while SMTP runs. Review and other deliveries can proceed.
+            request_id = request['request_id']
+            is_current = queue.c.request_id == request_id
+            sent = deliver(dict(request))
+            attempts = request['attempts']
+            if sent or attempts >= len(retry_delays):
+                session.execute(queue.delete().where(is_current))
+                return request_id, 'sent' if sent else 'failed'
+            session.execute(queue.update().where(is_current).values(
+                attempts=attempts + 1, next_attempt_at=now + retry_delays[attempts],
+            ))
+            return request_id, 'retry'
 
     def withdraw_tracking_request(self, request_id: str, visitor_id: str, now: int) -> str | None:
         with self._sessions.begin() as session:

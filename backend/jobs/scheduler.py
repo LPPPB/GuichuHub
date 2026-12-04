@@ -59,16 +59,6 @@ def setup_scheduler():
     from jobs.radar_jobs import run_radar_baseline_job
 
     scheduler = BackgroundScheduler(timezone=SCHEDULER_TIMEZONE)
-    import os
-    from config import load_collection_policy
-    from jobs.official_ranking_jobs import run_official_ranking_job, configure_scheduler
-    policy=load_collection_policy(os.environ)
-    configure_scheduler(scheduler)
-    if policy.mode!='legacy':
-        timing={'minute':'5,35'} if policy.refresh_seconds==1800 else {'seconds':policy.refresh_seconds}
-        scheduler.add_job(run_official_ranking_job,'cron' if 'minute' in timing else 'interval',
-                          **timing,id='official_kichu_rank',name='官方鬼畜榜独立刷新',
-                          max_instances=1,coalesce=True)
 
     # 1. 全量抓取：每天多个时段（默认 03:00 + 15:00）
     for hour_str in CRAWL_HOURS.split(','):
@@ -127,10 +117,8 @@ def setup_scheduler():
     scheduler.add_job(run_radar_baseline_job, 'cron', day_of_week='mon', hour=0, minute=0,
                       id='radar_baseline', name='雷达参考基线 每周一 00:00')
     from jobs.meme_review_jobs import refresh_meme_publication, preview_meme_cleanup
-    scheduler.add_job(refresh_meme_publication, 'interval', minutes=1, id='meme_review_expiry', name='梗库人工调整到期刷新',
-                      max_instances=1, coalesce=True)
-    scheduler.add_job(preview_meme_cleanup, 'cron', hour=4, minute=20, id='meme_review_cleanup_preview', name='梗库过期数据统计',
-                      max_instances=1, coalesce=True)
+    scheduler.add_job(refresh_meme_publication, 'interval', minutes=1, id='meme_review_expiry', name='梗库调整到期刷新', max_instances=1, coalesce=True)
+    scheduler.add_job(preview_meme_cleanup, 'cron', hour=4, minute=20, id='meme_review_cleanup_preview', name='梗库过期数据统计', max_instances=1, coalesce=True)
     from services.topic_rankings import run_scheduled_topics
     scheduler.add_job(run_scheduled_topics, 'interval', seconds=30, id='topic_rankings',
                       name='专题榜发现及播放量更新', max_instances=1, coalesce=True)

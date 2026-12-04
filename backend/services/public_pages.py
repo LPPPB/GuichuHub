@@ -63,17 +63,6 @@ def _rows(value, project, limit=200):
     return result
 
 
-def _meme_strings(value):
-    return [word[:500] for word in value[:20] if isinstance(word, str)] if isinstance(value, list) else []
-
-
-def _meme_video(value):
-    row = _video(value)
-    if row is not None and isinstance(value.get('matched_keywords'), list):
-        row['matched_keywords'] = _meme_strings(value['matched_keywords'])
-    return row
-
-
 def _meme(value):
     if not isinstance(value, dict) or not _text(value.get('keyword'), 500):
         return None
@@ -264,3 +253,14 @@ def load_public_pages() -> dict:
     except Exception:
         result['sections']['topics'] = _unavailable()
     return result
+
+
+def _meme_strings(value):
+    return [word[:500] for word in value[:20] if isinstance(word, str)] if isinstance(value, list) else []
+
+
+def _meme_video(value):
+    row = _video(value)
+    if row is not None and isinstance(value.get('matched_keywords'), list):
+        row['matched_keywords'] = _meme_strings(value['matched_keywords'])
+    return row
