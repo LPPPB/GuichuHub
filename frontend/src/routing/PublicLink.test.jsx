@@ -32,7 +32,7 @@ it('opens a deep link, navigates and restores the historical page', () => {
   act(() => { window.history.replaceState({}, '', '/rankings/kichu'); window.dispatchEvent(new PopStateEvent('popstate')) })
   expect(screen.getByText('kichu-rank')).toBeVisible()
   fireEvent.click(screen.getByText('管理'))
-  expect(screen.getByText('dev')).toBeVisible()
+  expect(sessionStorage.getItem('kb-admin-return')).toBe(location.pathname + location.search + location.hash)
   expect(window.location.pathname).toBe('/rankings/kichu')
 })
 it.each([{ctrlKey:true}, {metaKey:true}, {shiftKey:true}, {altKey:true}, {button:1}])('preserves native modified link clicks %j', modifiers => {

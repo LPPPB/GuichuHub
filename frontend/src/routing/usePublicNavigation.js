@@ -13,7 +13,12 @@ export function usePublicNavigation(initialTab, isAvailable=()=>true) {
   const [activeTab, setActiveTab] = useState(() => initialTab || currentTab())
   const navigate = useCallback(tabId => {
     const route = routeForTab(tabId)
-    if (!route && tabId !== 'dev') return
+    if (tabId === 'dev') {
+      sessionStorage.setItem('kb-admin-return', location.pathname + location.search + location.hash)
+      window.location.assign('/admin')
+      return
+    }
+    if (!route) return
     if (route && !availability.current(tabId)) { window.location.assign(route.path); return }
     if (route && (window.location.pathname !== route.path || window.location.search)) window.history.pushState({}, '', route.path)
     if (route?.tabId === 'topics') window.dispatchEvent(new Event('popstate'))
