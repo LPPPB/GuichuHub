@@ -94,7 +94,7 @@ class BusinessRepository:
                         set_={"ts": ts},
                     ))
 
-    def record_observation(self, bvid: str, ts: int, metrics: dict) -> None:
+    def record_observation(self, bvid: str, ts: int, metrics: dict, *, connection=None) -> None:
         row = {column.name: metrics.get(column.name) for column in video_observations.columns
                if column.name not in {"bvid", "ts"}}
         row.update(bvid=bvid, ts=ts)
@@ -104,6 +104,9 @@ class BusinessRepository:
         statement = insert(video_observations).values(**row).on_conflict_do_update(
             index_elements=[video_observations.c.bvid, video_observations.c.ts], set_=row
         )
+        if connection is not None:
+            connection.execute(statement)
+            return
         with self._sessions.begin() as session:
             session.execute(statement)
 

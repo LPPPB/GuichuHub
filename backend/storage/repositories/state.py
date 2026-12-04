@@ -78,13 +78,17 @@ class StateRepository:
     def save_setting(self, name: str, payload, now: int) -> None:
         """Persist one named runtime setting and advance its revision."""
         with self._sessions.begin() as session:
-            session.execute(insert(dashboard_state).values(
-                name=name, payload=payload, version=1, updated_at=now,
-            ).on_conflict_do_update(
-                index_elements=[dashboard_state.c.name],
-                set_={"payload": payload, "version": dashboard_state.c.version + 1,
-                      "updated_at": now},
-            ))
+            self.save_setting_on(session, name, payload, now)
+
+    @staticmethod
+    def save_setting_on(connection, name, payload, now):
+        connection.execute(insert(dashboard_state).values(
+            name=name, payload=payload, version=1, updated_at=now,
+        ).on_conflict_do_update(
+            index_elements=[dashboard_state.c.name],
+            set_={"payload": payload, "version": dashboard_state.c.version + 1,
+                  "updated_at": now},
+        ))
 
     def mutate_setting(self, name, initial, mutator, now):
         with self._sessions.begin() as session:
