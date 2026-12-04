@@ -98,6 +98,7 @@ ALERT_SMTP_PORT = int(os.getenv('ALERT_SMTP_PORT', '465'))  # 465=SSL；587=STAR
 ALERT_SMTP_USER = os.getenv('ALERT_SMTP_USER', '')
 ALERT_SMTP_PASS = os.getenv('ALERT_SMTP_PASS', '')
 ALERT_MAIL_TO = os.getenv('ALERT_MAIL_TO', '')
+UP_OBSERVATION_MAIL_TO = os.getenv('UP_OBSERVATION_MAIL_TO', '').strip()
 
 
 # ==================== 潜力视频候选门槛 ====================

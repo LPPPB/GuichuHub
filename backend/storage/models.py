@@ -70,6 +70,14 @@ tracked_ups = app_table("tracked_ups", Column("mid", BigInteger, primary_key=Tru
 tracked_up_settings = app_table("tracked_up_settings", Column("name", String(64), primary_key=True), Column("payload", JSONB, nullable=False), Column("updated_at", BigInteger, nullable=False))
 tracking_requests = app_table("tracking_requests", Column("id", String(64), primary_key=True), Column("mid", BigInteger, nullable=False), Column("visitor_id", String(128), nullable=False), Column("status", String(16), nullable=False), Column("payload", JSONB, nullable=False), Column("created_at", BigInteger, nullable=False), Column("reviewed_at", BigInteger))
 Index("uq_tracking_request_active", tracking_requests.c.mid, tracking_requests.c.visitor_id, unique=True, postgresql_where=tracking_requests.c.status == "pending")
+observation_request_mail = app_table(
+    "observation_request_mail",
+    Column("request_id", String(64), ForeignKey("app.tracking_requests.id", ondelete="CASCADE"), primary_key=True),
+    Column("attempts", Integer, nullable=False, server_default="0"),
+    Column("next_attempt_at", BigInteger, nullable=False),
+)
+Index("idx_observation_request_mail_due", observation_request_mail.c.next_attempt_at,
+      observation_request_mail.c.request_id)
 up_card_cache = app_table("up_card_cache", Column("mid", BigInteger, primary_key=True), Column("payload", JSONB, nullable=False), Column("fetched_at", BigInteger, nullable=False))
 data_import_records = app_table("data_import_records", Column("id", UUID(as_uuid=False), primary_key=True), Column("source_fingerprint", String(128), nullable=False, unique=True), Column("status", String(16), nullable=False), Column("report", JSONB, nullable=False), Column("created_at", BigInteger, nullable=False))
 backfill_progress = app_table("backfill_progress", Column("name", String(128), primary_key=True), Column("cursor", JSONB, nullable=False), Column("status", String(16), nullable=False), Column("updated_at", BigInteger, nullable=False), Column("claim_owner", String(128)), Column("lease_until", BigInteger), Column("fencing_token", BigInteger, nullable=False, server_default="0"))

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
@@ -10,7 +11,10 @@ from storage.postgres import create_engine
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import sessionmaker
 
-from storage.models import dashboard_state, favorites, tracked_up_settings, tracked_ups, tracking_requests, worker_heartbeats
+from storage.models import (
+    dashboard_state, favorites, observation_request_mail, tracked_up_settings,
+    tracked_ups, tracking_requests, worker_heartbeats,
+)
 
 
 class StateRepository:
@@ -181,7 +185,7 @@ class StateRepository:
     def create_tracking_request(self, mid: int, visitor_id: str, snapshot: dict,
                                 reason: str, now: int, request_type: str = "add",
                                 pending_limit: int = 50, daily_limit: int = 3,
-                                pool_limit: int = 300) -> str:
+                                pool_limit: int = 300, *, notify_reviewer: bool = False) -> str:
         if request_type not in {"add", "remove"}:
             raise ValueError("INVALID_TYPE")
         reason = str(reason or "")
@@ -243,7 +247,40 @@ class StateRepository:
                          "request_type": request_type},
                 created_at=now,
             ))
+            if notify_reviewer:
+                session.execute(insert(observation_request_mail).values(
+                    request_id=request_id, next_attempt_at=now,
+                ))
         return request_id
+
+    def process_due_observation_mail(self, deliver: Callable[[dict], bool], now: int,
+                                     retry_delays: tuple[int, ...]) -> tuple[str, str] | None:
+        queue = observation_request_mail
+        statement = (
+            select(queue.c.request_id, queue.c.attempts, tracking_requests.c.mid,
+                   tracking_requests.c.payload, tracking_requests.c.created_at)
+            .join_from(queue, tracking_requests, queue.c.request_id == tracking_requests.c.id)
+            .where(queue.c.next_attempt_at <= now)
+            .order_by(queue.c.next_attempt_at, queue.c.request_id)
+            .limit(1)
+            .with_for_update(of=queue, skip_locked=True)
+        )
+        with self._sessions.begin() as session:
+            request = session.execute(statement).mappings().first()
+            if request is None:
+                return None
+            # Hold only the queue row while SMTP runs. Review and other deliveries can proceed.
+            request_id = request['request_id']
+            is_current = queue.c.request_id == request_id
+            sent = deliver(dict(request))
+            attempts = request['attempts']
+            if sent or attempts >= len(retry_delays):
+                session.execute(queue.delete().where(is_current))
+                return request_id, 'sent' if sent else 'failed'
+            session.execute(queue.update().where(is_current).values(
+                attempts=attempts + 1, next_attempt_at=now + retry_delays[attempts],
+            ))
+            return request_id, 'retry'
 
     def withdraw_tracking_request(self, request_id: str, visitor_id: str, now: int) -> str | None:
         with self._sessions.begin() as session:

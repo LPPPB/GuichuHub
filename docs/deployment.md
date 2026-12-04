@@ -62,6 +62,14 @@ curl --fail https://<domain>/api/health/ready
 
 更新顺序是：测试、提交、创建并推送 tag、服务器检出 tag、创建 PostgreSQL 备份、构建、停止写入、运行 migration、启动、readiness/heartbeat 检查。首次数据切换请遵循 [PostgreSQL 切换 Runbook](postgresql-cutover.md)。远程仓库和访问模型由部署者选择；本基线不假定任何托管平台。
 
+## UP 主观测申请邮件
+
+在生产服务器的 `production.env` 中设置 `UP_OBSERVATION_MAIL_TO` 为审核邮箱，填写 `ALERT_SMTP_HOST`、`ALERT_SMTP_PORT`、`ALERT_SMTP_USER` 和 `ALERT_SMTP_PASS` 作为发件配置。默认端口 465 使用隐式 TLS，587 使用 STARTTLS。发件凭据由 Worker 读取。审核邮箱留空时暂停提醒。
+
+更新时先运行上文的 migration，再以新版本重建 API 和 Worker。启用后，新增的添加和停止观测申请进入发件队列。Worker 每 15 秒检查一次队列，发信失败后最多再试三次。
+
+如需暂停邮件提醒，清空 `UP_OBSERVATION_MAIL_TO` 后重建 API 和 Worker 容器，数据库继续使用 `0006_observation_mail`。若还需回滚应用代码，先验证回滚镜像带有 `0006_observation_mail` 迁移元数据，确保它能通过当前数据库版本的就绪检查。
+
 ## 定时备份
 
 仓库提供可选的 systemd timer，而不是绑定任何云厂商的定时任务。复制 `ops/systemd/kichiku-backup.service` 和 `ops/systemd/kichiku-backup.timer` 到 `/etc/systemd/system/` 后执行：

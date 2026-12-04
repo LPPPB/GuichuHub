@@ -4,7 +4,9 @@ import os
 import time
 from threading import Event, Thread
 
+import config
 from jobs.calendar_jobs import ensure_calendar_worker
+from jobs.observation_mail import run_observation_mail_queue
 from jobs.up_analysis_worker import ensure_analysis_worker
 from jobs.collector_handoff import ensure_collector_handoff_worker
 from jobs.crawl_jobs import _crawl_once
@@ -25,7 +27,12 @@ def run_worker():
         worker_id=os.environ.get("KICHU_WORKER_ID", "worker"),
         details={"kind": "scheduler"},
     ).start()
-    setup_scheduler()
+    scheduler = setup_scheduler()
+    if config.UP_OBSERVATION_MAIL_TO:
+        scheduler.add_job(
+            run_observation_mail_queue, 'interval', seconds=15, args=(runtime.state,),
+            id='observation_request_mail', max_instances=1, coalesce=True,
+        )
     ensure_calendar_worker()
     ensure_analysis_worker()
     ensure_collector_handoff_worker()
