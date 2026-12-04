@@ -35,6 +35,9 @@ def test_checkpoint_resumes_remaining_targets_after_interrupt(targets, monkeypat
                 time=crawl_jobs.time.time, monotonic=lambda: 241 if calls else 0))
         crawl_jobs.run_observe_job()
         assert calls == ['r1']
+        summary = targets.state.load_setting('collection.observation_summary')
+        assert (summary['phase'], summary['observed'], summary['remaining']) == ('deferred', 1, 3)
+        assert summary['reason'] == ('full_pending' if interrupt == 'full' else 'time_budget')
         assert targets.state.load_setting(observation_queue.OBSERVE_STATE_KEY)['queue'] == ['b1', 'r2', 'b2']
     crawl_jobs.run_observe_job()
     assert calls == ['r1', 'b1', 'r2', 'b2']
