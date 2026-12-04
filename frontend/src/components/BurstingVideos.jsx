@@ -1,3 +1,4 @@
+import ContentHeading from './ContentHeading'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { Flame, TrendingUp, AlertTriangle, ChevronDown, ChevronUp, Zap } from 'lucide-react'
 import { api } from '../utils/api'
@@ -140,15 +141,12 @@ export default function BurstingVideos() {
 
   if (loading) {
     return (
-      <section className="kb-card p-5">
-        <div className="inner">
-          <div className="flex items-center gap-2 mb-4">
-            <Flame className="text-neon-rose" size={22} />
-            <h2 className="text-lg font-bold text-haze-50">正在爆发</h2>
-          </div>
+      <section>
+        <ContentHeading as="h2" title="正在爆发" />
+        <div className="kb-card p-5"><div className="inner">
           <div className="text-sm text-haze-400 py-4 text-center">加载增速数据...</div>
         </div>
-      </section>
+      </div></section>
     )
   }
 
@@ -157,21 +155,15 @@ export default function BurstingVideos() {
   const burstingCount = videos.filter(v => v.is_bursting).length
 
   return (
-    <section className="kb-card p-5">
-      <div className="inner">
-        {/* 标题栏 */}
-        <div className="flex items-center gap-2 mb-2">
-          <Flame className="text-neon-rose shrink-0" size={22} />
-          <h2 className="text-[18px] font-bold text-haze-50 tracking-tight">正在爆发</h2>
-          {burstingCount > 0 ? (
-            <span className="ml-auto kb-chip kb-chip--rose flex items-center gap-1">
+    <section>
+      <ContentHeading as="h2" title="正在爆发" icon={<Flame />} meta={burstingCount > 0 ? (
+            <span className="kb-chip kb-chip--rose flex items-center gap-1">
               <AlertTriangle size={12} /> {burstingCount} 个爆发
             </span>
           ) : (
-            <span className="ml-auto text-xs text-haze-400">近2小时增速 TOP</span>
-          )}
-        </div>
-
+            <span className="text-xs text-haze-400">近2小时增速 TOP</span>
+          )} />
+      <div className="kb-card p-5"><div className="inner">
         <div className="relative">
           <div
             className="overflow-hidden transition-[max-height] duration-500 ease-in-out"
@@ -268,6 +260,6 @@ export default function BurstingVideos() {
           </div>
         )}
       </div>
-    </section>
+    </div></section>
   )
 }

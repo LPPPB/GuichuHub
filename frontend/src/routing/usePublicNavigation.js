@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useRef } from 'react'
 import { resolvePublicPath, routeForTab } from './publicRoutes'
+import { updatePublicMetadata } from './pageMetadata'
 
 function currentTab() {
   if (typeof window === 'undefined') return 'dashboard'
@@ -21,21 +22,7 @@ export function usePublicNavigation(initialTab, isAvailable=()=>true) {
   useEffect(() => {
     const route = routeForTab(activeTab)
     if (!route) return
-    document.title = route.tabId === 'dashboard' ? route.title : `${route.title} · GuichuHub`
-    let canonical = document.querySelector('link[rel="canonical"]')
-    if (!canonical) {
-      canonical = document.createElement('link')
-      canonical.rel = 'canonical'
-      document.head.append(canonical)
-    }
-    canonical.href = `https://guichuhub.cn${route.path}`
-    let robots = document.querySelector('meta[name="robots"]')
-    if (!robots) {
-      robots = document.createElement('meta')
-      robots.name = 'robots'
-      document.head.append(robots)
-    }
-    robots.content = `${route.noindex ? 'noindex' : 'index'}, follow`
+    updatePublicMetadata(document,route)
   }, [activeTab])
   useEffect(() => {
     const result = resolvePublicPath(window.location.pathname)

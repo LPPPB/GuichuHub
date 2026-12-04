@@ -1,3 +1,4 @@
+import ContentHeading from './ContentHeading'
 import { useState, lazy, Suspense } from 'react'
 import { Layers, LineChart, Activity, FlaskConical, ShieldCheck } from 'lucide-react'
 
@@ -35,13 +36,7 @@ export default function DevConsole() {
       <div className="max-w-7xl mx-auto px-4 py-5">
         {/* 头部 */}
         <div className="mb-4">
-          <h2 className="text-lg font-bold flex items-center gap-2">
-            <span className="w-2 h-5 bg-primary-400 rounded-full inline-block" />
-            开发者后台
-          </h2>
-          <p className="text-xs text-slate-500 mt-1">
-            管理员账号与采集凭证 · 配置梗素材库 · 回测评分预测力 · 体检数据健康 · 演示可视化样例
-          </p>
+          <ContentHeading title="开发者后台" icon={<Layers />} description="管理员账号与采集凭证 · 配置梗素材库 · 回测评分预测力 · 体检数据健康 · 演示可视化样例" />
         </div>
 
         {/* 模块导航 */}

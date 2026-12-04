@@ -1,3 +1,4 @@
+import ContentHeading from './ContentHeading'
 import { motion } from 'framer-motion'
 import { createPortal } from 'react-dom'
 import { useState, useEffect, useCallback, useMemo, useRef, Component } from 'react'
@@ -865,7 +866,7 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
     return (
       <div className="flex items-center justify-center py-20">
         <div className="w-8 h-8 border-4 border-primary-500 border-t-transparent rounded-full animate-spin" />
-        <span className="ml-3 text-slate-500">正在检查UP主动态配置...</span>
+        <div className="ml-3"><ContentHeading title="UP主动态" icon={<Users />} description="正在检查观测配置…" /></div>
       </div>
     )
   }
@@ -874,8 +875,7 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
   if (phase === 'setup') {
     return (
       <div className="max-w-3xl mx-auto">
-        <h2 className="text-xl font-bold mb-3" data-back-to-top-target tabIndex={-1}>UP主动态</h2>
-        <p className="text-sm text-slate-500 mb-4">观测尚未配置，管理员可在开发者后台的“UP主观测”中维护名单。</p>
+        <div className="mb-4"><ContentHeading backToTopTarget title="UP主动态" icon={<Users />} description="观测尚未配置，管理员可在开发者后台的“UP主观测”中维护名单。" /></div>
         <button className="rounded-lg bg-primary-500 text-white px-4 py-2 mb-4" onClick={() => setShowRequestModal(true)}>申请观测</button>
         <ObservationRoster />
         {showRequestModal && <UpRequestModal onClose={() => setShowRequestModal(false)} />}
@@ -890,9 +890,7 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
     return (
       <div className="max-w-lg mx-auto py-16">
         <div className="bg-white rounded-xl border border-slate-200 p-6">
-          <h3 className="text-lg font-bold text-slate-800 mb-1">
-            {refreshing ? '正在刷新UP主动态' : '正在分析UP主动态'}
-          </h3>
+          <ContentHeading title="UP主动态" icon={<Users />} description={refreshing ? '正在刷新观测数据' : '正在分析观测数据'} />
           <p className="text-sm text-slate-500 mb-4">
             已分析 {p.current}/{p.total} 个UP主 · {formatEta(p.eta_seconds)}剩余
           </p>
@@ -932,12 +930,8 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
               <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.12)]" />
               {narrative.eyebrow}
             </p>
-            <h1 id="up-trends-title" className="flex items-center gap-2 text-2xl font-bold tracking-tight text-slate-900 md:text-[28px]">
-              <Users className="text-primary-500" size={27} />
-              <span>UP主动态</span>
-            </h1>
-            <p className="mt-4 text-lg font-semibold leading-snug text-slate-800 md:text-xl">{narrative.headline}</p>
-            <p className="mt-1.5 text-sm text-slate-500">{narrative.detail}</p>
+            <ContentHeading id="up-trends-title" title="UP主动态" icon={<Users />}
+                            description={narrative.headline} detail={narrative.detail} />
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
           {/* View toggle */}
@@ -1070,8 +1064,8 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
           <div className="space-y-4">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div className="bg-white rounded-xl border border-slate-200 p-5">
-                <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                  <Trophy className="text-yellow-400" size={20} /> 播放量排行榜
+                <h3 className="kb-heading-compact text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                   播放量排行榜
                 </h3>
                 {playRanking.length === 0 ? (
                   <p className="text-sm text-slate-400 text-center py-4">暂无数据</p>
@@ -1084,8 +1078,8 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
 
             {/* 热门视频 TOP 10（横向通栏网格卡片） */}
             <div className="bg-white rounded-xl border border-slate-200 p-5">
-              <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                <Flame className="text-orange-400" size={20} /> 热门视频 TOP 10
+              <h3 className="kb-heading-compact text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                 热门视频 TOP 10
               </h3>
               {hotVideos.length === 0 ? (
                 <p className="text-sm text-slate-400 text-center py-4">暂无数据</p>
@@ -1140,8 +1134,8 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
             {/* 高增速视频 TOP 10（横向列表 + 增速条，区别于热门TOP10 网格卡片） */}
             <div className="bg-white rounded-xl border border-slate-200 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                  <Rocket className="text-primary-500" size={20} /> 高增速视频 TOP 10
+                <h3 className="kb-heading-compact text-lg font-bold text-slate-800 flex items-center gap-2">
+                  高增速视频 TOP 10
                 </h3>
                 <div role="group" aria-label="高增速视频排序" className="inline-flex rounded-lg bg-slate-100 p-1">
                   {[['growth_views', '播放增量'], ['growth_rate', '增长率']].map(([key, label]) => (
@@ -1224,10 +1218,10 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
           {/* 3. 发布区：什么时候发的（60天趋势 + 全年日历） */}
           <div className="space-y-4">
             <div className="bg-white rounded-xl border border-slate-200 p-5">
-              <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                <Calendar className="text-green-400" size={20} /> 近期发布趋势
-                <span className="text-xs font-normal text-slate-400 ml-1">最近60天</span>
+              <h3 className="kb-heading-compact text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                 近期发布趋势
               </h3>
+              <p className="kb-heading-caption mb-3">最近60天</p>
               {displayTimeline.length > 0 ? (
                 <EChart option={timelineOption} height={128} />
               ) : (
@@ -1243,10 +1237,10 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
             />
 
             <div className="bg-white rounded-xl border border-slate-200 p-5">
-              <h3 className="text-lg font-bold text-slate-800 mb-1 flex items-center gap-2">
-                <Clock className="text-teal-500" size={20} /> 发布习惯
-                <span className="text-xs font-normal text-slate-400 ml-1">近180天 · 按北京时间</span>
+              <h3 className="kb-heading-compact text-lg font-bold text-slate-800 mb-1 flex items-center gap-2">
+                 发布习惯
               </h3>
+              <p className="kb-heading-caption mb-3">近180天 · 按北京时间</p>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <p className="text-xs text-slate-400">各小时发布量（蓝柱）与平均播放（橙线）——发布多≠效果好，结合平均播放判断最佳发稿时段</p>
                 {publishHabits?.meta?.fetched_at && (
@@ -1287,8 +1281,8 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div className="bg-white rounded-xl border border-slate-200 p-5">
-                <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                  <BarChart3 className="text-purple-400" size={20} /> 内容类型分布
+                <h3 className="kb-heading-compact text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                   内容类型分布
                 </h3>
                 <div className="relative">
                   <div className="space-y-2.5">
@@ -1348,8 +1342,8 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <ActiveUpCard batches={history} />
             <div className="bg-white rounded-xl border border-slate-200 p-5">
-              <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                <Activity className="text-green-500" size={20} /> UP主活跃度排行
+              <h3 className="kb-heading-compact text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                 UP主活跃度排行
               </h3>
               <p className="text-xs text-slate-400 mb-3">按近7天发布数量排序，体现创作积极性</p>
               {creatorRanking.length === 0 ? (
@@ -1362,10 +1356,10 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
 
           {/* 6. 涨粉榜：谁在涨（最新批次 vs 7天前批次的粉丝变化） */}
           <div className="bg-white rounded-xl border border-slate-200 p-5">
-            <h3 className="text-lg font-bold text-slate-800 mb-1 flex items-center gap-2">
-              <TrendingUp className="text-emerald-500" size={20} /> 涨粉榜
-              <span className="text-xs font-normal text-slate-400 ml-1">近7天 · 最新批次 vs 窗口起点批次</span>
+            <h3 className="kb-heading-compact text-lg font-bold text-slate-800 mb-1 flex items-center gap-2">
+               涨粉榜
             </h3>
+            <p className="kb-heading-caption mb-3">近7天 · 最新批次 vs 窗口起点批次</p>
             <p className="text-xs text-slate-400 mb-3">粉丝增长最快的UP主——涨粉与活跃/播放未必同步，是内容策略的独立信号</p>
             {followerGrowthOption ? (
               <EChart option={followerGrowthOption} height={Math.min(followerGrowth.length, 10) * 36} />
@@ -1613,8 +1607,8 @@ function KeywordCloudCard({ keywordCloud }) {
   if (keywordCloud.length === 0) {
     return (
       <div className="bg-white rounded-xl border border-slate-200 p-5">
-        <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-          <Cloud className="text-blue-400" size={20} /> 视频标题热词
+        <h3 className="kb-heading-compact text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+           视频标题热词
         </h3>
         <div className="flex items-center justify-center min-h-[80px]">
           <span className="text-sm text-slate-400">暂无数据</span>
@@ -1629,8 +1623,8 @@ function KeywordCloudCard({ keywordCloud }) {
     <div ref={containerRef} className="bg-white rounded-xl border border-slate-200 overflow-hidden">
       {/* Header bar */}
       <div className="flex items-center justify-between px-4 py-2 border-b border-slate-100">
-        <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-          <Cloud className="text-blue-400" size={16} /> 视频标题热词
+        <h3 className="kb-heading-compact text-sm font-bold text-slate-800 flex items-center gap-2">
+           视频标题热词
         </h3>
         {/* Zoom controls */}
         <div className="flex items-center gap-0.5">

@@ -18,12 +18,13 @@ export default function MobileDrawerContent({
       </button>
       <button type="button" className="mobile-drawer-icon" aria-label="关闭导航菜单" onClick={onClose}><X size={20} aria-hidden="true" /></button>
     </div>
+    <p className="px-4 pb-2 text-[11px] text-haze-300">B站鬼畜热点与素材看板</p>
     <nav className="mobile-drawer-nav kb-scroll-slim" aria-label="抽屉导航">
       {tabGroups.map(group => {
         const home = group.tabs.some(tab => tab.id === 'dashboard')
         return <section key={group.id} className={home ? 'mobile-drawer-home' : 'mobile-drawer-group'}
           aria-label={group.label}>
-          {!home && <h2>{group.label}</h2>}
+          {!home && <h2 className="kb-heading-compact">{group.label}</h2>}
           {group.tabs.map(tab => <PublicLink tabId={tab.id} onNavigate={onTabChange} className="mobile-drawer-item" key={tab.id}
             aria-current={activeTab === tab.id ? 'page' : undefined}>
             <tab.icon size={18} aria-hidden="true" /><span>{tab.label}</span>

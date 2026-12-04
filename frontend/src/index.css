@@ -409,13 +409,6 @@ html.dark {
     box-shadow: var(--shadow-glow-pink);
   }
 
-  /* ═══ 分区标题装饰条 ═══ */
-  .kb-section-title::before {
-    content: ""; display: inline-block; width: 3px; height: 1em; border-radius: 3px;
-    background: linear-gradient(180deg, rgb(var(--bili-default)), rgb(var(--neon-cyan)));
-    margin-right: 0.6rem; vertical-align: -0.12em;
-    box-shadow: 0 0 8px -2px rgba(var(--bili-default),0.5);
-  }
 
   /* ═══ 数据字段 ═══ */
   .kb-num { font-variant-numeric: tabular-nums; font-weight: 600; color: rgb(var(--haze-50)); }

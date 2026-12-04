@@ -107,8 +107,8 @@ export default function UpRequestsAdmin({ onClose, embedded = false }) {
       >
         {/* 头部 */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
-          <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-            <ClipboardCheck className="text-blue-500" size={20} />
+          <h3 className="kb-heading-compact text-lg font-bold text-slate-800 flex items-center gap-2">
+            
             申请审核
             {!loading && (
               <span className="text-xs font-normal px-2 py-0.5 rounded-full bg-amber-50 text-amber-600 border border-amber-200">

@@ -41,7 +41,7 @@ export default function RadarDemo() {
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <div className="flex flex-wrap items-center gap-2">
-          <h3 id={`${id}-title`} className="flex items-center gap-2 text-sm font-semibold text-slate-800"><Radar size={17} className="text-primary-500" />视频雷达图</h3>
+          <h3 id={`${id}-title`} className="kb-heading-compact flex items-center gap-2 text-sm font-semibold text-slate-800">视频雷达图</h3>
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-500">样例 3/3 · radar-v2</span>
         </div>
         <p className="mt-2 text-xs leading-5 text-slate-500">切换样例观察轮廓，点击图上维度查看详情。这里始终展示雷达图，方便手机端预览。</p>
@@ -74,7 +74,7 @@ export default function RadarDemo() {
       </div>
 
       <div className="min-w-0 rounded-xl border border-slate-200 p-3 sm:p-4">
-        <h4 className="text-xs font-semibold text-slate-700">六维分数试调</h4>
+        <h4 className="kb-heading-compact text-xs font-semibold text-slate-700">六维分数试调</h4>
         <p className="mt-1 text-[11px] leading-5 text-slate-500">拖动滑块查看 0–100 分的形状变化；缺失维度保留缺口。</p>
         <div className="mt-2 divide-y divide-slate-100">
           {radar.axes.map(axis => <div key={axis.id} className="py-2.5">

@@ -60,7 +60,7 @@ export default function MiniPlayer() {
       <div className="p-3 bg-white">
         <div className="flex items-start gap-3">
           <div className="flex-1 min-w-0">
-            <h4 className="font-semibold text-slate-800 text-sm line-clamp-2">
+            <h4 className="kb-heading-compact font-semibold text-slate-800 text-sm line-clamp-2">
               {player.currentTitle}
             </h4>
             <p className="text-xs text-slate-500 mt-1">

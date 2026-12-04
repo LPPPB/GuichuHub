@@ -4,13 +4,14 @@ import PublicLink, { PublicNavigationAvailability } from './routing/PublicLink'
 import PublicSnapshotTime from './publicPages/PublicSnapshotTime'
 import { api, verifyAdminSilent } from './utils/api'
 import Sidebar from './components/Sidebar'
+
 import TopicRanking, { TopicArt, useTopics } from './components/TopicRanking'
 import MemeCard from './components/MemeCard'
 import SongCard from './components/SongCard'
 import VideoCard from './components/VideoCard'
-import RankingSource from './components/RankingSource'
 import InteractionQualityCard from './components/InteractionQualityCard'
 import DashboardRanking from './components/DashboardRanking'
+import ContentHeading, { RankingHeadingIcon, DiscoveryHeadingIcon, TagHeadingIcon } from './components/ContentHeading'
 import DanmakuCloud from './components/DanmakuCloud'
 import CommentList from './components/CommentList'
 import FavoritesPanel from './components/FavoritesPanel'
@@ -19,7 +20,7 @@ import MiniPlayer from './components/MiniPlayer'
 import './components/FloatingActions.css'
 import OnlineBreakerChart from './components/OnlineBreakerChart'
 import SiteFooter from './components/SiteFooter'
-import { Flame, Music, Video, MessageCircle, Star, TrendingUp, Trophy, Zap, Sparkles, Users, Search, Tag, Code2, LayoutDashboard, LineChart, Layers, ScanSearch, ChevronRight, AlertTriangle } from 'lucide-react'
+import { Flame, Music, Video, MessageCircle, Star, TrendingUp, Trophy, Zap, Sparkles, Users, Search, Code2, LayoutDashboard, LineChart, Layers, ScanSearch, ChevronRight, AlertTriangle } from 'lucide-react'
 
 const UpTrends = lazy(() => import('./components/UpTrends'))
 const BurstingVideos = lazy(() => import('./components/BurstingVideos'))
@@ -333,20 +334,16 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
 
       <main ref={mainRef} className="flex-1 min-w-0 relative z-10 flex flex-col">
         {notice && <div role="status" className="sticky top-4 z-30 mx-auto mt-4 rounded-xl border border-white/10 bg-void-900 px-4 py-3 text-sm text-haze-50">{notice}</div>}
-        {activeTab === 'not-found' && <div className="p-8"><h1>页面不存在</h1><PublicLink tabId="dashboard" onNavigate={setActiveTab}>返回首页</PublicLink></div>}
-        {activeTab === 'dashboard' && (
-          <div className="sr-only">
-            <h1>GuichuHub · B站鬼畜创作灵感看板</h1>
-            <p>发现鬼畜区排行榜、热梗、热门 BGM、潜力视频与 UP 主动态，寻找二创灵感。</p>
-          </div>
-        )}
+        {activeTab === 'not-found' && <div className="p-8"><ContentHeading title="页面不存在" icon={<Search />} action={<PublicLink tabId="dashboard" onNavigate={setActiveTab}>返回首页</PublicLink>} /></div>}
         {activeTab === 'dev' && isAdmin && (
           <Suspense fallback={null}><DevConsole /></Suspense>
         )}
         {activeTab === 'dev' && !isAdmin && <p className="p-8 text-slate-500">需要管理员权限才能访问开发者后台。</p>}
 
         {activeTab !== 'dev' && (
-          <div className="w-full max-w-[1400px] mx-auto px-4 md:px-8 py-6 md:py-10 space-y-10 animate-stagger-in">
+          <div className="kb-page-content w-full max-w-[1400px] mx-auto px-4 md:px-8 py-6 md:py-10 space-y-10 animate-stagger-in">
+            {activeTab === 'dashboard' && <h1 className="sr-only">GuichuHub · B站鬼畜创作灵感看板</h1>}
+
             {breakerTrend.length > 0 && (
               <div className="kb-card overflow-hidden">
                 <div className="inner px-2 pt-1">
@@ -371,7 +368,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
                 <div className="lg:col-span-8 space-y-10">
                   <Suspense fallback={<LazyFallback />}><BurstingVideos /></Suspense>
 
-                  <DashboardRanking videos={data.kichu_rank || []} meta={data.kichu_rank_meta} formatNumber={formatNumber}
+                  <DashboardRanking videos={data.kichu_rank || []} formatNumber={formatNumber}
                                     onViewAll={() => setActiveTab('kichu-rank')} />
 
                   <Section title="今日热梗 TOP" icon={<Flame size={20} className="text-neon-rose" />}
@@ -387,8 +384,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
 
                   <Section title="鬼畜潜力视频" icon={<Zap size={20} className="text-primary-500" />}
                            moreText="查看全部" more={() => setActiveTab('videos')} moreTab="videos"
-                           desc="已发布的鬼畜作品中具有爆发潜力的视频，分数用于比较本批候选作品。">
-                    <RankingSource meta={data.potential_meta} />
+                           desc="已发布的鬼畜作品中具有爆发潜力的视频，综合批内热度（转发/评论/弹幕密度 × 播放）与互动质量率，乘以新鲜度与同接补正计算潜力指数。">
                     <div className="space-y-3">
                       {data.hot_videos?.slice(0, 4).map((v, i) => (
                         <VideoCard key={v.bvid || i} video={v} index={i} trendColor={trendColor} formatNumber={formatNumber}
@@ -409,7 +405,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
                     </div>
                   </Section>
 
-                  <Section title="素材发掘" icon={<Search size={20} className="text-neon-cyan" />}
+                  <Section title="素材发掘" icon={<DiscoveryHeadingIcon />}
                            moreText="查看全部" more={() => setActiveTab('materials')} moreTab="materials"
                            desc="从音乐区/搞笑区挖掘有潜力被二创成鬼畜的热门素材，按素材热度 × 传播性 × 新鲜度评分，原素材越火二创受众越大。">
                     <div className="space-y-3">
@@ -455,12 +451,11 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
             {/* ═══════════ 鬼畜榜 ═══════════ */}
             {!loading && activeTab === 'kichu-rank' && (
               <>
-                <PageHeader title="鬼畜区排行榜" icon={<Trophy size={22} className="text-haze-50" />}
-                            subtitle="鬼畜区热门作品，学习对标必看。" />
-                <RankingSource meta={data.kichu_rank_meta} />
+                <ContentHeading backToTopTarget title="鬼畜区排行榜" icon={<RankingHeadingIcon />}
+                                description="查看 B 站鬼畜区近期热门作品。" />
                 <div className="space-y-3">
                   {data.kichu_rank?.map((v, i) => (
-                    <VideoCard key={v.bvid || i} video={v} index={i} displayRank={data.kichu_rank_meta?.source === 'bilibili_official_ranking_v2' ? v.official_rank : undefined} trendColor={trendColor} formatNumber={formatNumber} showRadar
+                    <VideoCard key={v.bvid || i} video={v} index={i} trendColor={trendColor} formatNumber={formatNumber} showRadar
                                onFavorite={() => handleAddFavorite('video', v)} isFavorited={isFav('video', v)} staggerDelay={d(i)} />
                   ))}
                   {data.kichu_rank?.length === 0 && <EmptyHint text="暂无鬼畜区排行数据" />}
@@ -471,8 +466,8 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
             {/* ═══════════ 热梗 ═══════════ */}
             {!loading && activeTab === 'memes' && (
               <>
-                <PageHeader title="热梗库" icon={<Flame size={22} className="text-haze-50" />}
-                            subtitle="从热门视频中提取的关键词梗，按热度排序。" />
+                <ContentHeading backToTopTarget title="热梗库" icon={<Flame />}
+                                description="从热门视频中提取的关键词梗，按热度排序。" />
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {data.hot_memes?.map((m, i) => (
                     <MemeCard key={m.keyword || i} meme={m} index={i} trendColor={trendColor} formatNumber={formatNumber}
@@ -486,8 +481,8 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
             {/* ═══════════ 梗素材库 ═══════════ */}
             {!loading && activeTab === 'meme-materials' && (
               <>
-                <PageHeader title="梗素材库" icon={<Sparkles size={22} className="text-haze-50" />}
-                            subtitle="热门鬼畜梗专题，每个梗聚合相关视频和 BGM 素材。" />
+                <ContentHeading backToTopTarget title="梗素材库" icon={<Sparkles />}
+                                description="热门鬼畜梗专题，每个梗聚合相关视频和 BGM 素材。" />
                 <div className="space-y-6">
                   {data.meme_materials?.map((meme, idx) => (
                     <article key={meme.name || idx} className="kb-card kb-stagger overflow-hidden"
@@ -495,7 +490,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
                       <div className="relative p-5 md:p-6 bg-gradient-to-r from-primary-500/8 via-transparent to-neon-violet/6 border-b border-white/5">
                         <div className="flex items-start justify-between gap-4">
                           <div>
-                            <h3 className="text-[1.15rem] font-bold text-haze-50 flex items-center gap-2.5">
+                            <h3 className="kb-heading-compact text-[1.15rem] font-bold text-haze-50 flex items-center gap-2.5">
                               <span className="inline-flex items-center justify-center w-9 h-9 rounded-2xl
                                                bg-gradient-to-br from-primary-500 to-bili-dark text-white shadow-glow-pink">
                                 <Flame size={17} />
@@ -516,8 +511,8 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
                         </div>
                       </div>
                       <div className="inner p-5 md:p-6">
-                        <h4 className="text-[0.92rem] font-semibold text-haze-100 mb-3 flex items-center gap-2">
-                          <Video size={15} className="text-primary-500" />相关视频 ({meme.related_videos?.length || 0})
+                        <h4 className="kb-heading-compact text-[0.92rem] font-semibold text-haze-100 mb-3 flex items-center gap-2">
+                          相关视频 ({meme.related_videos?.length || 0})
                         </h4>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           {meme.related_videos?.slice(0, 6).map((v, i) => (
@@ -543,8 +538,8 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
                         </div>
                         {meme.related_songs?.length > 0 && (
                           <>
-                            <h4 className="text-[0.92rem] font-semibold text-haze-100 mt-6 mb-3 flex items-center gap-2">
-                              <Music size={15} className="text-primary-500" />相关 BGM ({meme.related_songs?.length})
+                            <h4 className="kb-heading-compact text-[0.92rem] font-semibold text-haze-100 mt-6 mb-3 flex items-center gap-2">
+                              相关 BGM ({meme.related_songs?.length})
                             </h4>
                             <div className="kb-card overflow-hidden">
                               <div className="inner divide-y divide-white/5">
@@ -567,8 +562,8 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
             {/* ═══════════ 热歌 ═══════════ */}
             {!loading && activeTab === 'songs' && (
               <>
-                <PageHeader title="热门BGM库" icon={<Music size={22} className="text-primary-500" />}
-                            subtitle="音乐区 + 鬼畜区热门作品，适合做 BGM 的素材。" />
+                <ContentHeading backToTopTarget title="热门BGM库" icon={<Music />}
+                                description="音乐区 + 鬼畜区热门作品，适合做 BGM 的素材。" />
                 <div className="kb-card overflow-hidden">
                   <div className="inner divide-y divide-white/5">
                     {data.hot_songs?.map((s, i) => (
@@ -584,10 +579,8 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
             {/* ═══════════ 潜力视频 ═══════════ */}
             {!loading && activeTab === 'videos' && (
               <>
-                <PageHeader title="鬼畜潜力视频" icon={<Zap size={22} className="text-haze-50" />}
-                            subtitle="已发布的鬼畜作品中具有爆发潜力的视频。"
-                            note="结合本批相对热度、互动质量、新鲜度与同接补正计算潜力指数；分数用于比较本批候选作品。" />
-                <RankingSource meta={data.potential_meta} />
+                <ContentHeading backToTopTarget title="鬼畜潜力视频" icon={<Zap />}
+                                description="已发布的鬼畜作品中具有爆发潜力的视频。" />
                 <div className="space-y-3">
                   {data.hot_videos?.map((v, i) => (
                     <VideoCard key={v.bvid || i} video={v} index={i} trendColor={trendColor} formatNumber={formatNumber} showRadar
@@ -601,10 +594,13 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
             {/* ═══════════ 素材发掘 ═══════════ */}
             {!loading && activeTab === 'materials' && (
               <>
-                <PageHeader title="鬼畜素材发掘" icon={<Search size={22} className="text-neon-cyan" />} />
+                <ContentHeading backToTopTarget title="鬼畜素材发掘" icon={<DiscoveryHeadingIcon />}
+                                description="从鬼畜作品中寻找常用标签和创作线索。" />
                 <div className="space-y-10">
-                  <Section title="鬼畜标签热度" icon={<Tag size={18} className="text-neon-amber" />}
-                           desc="已发布鬼畜作品的高频标签——⭐ = 该标签下视频平均播放高于全体中位数（市场已验证的爆款方向）。">
+                  <section className="kb-content-heading-divider" aria-labelledby="tag-heat-title">
+                    <ContentHeading as="h2" id="tag-heat-title" title="鬼畜标签热度" icon={<TagHeadingIcon />}
+                                    description="按使用该标签的作品数排序。"
+                                    note="星标表示该标签的平均播放量高于各标签平均播放量的中位数。" />
                     <div className="kb-card p-5">
                       <div className="inner">
                         {tagHeat.length === 0 ? (
@@ -644,9 +640,9 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
                         )}
                       </div>
                     </div>
-                  </Section>
+                  </section>
 
-                  <Section title="鬼畜素材相关视频" icon={<Search size={18} className="text-neon-cyan" />}
+                  <Section title="鬼畜素材相关视频" icon={<Video />} divided
                            total={data.material_candidates?.length}
                            desc="从音乐区/搞笑区挖掘有潜力被二创成鬼畜的热门素材。按素材热度 × 传播性 × 新鲜度评分；不设播放上限、不用同接补正，时效窗口 60 天。">
                     <div className="space-y-3">
@@ -664,7 +660,8 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
             {/* ═══════════ 弹幕 & 评论 ═══════════ */}
             {!loading && activeTab === 'danmaku' && (
               <div className="space-y-10 max-w-6xl">
-                <PageHeader title="弹幕 & 评论" icon={<MessageCircle size={22} className="text-neon-emerald" />} />
+                <ContentHeading backToTopTarget title="弹幕 & 评论" icon={<MessageCircle />}
+                                description="查看升温热词、弹幕词云和精选评论。" />
                 <Section title="弹幕热词升温榜" icon={<TrendingUp size={20} className="text-neon-rose" />}
                          subtitle={`最近 ${risingMeta?.recent_batch_count || 2} 批 vs 此前 ${risingMeta?.base_batch_count || 6} 批`}
                          desc="按每批每万词出现率计算，降低抓取量和缺失批次对升温倍率的干扰。">
@@ -739,52 +736,19 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
   )
 }
 
-function Section({ title, icon, subtitle, desc, note, total, more, moreTab, moreText, children }) {
+function Section({ title, icon, subtitle, desc, total, more, moreTab, moreText, divided, children }) {
   return (
-    <section>
-      <div className="flex items-baseline justify-between gap-3 mb-4 md:mb-5">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2.5">
-            {/* icon 扁平直接出现，不再用圆角矩形底包裹；
-                颜色保持调用方传入的 className（鬼畜区排行榜 Trophy 传 text-haze-50 即白色）。 */}
-            {icon}
-            <h2 className="kb-section-title text-[1.08rem] md:text-[1.18rem] font-bold text-haze-50 leading-none">{title}</h2>
-            {total != null && <span className="kb-chip kb-chip--ghost">共 {total} 条</span>}
-            {subtitle && <span className="text-xs text-haze-400 ml-1 hidden md:inline">· {subtitle}</span>}
-          </div>
-          {(desc || note) && (
-            <p className="text-xs text-haze-400 mt-2.5 ml-[42px] leading-relaxed max-w-3xl">
-              {note && <span className="kb-chip kb-chip--ghost mr-2">说明</span>}{desc}
-            </p>
-          )}
-        </div>
-        {more && (
-          <PublicLink tabId={moreTab} onNavigate={more} className="kb-chip text-primary-600 bg-primary-50 border border-primary-200 hover:bg-primary-100 transition shrink-0 cursor-pointer">
-            {moreText || '查看更多'} →
-          </PublicLink>
-        )}
-      </div>
+    <section className={divided ? 'kb-content-heading-divider' : undefined}>
+      <ContentHeading as="h2" title={title} icon={icon} description={desc || subtitle}
+                      detail={desc && subtitle}
+                      meta={total != null && <span className="kb-chip kb-chip--ghost">共 {total} 条</span>}
+                      action={more && (
+                        <PublicLink tabId={moreTab} onNavigate={more} className="kb-heading-link">
+                          {moreText || '查看更多'} →
+                        </PublicLink>
+                      )} />
       {children}
     </section>
-  )
-}
-
-function PageHeader({ title, icon, subtitle, note }) {
-  return (
-    <div className="kb-stagger pb-1">
-      <div className="flex items-center gap-3 mb-2">
-        {/* icon 扁平直接出现，不再用渐变圆角矩形底包裹；颜色由调用方 className 决定 */}
-        {icon}
-        <div>
-          <h1 className="text-[1.45rem] md:text-[1.6rem] font-bold text-haze-50 leading-tight" data-back-to-top-target tabIndex={-1}>{title}</h1>
-        </div>
-      </div>
-      {subtitle && (
-        <p className="text-xs text-haze-400 ml-[34px] leading-relaxed">
-          {note && <span className="kb-chip kb-chip--ghost mr-2">提示</span>}{subtitle}
-        </p>
-      )}
-    </div>
   )
 }
 

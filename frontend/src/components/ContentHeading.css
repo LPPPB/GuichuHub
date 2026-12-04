@@ -1,0 +1,36 @@
+.kb-content-heading {
+  --heading-secondary: #716c65;
+  --heading-link: #007eac;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px 24px;
+  color: rgb(var(--haze-50));
+}
+html.dark .kb-content-heading { --heading-secondary: #bbb6ae; --heading-link: #64cefa; }
+.kb-content-heading__copy { min-width: 0; overflow-wrap: anywhere; }
+.kb-content-heading h1 { font-size: 26px; line-height: 36px; font-weight: 700; letter-spacing: -.025em; }
+.kb-content-heading h2 { font-size: 20px; line-height: 28px; font-weight: 700; letter-spacing: -.015em; }
+.kb-content-heading--h2 { margin-bottom: 16px; }
+.kb-content-heading--h2 .kb-content-heading__copy { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.kb-panel-titlebar > .kb-content-heading { margin-bottom: 0; }
+.kb-content-heading__description { flex-basis: 100%; margin-top: 4px; color: var(--heading-secondary); font-size: 13px; line-height: 21px; }
+.kb-content-heading__meta { color: var(--heading-secondary); font-size: 12px; line-height: 20px; }
+.kb-content-heading__action { flex-shrink: 0; color: var(--heading-link); font-size: 13px; font-weight: 500; }
+.kb-heading-link { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 4px; }
+.kb-heading-link:hover { text-decoration: underline; }
+.kb-content-heading__note { flex-basis: 100%; margin-top: 8px; color: var(--heading-secondary); font-size: 13px; line-height: 21px; }
+.kb-content-heading__note--star { display: flex; align-items: baseline; gap: 6px; }
+.kb-content-heading__note--star > :first-child { color: #a77536; }
+.kb-content-heading-divider { padding-top: 24px; }
+/* The accessible home title must not add space above the first visible section. */
+.kb-page-content > .sr-only + * { margin-top: 0; }
+:is(h2,h3,h4,h5,h6).kb-heading-compact { font-size: 16px; line-height: 24px; font-weight: 600; }
+:is(h2,h3).kb-heading-panel { font-size: 20px; line-height: 28px; font-weight: 700; }
+.kb-heading-caption { color: rgb(var(--haze-300)); font-size: 13px; line-height: 21px; }
+@media(max-width:520px) {
+ .kb-content-heading { flex-wrap: wrap; gap: 4px 16px; }
+ .kb-content-heading h1 { font-size: 23px; line-height: 32px; }
+ .kb-content-heading h2,:is(h2,h3).kb-heading-panel { font-size: 19px; line-height: 28px; }
+ .kb-content-heading__action { margin-left: auto; }
+}

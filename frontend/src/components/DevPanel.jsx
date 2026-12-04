@@ -12,7 +12,7 @@ function ListEditor({ title, desc, items, input, onInput, onAdd, onRemove, place
   return (
     <div className="bg-white rounded-lg p-3 border border-slate-200">
       {extra}
-      <h3 className="text-xs font-bold text-slate-700 mb-1">
+      <h3 className="kb-heading-compact text-xs font-bold text-slate-700 mb-1">
         {title}
         <span className="text-slate-500 font-normal ml-1">({items.length})</span>
       </h3>
@@ -316,7 +316,7 @@ export default function DevPanel({onOpenReview}) {
       <div className="max-w-7xl mx-auto px-4 py-4">
         <div className="flex items-center justify-between mb-3">
           <div>
-            <h2 className="text-sm font-bold flex items-center gap-2">
+            <h2 className="kb-heading-compact text-sm font-bold flex items-center gap-2">
               开发者模式 · 词汇规则中心
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -446,7 +446,7 @@ export default function DevPanel({onOpenReview}) {
 
             <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_1fr] gap-3">
               <div className="rounded-xl border border-slate-200 bg-white p-4">
-                <h3 className="text-sm font-bold text-slate-800">统一判定顺序</h3>
+                <h3 className="kb-heading-compact text-sm font-bold text-slate-800">统一判定顺序</h3>
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                   {['格式清洗', '场景白名单', '公共停用词', '广告/活动污染词', '榜单专属规则'].map((step, index) => (
                     <div key={step} className="flex items-center gap-2">
@@ -460,7 +460,7 @@ export default function DevPanel({onOpenReview}) {
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-white p-4">
-                <h3 className="text-sm font-bold text-slate-800">保存后何时生效</h3>
+                <h3 className="kb-heading-compact text-sm font-bold text-slate-800">保存后何时生效</h3>
                 <div className="mt-2 space-y-2">
                   {Object.entries(overview?.effects || {}).map(([key, text]) => (
                     <div key={key} className="flex items-start gap-2 text-xs">
@@ -483,7 +483,7 @@ export default function DevPanel({onOpenReview}) {
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-xs font-bold text-slate-700">系统内置公共词</h3>
+                  <h3 className="kb-heading-compact text-xs font-bold text-slate-700">系统内置公共词</h3>
                   <p className="mt-0.5 text-[11px] text-slate-500">公共底座只读，避免误删影响所有榜单；场景差异请到对应榜单规则中配置。</p>
                 </div>
                 <div className="relative w-56">
@@ -561,7 +561,7 @@ export default function DevPanel({onOpenReview}) {
                     key={cat}
                     className="bg-white rounded-lg p-3 border border-slate-200"
                   >
-                    <h3 className="text-xs font-bold text-slate-700 mb-2">
+                    <h3 className="kb-heading-compact text-xs font-bold text-slate-700 mb-2">
                       {cat}
                       <span className="text-slate-500 font-normal ml-1">
                         ({words.length})
@@ -672,7 +672,7 @@ export default function DevPanel({onOpenReview}) {
 
             {/* 分类停用词表（整词匹配） */}
             <div>
-              <h3 className="text-xs font-bold text-slate-700 mb-1">
+              <h3 className="kb-heading-compact text-xs font-bold text-slate-700 mb-1">
                 分类停用词表（整词）
                 <span className="text-slate-500 font-normal ml-1">
                   （{tagFilters ? Object.values(tagFilters.categories).reduce((s, v) => s + v.length, 0) : 0}）
@@ -685,7 +685,7 @@ export default function DevPanel({onOpenReview}) {
                 {tagFilters &&
                   Object.entries(tagFilters.categories).map(([cat, words]) => (
                     <div key={cat} className="bg-white rounded-lg p-3 border border-slate-200">
-                      <h4 className="text-xs font-bold text-slate-700 mb-2">
+                      <h4 className="kb-heading-compact text-xs font-bold text-slate-700 mb-2">
                         {cat}
                         <span className="text-slate-500 font-normal ml-1">
                           ({words.length})

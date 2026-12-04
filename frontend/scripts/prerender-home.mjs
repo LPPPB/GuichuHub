@@ -9,7 +9,7 @@ const server = await createServer({ server: { middlewareMode: true }, appType: '
 try {
   const { default: App } = await server.ssrLoadModule('/src/App.jsx')
   const shell = renderToString(createElement(App))
-  if (!shell.includes('<h1>GuichuHub')) throw new Error('Home heading missing from prerender')
+  if (!/<h1\b[^>]*>GuichuHub/.test(shell)) throw new Error('Home heading missing from prerender')
   const html = await readFile('dist/index.html', 'utf8')
   const placeholder = '<div id="root"></div>'
   if (!html.includes(placeholder)) throw new Error('Expected one empty root in the Vite output')
