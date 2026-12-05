@@ -580,6 +580,19 @@ def route_status():
     })
 
 
+@app.get('/api/admin/overview')
+def route_admin_overview():
+    guard = _require_admin()
+    if guard is not None:
+        return guard
+    from services.admin_overview import overview
+    with app.config['OVERVIEW_SESSIONS']() as session:
+        data = overview(session, _request_actor(), int(time.time()))
+    response = jsonify(success=True, data=data)
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
+
+
 @app.route('/api/health/live', methods=['GET'])
 def route_health_live():
     """Process liveness only; deliberately does not access persistence."""

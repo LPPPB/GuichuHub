@@ -1,6 +1,7 @@
 import {lazy, Suspense, useEffect, useState} from 'react'
 import {api} from '../utils/api'
 import {resolvePublicPath} from '../routing/publicRoutes'
+const AdminOverview = lazy(() => import('./AdminOverview'))
 const MemeReviewCenter = lazy(() => import('./MemeReviewCenter'))
 const MemeConfig = lazy(() => import('./DevPanel'))
 const BacktestPanel = lazy(() => import('./BacktestPanel'))
@@ -100,6 +101,6 @@ export default function DevConsole() {
       {pages.filter(([, id]) => id === slug || visited.includes(id)).map(([, id, , Panel]) =>
         <div key={id} hidden={slug !== id}><Panel initialTab={reviewTab} onRules={() => go('rules')}
           onOpenReview={() => { setReviewTab('seeds'); go('memes') }} /></div>)}
-      {!page && (slug ? link('', '返回控制台概览') : <div className="admin-shortcuts">{pages.map(([, id, label]) => link(id,label))}</div>)}
+      {!page && (slug ? link('', '返回控制台概览') : <AdminOverview />)}
       </Suspense></main></div>
 }
