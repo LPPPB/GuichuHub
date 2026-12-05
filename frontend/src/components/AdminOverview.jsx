@@ -55,21 +55,22 @@ export default function AdminOverview() {
   const total=segments.every(Number.isFinite) && segments.reduce((a,b)=>a+b,0)
   return <div className="ov">
     {alarms.length>0 && <section className="ov-alert" role="alert"><strong>需要关注</strong>{alarms.map(a=><div key={a}>{a}</div>)}<small>最近读取成功：{clock(state.last)}</small></section>}
-    <div className="ov-pair"><section className="ov-card"><div className="ov-head"><h2>最近全量采集</h2><b>{phase[full.phase] || '未知'}</b></div>
+    <div className="ov-pair"><section className="ov-card"><div className="ov-head"><h2>最近全量采集</h2><b className="ov-badge" data-phase={full.phase}>{phase[full.phase] || '未知'}</b></div>
       <strong className="ov-number">{number(batch?.registered)}</strong> 次视频登记
       <p>{trigger[batch?.trigger_source] || '暂无批次'} · 开始 {clock(batch?.started_at)} · 完成 {clock(batch?.finished_at)}
       {batch?.finished_at && ' · 耗时 '+(batch.finished_at-batch.started_at)+' 秒'}</p>
       <small>最近成功 {clock(full.last_success_at)}</small>
-      <h3>观测队列</h3><p>成功 {number(obs.observed)} · 失败 {number(obs.failed)} · 剩余 {number(obs.remaining)}</p>
+      <div className="ov-observation"><h3>观测队列</h3><p>成功 {number(obs.observed)} · 失败 {number(obs.failed)} · 剩余 {number(obs.remaining)}</p>
       {total>0 && <div className="ov-progress" aria-hidden="true">{segments.map((n,i)=><i key={i} style={{width:(100*n/total)+'%'}} />)}</div>}
-      <small>{obs.reason==='time_budget' && obs.remaining>0 ? '本轮时间预算已用完，下轮续跑' : obs.remaining===0 ? '队列已清空' : phase[obs.phase] || '未知'} · {clock(obs.updated_at)}</small>
+      <small>{obs.reason==='time_budget' && obs.remaining>0 ? '本轮时间预算已用完，下轮续跑' : obs.remaining===0 ? '队列已清空' : phase[obs.phase] || '未知'} · {clock(obs.updated_at)}</small></div>
     </section><section className="ov-card"><h2>审核待办</h2>
       <a href="/admin/creators"><span>UP 主观测申请</span><b>{d?.pending != null ? number(d.pending)+' 条待审' : '未知'} →</b></a>
       <a href="/admin/memes"><span>梗库审核</span><b>{!d || missing.includes('review') ? '未知' : d.review ? '有新一期待审' : '暂无新期次'} →</b></a>
     </section></div>
     <section className="ov-card"><h2>服务状态</h2><div className="ov-services">{[
       ['API',state.apiLive || d ? '可达' : '暂不可达'],['Worker',worker],['PostgreSQL',d ? '查询正常' : '未知'],['数据新鲜度',freshness]
-    ].map(([name,status])=><div key={name}><small>{name}</small><strong>{status}</strong></div>)}</div>
+    ].map(([name,status])=><div key={name}><small>{name}</small><strong data-tone={['可达','正常','查询正常','按期更新'].includes(status) ? 'ok' :
+        ['心跳超时','滞后','暂不可达'].includes(status) ? 'warn' : undefined}>{status}</strong></div>)}</div>
     <small>检查于 {clock(state.last)} · Worker 最后心跳 {clock(d?.heartbeat)}</small></section>
     {d ? <History days={d.days} now={d.now} missing={missing}/> : <section className="ov-card"><h2>近 7 天采集量</h2><p>暂时无法获取</p></section>}
   </div>

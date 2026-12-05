@@ -1,3 +1,5 @@
+import {Activity, ArrowLeft, LineChart, ClipboardCheck, FlaskConical, Layers, LayoutDashboard, Menu, Moon, ShieldCheck, Sun, Tags} from 'lucide-react'
+import ContentHeading from './ContentHeading'
 import {lazy, Suspense, useEffect, useState} from 'react'
 import {api} from '../utils/api'
 import {resolvePublicPath} from '../routing/publicRoutes'
@@ -23,6 +25,12 @@ const pages = [
   ['系统管理', 'demo', '示例演示', DemoCenter],
 ]
 
+const navIcons = {
+  '': LayoutDashboard, topics: Layers, memes: ClipboardCheck, creators: Activity,
+  rules: Tags, backtest: LineChart, health: Activity,
+  administrators: ShieldCheck, demo: FlaskConical,
+}
+
 function returnPath() {
   try {
     const url = new URL(sessionStorage.getItem('kb-admin-return') || '/', location.origin)
@@ -36,6 +44,7 @@ function returnPath() {
 export default function DevConsole() {
   const [access, setAccess] = useState('checking')
   const [message, setMessage] = useState('')
+  const [menuOpen, setMenuOpen] = useState(false)
   const [path, setPath] = useState(location.pathname)
   const [reviewTab, setReviewTab] = useState('today')
   const [theme, setTheme] = useState(() => localStorage.getItem('kb-theme') ||
@@ -75,29 +84,53 @@ export default function DevConsole() {
     const next = id ? '/admin/' + id : '/admin'
     if (next !== location.pathname) history.pushState({}, '', next)
     setPath(next)
+    setMenuOpen(false)
   }
   function link(id, label) {
-    return <a key={id} href={id ? '/admin/' + id : '/admin'} aria-current={slug === id ? 'page' : undefined}
+    const Icon = navIcons[id]
+    return <a className="admin-nav-link" key={id} href={id ? '/admin/' + id : '/admin'} aria-current={slug === id ? 'page' : undefined}
       onClick={event => {
         if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
           event.preventDefault()
           if (id === 'memes') setReviewTab('today')
           go(id)
         }
-      }}>{label}</a>
+      }}>{Icon && <Icon aria-hidden="true" size={18} />}{label}</a>
   }
-  if (access !== 'admin') return <main className="admin-gate"><h1>管理控制台</h1>
-    {access === 'checking' ? <p>正在确认管理员身份…</p> : <>
-      <p>{message || '请验证管理员身份以进入控制台。'}</p><button onClick={login}>验证管理员身份</button>
-    </>}<a href={returnPath()}>返回主站</a></main>
-  return <div className="admin-layout"><aside><strong>GuichuHub 管理控制台</strong>
-    <nav aria-label="管理导航">{link('', '控制台概览')}
+  const brand = <span className="admin-brand"><img src="/favicon.svg" alt="" width="32" height="32" />
+    <span><strong>GuichuHub</strong><small>管理控制台</small></span></span>
+  if (access !== 'admin') return <main className="admin-gate">
+    {brand}<ContentHeading title="管理控制台" />
+    {access === 'checking' ? <p role="status">正在确认管理员身份…</p> : <>
+      <p>{message || '请验证管理员身份以进入控制台。'}</p>
+      <button type="button" className="admin-primary" onClick={login}>验证管理员身份</button>
+    </>}
+    <a className="admin-nav-link" href={returnPath()}><ArrowLeft size={18} aria-hidden="true" />返回主站</a>
+  </main>
+  const ThemeIcon = theme === 'dark' ? Sun : Moon
+  return <div className="admin-layout"><aside className="admin-sidebar">
+    <div className="admin-sidebar-top">{brand}<button type="button" className="admin-menu-toggle"
+      aria-expanded={menuOpen} aria-controls="admin-navigation" onClick={() => setMenuOpen(value => !value)}>
+      <Menu size={20} aria-hidden="true" />菜单</button></div>
+    <nav id="admin-navigation" className={menuOpen ? 'admin-navigation is-open' : 'admin-navigation'} aria-label="管理导航">
+      {link('', '控制台概览')}
       {Array.from(new Set(pages.map(([group]) => group))).map(group => <section key={group}>
         <h2>{group}</h2>{pages.filter(([g]) => g === group).map(([, id, label]) => link(id, label))}
-      </section>)}</nav><button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>切换主题</button>
-    <a href={returnPath()}>返回主站</a></aside>
-    <main><header>管理控制台 / {page && page[0] + ' / '}{title}</header>
-      <h1>{title}</h1><Suspense fallback={<p>模块加载中…</p>}>
+      </section>)}
+    </nav>
+    <div className="admin-sidebar-actions">
+      <button type="button" className="admin-nav-link" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+        <ThemeIcon size={18} aria-hidden="true" />切换主题</button>
+      <a className="admin-nav-link" href={returnPath()}><ArrowLeft size={18} aria-hidden="true" />返回主站</a>
+    </div></aside>
+    <main className="admin-main"><div className="admin-breadcrumb">
+      <a href="/admin" onClick={event => {
+        if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
+          event.preventDefault(); go('')
+        }
+      }}>管理控制台</a><span aria-hidden="true">/</span><span>{page?.[0] || title}</span>
+    </div>
+      <ContentHeading title={title} /><Suspense fallback={<p role="status">模块加载中…</p>}>
       {pages.filter(([, id]) => id === slug || visited.includes(id)).map(([, id, , Panel]) =>
         <div key={id} hidden={slug !== id}><Panel initialTab={reviewTab} onRules={() => go('rules')}
           onOpenReview={() => { setReviewTab('seeds'); go('memes') }} /></div>)}
