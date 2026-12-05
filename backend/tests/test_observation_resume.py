@@ -6,6 +6,26 @@ from collectors import bilibili
 from jobs import crawl_jobs, observation_queue
 
 
+@pytest.mark.parametrize('retry_succeeds', [True, False])
+def test_scheduled_crawl_keeps_priority_until_retries_finish(monkeypatch, retry_succeeds):
+    attempts = []
+    waits = []
+
+    def crawl(trigger):
+        attempts.append(trigger)
+        if len(attempts) == 1 or not retry_succeeds:
+            raise RuntimeError('simulated collection failure')
+
+    monkeypatch.setattr(crawl_jobs, '_crawl_once', crawl)
+    monkeypatch.setattr(crawl_jobs, 'RETRY_MAX_ATTEMPTS', 1)
+    monkeypatch.setattr('time.sleep', lambda seconds: waits.append(observation_queue.full_pending()))
+    crawl_jobs.run_crawl_job()
+
+    assert waits == [True]
+    assert attempts == ['scheduled', 'scheduled']
+    assert not observation_queue.full_pending()
+
+
 @pytest.fixture
 def targets(postgres_runtime, monkeypatch):
     monkeypatch.setattr(crawl_jobs, '_get_rank_bvids', lambda: ['r1', 'r2'])

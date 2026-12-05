@@ -70,7 +70,8 @@ def run_crawl_job(trigger='scheduled'):
     HTTP 手动刷新入口见 refresh_data 路由（在请求线程先 acquire，再交工作线程执行）。
     定时触发失败后延迟 RETRY_DELAY_MINUTES 分钟重试，最多 RETRY_MAX_ATTEMPTS 次。
     """
-    _run_with_retry(_crawl_once, trigger, RETRY_MAX_ATTEMPTS)
+    with observation_queue.full_request():
+        _run_with_retry(_crawl_once, trigger, RETRY_MAX_ATTEMPTS)
 
 
 # 锁等待参数：全量抓取触发时若观测等短任务正在跑，等待其释放而非立即跳过。
