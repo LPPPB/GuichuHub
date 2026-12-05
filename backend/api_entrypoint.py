@@ -17,6 +17,7 @@ if len(heads) != 1:
 from app import app
 
 
+app.config["OVERVIEW_SESSIONS"] = runtime.sessions
 app.config["READINESS_SERVICE"] = PostgresReadinessService.from_session_factory(
     runtime.sessions, expected_revision=heads[0], worker_id="worker",
 )

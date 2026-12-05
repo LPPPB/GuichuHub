@@ -124,6 +124,8 @@ export const api = {
   // 管理员登录（交互式：401 弹窗重试由 request() 内建处理）
   adminLogin: () => request('/auth/verify', { method: 'POST' }),
   refresh: () => request('/refresh', { method: 'POST' }),
+  adminOverview: () => request('/admin/overview'),
+  overviewLiveness: () => request('/health/live'),
   getStatus: () => request('/status'),
   // 三态身份查询（启动/登录后刷新）：data = {admin, via, user}
   getAuthMe: () => request('/auth/me'),
