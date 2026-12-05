@@ -1,15 +1,18 @@
 """Pure public chart projections; persisted official identity always wins."""
 from copy import deepcopy
+import os
 from collectors.official_ranking import SOURCE
 
 
 def select_collection_views(persisted,*,live,mode,now):
     live_data=(live or {}).get('data',{}) if live and 0<=now-live.get('cached_at',0)<=600 else {}
     if mode!='official':
-        return deepcopy(dict(kichu_rank=live_data.get('kichu_rank',persisted.get('kichu_rank',[])),
+        legacy = deepcopy(dict(kichu_rank=live_data.get('kichu_rank',persisted.get('kichu_rank',[])),
             kichu_rank_meta={'source':'legacy_custom','status':'legacy','rules_version':'legacy'},
             hot_videos=live_data.get('hot_videos',persisted.get('hot_videos',[])),
             potential_meta={'source':'legacy_custom','status':'legacy','rules_version':'legacy'}))
+        if mode!='shadow' or os.environ.get('KICHU_PUBLIC_OFFICIAL_RANK')!='1':
+            return legacy
     snapshot=persisted.get('official_kichu_snapshot') or {}
     valid=snapshot.get('source')==SOURCE and snapshot.get('rid')==1007 and snapshot.get('type')=='all'
     official=snapshot if valid else {}
@@ -19,6 +22,9 @@ def select_collection_views(persisted,*,live,mode,now):
     meta.update(source=SOURCE,status='available' if valid else 'unavailable',
                 stale=age is not None and age>3600,historical=age is not None and age>86400,
                 last_attempt=persisted.get('official_kichu_attempt'))
+    if mode!='official':
+        legacy.update(kichu_rank=deepcopy(official.get('items',[])[:20]), kichu_rank_meta=deepcopy(meta))
+        return legacy
     potential=persisted.get('potential_v2_snapshot')
     temporary=live_data.get('potential_v2_snapshot')
     def valid_potential(value):

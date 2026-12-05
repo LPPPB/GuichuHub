@@ -17,6 +17,18 @@ def test_visible_snapshot_ignores_live_official_and_keeps_order():
     assert persisted==before
 
 
+def test_public_official_rank_keeps_legacy_potential(monkeypatch):
+    from services.collection_views import select_collection_views
+    monkeypatch.setenv('KICHU_PUBLIC_OFFICIAL_RANK', '1')
+    snapshot = result().snapshot
+    data = {'official_kichu_snapshot': snapshot, 'hot_videos': [{'bvid': 'old-potential'}]}
+    view = select_collection_views(data, live=None, mode='shadow', now=NOW)
+    assert view['kichu_rank'] == snapshot['items'][:20]
+    assert view['kichu_rank_meta']['source'] == snapshot['source']
+    assert view['hot_videos'] == data['hot_videos']
+    assert view['potential_meta']['source'] == 'legacy_custom'
+
+
 def test_missing_official_never_relabels_legacy():
     from services.collection_views import select_collection_views
     data={'kichu_rank':[{'bvid':'legacy'}]}
