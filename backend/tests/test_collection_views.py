@@ -70,3 +70,26 @@ def test_newer_empty_success_wins_until_live_ttl_expires():
     for age,expected in [(600,[]),(601,saved['items'])]:
         view=select_collection_views({'potential_v2_snapshot':saved},live=live,mode='official',now=NOW+age)
         assert view['hot_videos']==expected
+
+
+def test_shadow_potential_switch_keeps_independent_rank_and_last_success(monkeypatch):
+    from services.collection_views import select_collection_views
+    monkeypatch.setenv('KICHU_PUBLIC_STRICT_POTENTIAL', '1')
+    snapshot = result().snapshot
+    saved = potential(NOW-13*3600, [{'bvid':'strict'}])
+    data = dict(official_kichu_snapshot=snapshot, kichu_rank=[{'bvid':'legacy-rank'}],
+                hot_videos=[{'bvid':'legacy-potential'}], potential_v2_snapshot=saved,
+                potential_v2_attempt={'outcome':'error'})
+    view = select_collection_views(data, live=None, mode='shadow', now=NOW)
+    assert view['hot_videos'] == saved['items']
+    assert view['kichu_rank'] == data['kichu_rank']
+    assert view['potential_meta']['stale']
+    assert view['potential_meta']['last_attempt']['outcome'] == 'error'
+    monkeypatch.setenv('KICHU_PUBLIC_OFFICIAL_RANK', '1')
+    view = select_collection_views(data, live=None, mode='shadow', now=NOW)
+    assert view['kichu_rank'] == snapshot['items'][:20]
+    assert view['hot_videos'] == saved['items']
+    del data['potential_v2_snapshot']
+    view = select_collection_views(data, live=None, mode='shadow', now=NOW)
+    assert view['hot_videos'] == []
+    assert view['potential_meta']['status'] == 'unavailable'
