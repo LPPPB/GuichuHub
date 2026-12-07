@@ -29,6 +29,16 @@ def test_public_official_rank_keeps_legacy_potential(monkeypatch):
     assert view['potential_meta']['source'] == 'legacy_custom'
 
 
+def test_official_comments_keep_separate_history(monkeypatch):
+    from services.collection_views import select_golden_comments
+    monkeypatch.setenv('KICHU_PUBLIC_OFFICIAL_RANK', '1')
+    data = {'comments_gold': [{'rpid': 1}]}
+    assert select_golden_comments(data, mode='shadow') == []
+    data['official_comments_gold'] = [{'rpid': 2}]
+    assert select_golden_comments(data, mode='shadow', live={'official_comments_gold': []}) == [{'rpid': 2}]
+    assert select_golden_comments(data, mode='legacy') == [{'rpid': 1}]
+
+
 def test_missing_official_never_relabels_legacy():
     from services.collection_views import select_collection_views
     data={'kichu_rank':[{'bvid':'legacy'}]}

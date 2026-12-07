@@ -6,7 +6,7 @@ from collectors.official_ranking import SOURCE
 PROTECTED_KEYS = frozenset({'official_kichu_snapshot','official_kichu_attempt',
                            'potential_v2_snapshot','potential_v2_attempt','potential_pending'})
 LEGACY_FIELDS = frozenset({'kichu_rank','hot_videos','hot_memes','hot_songs',
-                          'material_candidates','meme_materials','danmaku_words','comments_gold'})
+                          'material_candidates','meme_materials','danmaku_words','comments_gold','official_comments_gold'})
 _repository = None
 
 

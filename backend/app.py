@@ -325,7 +325,9 @@ def route_dashboard():
         # 定时数据：以数据版本号为缓存键（数据未变则复用组装结果）
         cache_key = ('timer', get_data_version(),mode)
 
-    data={**data,**select_collection_views(persisted,live=live,mode=mode,now=now)}
+    from services.collection_views import select_golden_comments
+    comments = select_golden_comments(persisted, mode=mode, live=live['data'] if live else None)
+    data={**data,**select_collection_views(persisted,live=live,mode=mode,now=now),'comments_gold':comments}
 
     from storage.repositories.radar import get_radar_repository
     repository = get_radar_repository()
@@ -399,8 +401,13 @@ def route_danmaku():
 
 @app.route('/api/comments', methods=['GET'])
 def route_comments():
-    data = get_data()
-    return jsonify({'success': True, 'data': data.get('comments_gold', [])})
+    from config import load_collection_policy
+    from services.collection_views import select_golden_comments
+    from storage.cache import get_live_cache
+    live = get_live_cache()
+    comments = select_golden_comments(get_data(), mode=load_collection_policy(os.environ).mode,
+                                      live=live['data'] if live else None)
+    return jsonify({'success': True, 'data': comments})
 
 
 @app.route('/api/proxy/image')

@@ -3,6 +3,7 @@ from copy import deepcopy
 from itertools import zip_longest
 from collectors.discovery import discover_candidates,merge_video
 from services.collection_contracts import STAT_KEYS,core_stat_sample,video_from_api
+from services.collection_views import official_rank_snapshot, uses_official_rank
 from services.potential_selection import generate_potential
 from utils.scorer import calc_trend_score,get_trend_label,score_potential_batch,get_potential_reason
 
@@ -110,7 +111,11 @@ def generate_collection(*,context,official_snapshot,pending,mode):
         danmaku=bili.get_real_danmaku_words(
             bili._deduplicate_by_bvid(kichu[:20]+active_hot[:30]+material[:20]),
             detail_loader=bounded_detail)
-        comments=bili.get_golden_comments(kichu[:10])
+        if uses_official_rank(mode):
+            official_items = official_rank_snapshot(official_snapshot).get('items', [])
+            comment_fields = {'official_comments_gold': bili.get_golden_comments(official_items[:10])}
+        else:
+            comment_fields = {'comments_gold': bili.get_golden_comments(kichu[:10])}
 
         found={}
         # Legacy rankings may contain videos older than the strict discovery window.
@@ -139,7 +144,7 @@ def generate_collection(*,context,official_snapshot,pending,mode):
                      duration_seconds=max(0,int(context.clock())-context.now))
         return dict(kichu_rank=kichu[:20],hot_videos=legacy_hot,hot_memes=hot_memes,hot_songs=hot_songs,
                     material_candidates=material,meme_materials=meme_materials,danmaku_words=danmaku,
-                    comments_gold=comments,potential_v2_snapshot=strict.snapshot,
+                    **comment_fields,potential_v2_snapshot=strict.snapshot,
                     potential_v2_attempt=strict.attempt,potential_pending=strict.pending,
                     _meme_review_evidence=review_evidence,_meme_review_health=review_health,
                     _potential_result=strict,_all_videos=list(found.values()),_collection_summary=summary)
