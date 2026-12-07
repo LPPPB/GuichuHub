@@ -4,21 +4,35 @@ import os
 from collectors.official_ranking import SOURCE
 
 
+def uses_official_rank(mode):
+    return mode == 'official' or (mode == 'shadow' and os.environ.get('KICHU_PUBLIC_OFFICIAL_RANK') == '1')
+
+
+def official_rank_snapshot(snapshot):
+    snapshot = snapshot or {}
+    if snapshot.get('source') == SOURCE and snapshot.get('rid') == 1007 and snapshot.get('type') == 'all':
+        return snapshot
+    return {}
+
+
+def select_golden_comments(persisted, *, mode, live=None):
+    key = 'official_comments_gold' if uses_official_rank(mode) else 'comments_gold'
+    return (live or {}).get(key) or (persisted or {}).get(key) or []
+
+
 def select_collection_views(persisted,*,live,mode,now):
     live_data=(live or {}).get('data',{}) if live and 0<=now-live.get('cached_at',0)<=600 else {}
-    official_enabled = mode == 'official' or (mode == 'shadow' and os.environ.get('KICHU_PUBLIC_OFFICIAL_RANK') == '1')
+    official_enabled = uses_official_rank(mode)
     potential_enabled = mode == 'official' or (mode == 'shadow' and os.environ.get('KICHU_PUBLIC_STRICT_POTENTIAL') == '1')
     views = dict(kichu_rank=live_data.get('kichu_rank',persisted.get('kichu_rank',[])),
             kichu_rank_meta={'source':'legacy_custom','status':'legacy','rules_version':'legacy'},
             hot_videos=live_data.get('hot_videos',persisted.get('hot_videos',[])),
             potential_meta={'source':'legacy_custom','status':'legacy','rules_version':'legacy'})
-    snapshot=persisted.get('official_kichu_snapshot') or {}
-    valid=snapshot.get('source')==SOURCE and snapshot.get('rid')==1007 and snapshot.get('type')=='all'
-    official=snapshot if valid else {}
+    official=official_rank_snapshot(persisted.get('official_kichu_snapshot'))
     fetched=official.get('fetched_at')
     age=max(0,now-fetched) if fetched is not None else None
     meta={k:v for k,v in official.items() if k!='items'}
-    meta.update(source=SOURCE,status='available' if valid else 'unavailable',
+    meta.update(source=SOURCE,status='available' if official else 'unavailable',
                 stale=age is not None and age>3600,historical=age is not None and age>86400,
                 last_attempt=persisted.get('official_kichu_attempt'))
     if official_enabled:

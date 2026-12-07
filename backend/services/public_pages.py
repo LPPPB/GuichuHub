@@ -240,6 +240,9 @@ def _with_public_observed_statistics(dashboard):
 
 
 def load_public_pages() -> dict:
+    import os
+    from config import load_collection_policy
+    from services.collection_views import select_golden_comments
     from storage.cache import get_data
     from storage.up_trends_reader import load_analysis
     try:
@@ -257,6 +260,9 @@ def load_public_pages() -> dict:
         up_analysis = load_analysis()
     except Exception:
         up_analysis = None
+    if isinstance(dashboard, dict):
+        comments = select_golden_comments(dashboard, mode=load_collection_policy(os.environ).mode)
+        dashboard = {**dashboard, 'comments_gold': comments}
     result = build_public_sections(dashboard, up_analysis)
     from services.topic_rankings import public_topics
     try:

@@ -98,15 +98,25 @@ def test_official_history_uses_strict_score_without_expanding_derived_samples(de
     import collectors.bilibili as bili
     from services.collection_contracts import video_from_api
     rows=[raw_video(f'BV{i:010d}',tid=22) for i in range(100)]
-    snapshot={'items':[video_from_api(v,endpoint='ranking_v2',observed_at=NOW) for v in rows]}
+    snapshot={'source':'bilibili_official_ranking_v2','rid':1007,'type':'all',
+              'items':[video_from_api(v,endpoint='ranking_v2',observed_at=NOW) for v in rows]}
     result=bili.run_all_crawlers(context=context(rows[:3],mode='official'),official_snapshot=snapshot,mode='official')
     assert len(result['kichu_rank'])==3
     assert len(result['potential_v2_snapshot']['items'])==30
-    assert len(derived_io['comments'])<=10
+    assert derived_io['comments']==[row['bvid'] for row in rows[:10]]
     assert len(derived_io['danmaku'])==len(set(derived_io['danmaku']))<=70
     assert len(result['_all_videos'])==100
     assert all(v.get('potential_score') is not None for v in result['_all_videos'])
     assert result['_collection_summary']['requests']['logical'].get('tags',0)<=64
+
+
+def test_shadow_comments_do_not_sample_legacy_when_official_snapshot_is_missing(derived_io, monkeypatch):
+    from collectors import bilibili
+    monkeypatch.setenv('KICHU_PUBLIC_OFFICIAL_RANK', '1')
+    data = bilibili.run_all_crawlers(context=context([raw_video(tid=22)]), mode='shadow')
+    assert data['kichu_rank']
+    assert derived_io['comments'] == []
+    assert 'official_comments_gold' in data and 'comments_gold' not in data
 
 
 def test_hot_meme_duplicate_cannot_cross_threshold(monkeypatch):
