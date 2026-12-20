@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 from storage.models import (meme_review_state as states, meme_review_runs as runs,
     meme_review_publications as publications, meme_review_operations as operations,
     meme_review_drafts as drafts, dashboard_state, videos)
+from services.meme_windows import WINDOW_DAYS, video_expiry
 from services.meme_review import BOARDS, resolve, validate_dictionary, rank_evidence, apply_adjustments, dictionary_index
 
 
@@ -155,24 +156,35 @@ class MemePublicationService:
 
     def _render(self, session, state, now, blocked, *, include_base=False):
         boards, candidates, times = {}, {}, {}
+        expiries = [a['expires_at'] for a in state['adjustments'] if a['expires_at'] > now]
         base_boards = {}
         for board in BOARDS:
             run_id = state['latest'].get(board)
             run = session.execute(select(runs).where(runs.c.id == run_id)).mappings().first() if run_id else None
             source = (run['boards'].get(board) or {}) if run else {}
             times[board] = run['finished_at'] if run else None
-            evidence = source.get('evidence', [])
+            # Re-evaluate frozen evidence even when a failed crawl retains the previous run.
+            raw = source.get('evidence', [])
+            evidence = []
+            for hit in raw:
+                expiry = video_expiry(board, hit['video'], now)
+                if expiry:
+                    expiries.append(expiry)
+                    evidence.append(hit)
             records = state['dictionary']
             lookup = dictionary_index(records)
             if state['dictionary_version'] and run and not source.get('evidence_complete'):
                 raise ValueError('complete evidence required for dictionary recalculation')
             candidates[board] = rank_evidence(board, evidence, records, blocked,
                 source.get('songs', []), source.get('seeds', []), all_candidates=True)
-            if state['dictionary_version']:
+            if state['dictionary_version'] or len(evidence) != len(raw):
                 rows = rank_evidence(board, evidence, records, blocked,
                     source.get('songs', []), source.get('seeds', []))
             else:
                 rows = deepcopy(source.get('cards', []))
+                if not raw:
+                    # Legacy snapshots cannot prove the age of linked videos.
+                    rows = [r for r in rows if not r.get('related_videos')]
                 for card in rows:
                     label = 'keyword' if board == 'hot_memes' else 'name'
                     identifier, name = resolve(card.get(label) or '', lookup)
@@ -198,15 +210,19 @@ class MemePublicationService:
                 for bv in bvids:
                     if not any(v['bvid'] == bv for v in item['related_videos']):
                         v = metadata[bv]
+                        expiry = video_expiry(board, v, now)
+                        if not expiry:
+                            continue
+                        expiries.append(expiry)
                         linked.append(dict(bvid=bv,title=v['title'],cover=v['pic'],duration=v['duration'],
                                            author='',views=None,manual=True))
                 if linked:
                     item['related_videos'] = (item['related_videos']+linked)[:20]
                     item.update(heat=None,total_views=None,video_count=None,manual=True,trend_label='人工收录')
-        expiry = min((a['expires_at'] for a in state['adjustments'] if a['expires_at'] > now), default=None)
+        expiry = min(expiries, default=None)
         return dict(boards=boards, sources=deepcopy(state['latest']), source_times=times,
                     dictionary_version=state['dictionary_version'], expires_at=expiry,
-                    rules_hash=digest(blocked), candidates=candidates, redirects=deepcopy(state['redirects']),
+                    rules_hash=digest([blocked, WINDOW_DAYS]), candidates=candidates, redirects=deepcopy(state['redirects']),
                     **({'base_boards': base_boards} if include_base else {}))
 
     def _write_publication(self, session, state, result, now):
@@ -303,7 +319,7 @@ class MemePublicationService:
             self._bootstrap(session,state,now)
             current = session.execute(select(publications).where(publications.c.id == state.get('current'))).mappings().first()
             blocked = self._blocked(session)
-            if current and (current['expires_at'] is None or now < current['expires_at']) and current['payload']['rules_hash'] == digest(blocked):
+            if current and (current['expires_at'] is None or now < current['expires_at']) and current['payload']['rules_hash'] == digest([blocked, WINDOW_DAYS]):
                 return current['payload']
             result = self._write_publication(session, state, self._render(session, state, now, blocked), now)
             self._save(session, row, now)

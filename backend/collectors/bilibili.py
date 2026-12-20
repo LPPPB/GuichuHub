@@ -1411,7 +1411,7 @@ def explain_hot_meme_rule(word, *, context=None):
     return {**decision, 'meme_id': identifier, 'canonical_keyword': name}
 
 
-def get_hot_memes(kichu_videos, music_videos, funny_videos, popular_videos, *, evidence=None, review_aliases=False):
+def get_hot_memes(kichu_videos, music_videos, funny_videos, popular_videos, *, evidence=None, review_aliases=False, now=None):
     """Aggregate title/tag mentions; require at least two independent BVs."""
     from utils.meme_aliases import (
         normalize_meme_key, normalize_meme_text_with_spans, is_meme_word_character, load_meme_aliases,
@@ -1421,12 +1421,15 @@ def get_hot_memes(kichu_videos, music_videos, funny_videos, popular_videos, *, e
         # Collect dictionary-aware title matches for review while retaining the
         # unchanged legacy projection during shadow validation.
         get_hot_memes(kichu_videos, music_videos, funny_videos, popular_videos,
-                      evidence=evidence, review_aliases=True)
+                      evidence=evidence, review_aliases=True, now=now)
         evidence = None
 
     print('正在提取热梗...')
     from copy import deepcopy
     source_videos = kichu_videos + music_videos + funny_videos + popular_videos
+    if now is not None:
+        from services.meme_windows import recent_videos
+        source_videos = recent_videos('hot_memes', source_videos, now)
     all_videos = deepcopy(_deduplicate_by_bvid(source_videos))
     by_bvid = {v['bvid']: v for v in all_videos}
     for v in source_videos:
@@ -1572,8 +1575,11 @@ def get_hot_songs(music_videos, kichu_videos):
     print(f'整理出 {len(results)} 首热门BGM')
     return results[:25]
 
-def get_meme_materials(all_videos, hot_songs, seed_words=None, *, evidence=None):
+def get_meme_materials(all_videos, hot_songs, seed_words=None, *, evidence=None, now=None):
     """优先收录至少两部鬼畜作品共用的标签，再用种子词和标题高频词补位。"""
+    if now is not None:
+        from services.meme_windows import recent_videos
+        all_videos = recent_videos('meme_materials', all_videos, now)
     print(f'正在整理梗素材库... (待分析视频 {len(all_videos)} 条, BGM {len(hot_songs)} 首, 种子词 {len(seed_words or [])} 个)')
 
     import jieba
@@ -2349,7 +2355,7 @@ def run_all_crawlers(*, context=None, official_snapshot=None, pending=None, mode
     review_health = {'hot_memes': source_health()}
     review_evidence = {'hot_memes': [], 'meme_materials': []}
     hot_memes = get_hot_memes(kichu_videos, music_videos, funny_videos, popular_videos,
-                              evidence=review_evidence['hot_memes'])
+                              now=now, evidence=review_evidence['hot_memes'])
     hot_songs = get_hot_songs(music_videos, kichu_videos)
     # 梗素材库: 4 路候选池都是制作/类型词搜索,常驻热梗(哈基米/叮咚鸡等)频次不足易被过滤,
     # 按种子热梗词主动搜索鬼畜区补足候选池,保证热梗不丢
@@ -2357,7 +2363,7 @@ def run_all_crawlers(*, context=None, official_snapshot=None, pending=None, mode
     review_health['meme_materials'] = source_health()
     meme_materials = get_meme_materials(
         kichu_videos + kichu_newest + music_videos + funny_videos + popular_videos + meme_seed_videos,
-        hot_songs, seed_words=load_meme_seed_words(), evidence=review_evidence['meme_materials'])
+        hot_songs, seed_words=load_meme_seed_words(), now=now, evidence=review_evidence['meme_materials'])
     # 真实弹幕热词:抓取鬼畜榜+潜力视频+素材发掘的弹幕,jieba分词统计
     danmaku_words = get_real_danmaku_words(kichu_videos[:20] + hot_videos[:30] + material_candidates[:20])
     golden_comments = get_golden_comments(kichu_videos[:10])

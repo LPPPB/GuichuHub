@@ -5,6 +5,7 @@ from itertools import zip_longest
 from uuid import uuid4
 import time
 
+from services.meme_windows import recent_videos, WINDOW_DAYS
 from config import KICHU_TIDS, MUSIC_TIDS, FUNNY_TIDS
 from services.collection_contracts import DiscoveryResult, STAT_KEYS, classify_kichu, video_from_api
 
@@ -155,6 +156,15 @@ def discover_candidates(*, context, official_snapshot, pending, now):
         music=legacy_sample(popular_rows[:150]+music_rows,MUSIC_TIDS,age=60),
         funny=legacy_sample(popular_rows[:150]+funny_rows,FUNNY_TIDS,age=60),
         popular=legacy_sample(popular_rows[:200],KICHU_TIDS,limit=50))
+    # Filter before the per-source cap without changing other boards' samples.
+    for board in WINDOW_DAYS:
+        for name, pool, tids, limit in (
+            ('kichu', popular_rows + search_rows + ranking_rows, KICHU_TIDS, 30),
+            ('music', popular_rows[:150] + music_rows, MUSIC_TIDS, 30),
+            ('funny', popular_rows[:150] + funny_rows, FUNNY_TIDS, 30),
+            ('popular', popular_rows[:200], KICHU_TIDS, 50),
+        ):
+            derived[board + '_' + name] = legacy_sample(recent_videos(board, pool, now), tids, limit)
     events = [e for e in context.events if e['kind']=='discovery']
     attempt = dict(attempt_id=uuid4().hex,started_at=now,started_at_ns=time.time_ns(),finished_at=now,
         outcome='success' if any(e['outcome']=='success' for e in events) else 'error',

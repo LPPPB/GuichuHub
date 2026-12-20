@@ -248,7 +248,7 @@ def test_manual_bv_links_require_registered_video_and_never_invent_observations(
     with pytest.raises(ValueError,match='video'):
         svc.preview(proposal,101)
     with postgres_runtime.sessions.begin() as session:
-        session.execute(insert(videos).values(bvid='BV1234567890',title='可验证的视频',first_seen=100))
+        session.execute(insert(videos).values(bvid='BV1234567890',title='可验证的视频',pub_date=90,first_seen=100))
     preview = svc.preview(proposal,101)
     item = preview['boards']['hot_memes'][0]
     assert item['related_videos'][0]['bvid'] == 'BV1234567890'

@@ -83,9 +83,17 @@ def generate_collection(*,context,official_snapshot,pending,mode):
         for video in music+funny:
             enrich(video)
         material=bili._filter_material_candidates(music,funny,now)
+        enriched = {v['bvid']: v for v in kichu + music + funny + popular}
+
+        def meme_groups(board):
+            return [[enriched.setdefault(v['bvid'], v) for v in derived[board + '_' + name]]
+                    for name in ('kichu', 'music', 'funny', 'popular')]
+
+        hot_groups = meme_groups('hot_memes')
+        material_groups = meme_groups('meme_materials')
         # Tags only for already-selected derived samples, round-robin by source.
         tagged=set()
-        for group in zip_longest(kichu,music,funny,popular):
+        for group in zip_longest(*hot_groups, *material_groups):
             for video in group:
                 if video is None or video['bvid'] in tagged:
                     continue
@@ -97,13 +105,15 @@ def generate_collection(*,context,official_snapshot,pending,mode):
         from collectors.meme_review_context import source_health
         review_health={'hot_memes': source_health(context, board='hot_memes')}
         review_evidence={'hot_memes': [], 'meme_materials': []}
-        hot_memes=bili.get_hot_memes(kichu,music,funny,popular,evidence=review_evidence['hot_memes'])
+        hot_memes = bili.get_hot_memes(*hot_groups, now=now, evidence=review_evidence['hot_memes'])
         hot_songs=bili.get_hot_songs(music,kichu)
         seeds=[_legacy_video(v,now) for v in discovery.attempt.get('seed_rows',[])]
         review_health['meme_materials']=source_health(context)
-        meme_materials=bili.get_meme_materials(kichu+newest+music+funny+popular+seeds,hot_songs,
-                                             seed_words=discovery.attempt.get('seed_words',[]),
-                                             evidence=review_evidence['meme_materials'])
+        mk, mm, mf, mp = material_groups
+        meme_materials = bili.get_meme_materials(
+            mk + newest + mm + mf + mp + seeds, hot_songs, now=now,
+            seed_words=discovery.attempt.get('seed_words', []),
+            evidence=review_evidence['meme_materials'])
         active_hot=(strict.snapshot or {}).get('items',[]) if mode=='official' else legacy_hot
         def bounded_detail(bvid):
             response=context.call('detail',bvid,kind='detail')
@@ -121,6 +131,7 @@ def generate_collection(*,context,official_snapshot,pending,mode):
         # Legacy rankings may contain videos older than the strict discovery window.
         # Register their parents too, so later lightweight observations can satisfy the FK.
         all_inputs=[v for lane in discovery.lanes.values() for v in lane]+legacy_pool+seeds
+        all_inputs += [v for group in hot_groups + material_groups for v in group]
         all_inputs+=list((official_snapshot or {}).get('items',[]))+strict.evaluated
         for video in all_inputs:
             bvid=video['bvid']

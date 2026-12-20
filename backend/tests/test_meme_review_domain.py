@@ -5,7 +5,7 @@ from services import meme_review
 
 def hit(word, bv, views=500000):
     return {'raw_term': word, 'bvid': bv, 'source': 'tag', 'video': {
-        'bvid': bv, 'title': word, 'views': views, 'likes': 10, 'coins': 1,
+        'bvid': bv, 'pub_date': 90, 'title': word, 'views': views, 'likes': 10, 'coins': 1,
         'favorites': 1, 'shares': 1, 'trend_score': 60}}
 
 
