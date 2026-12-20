@@ -596,7 +596,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
                 <div className="space-y-10">
                   <section className="kb-content-heading-divider" aria-labelledby="tag-heat-title">
                     <ContentHeading as="h2" id="tag-heat-title" title="鬼畜标签热度" icon={<TagHeadingIcon />}
-                                    description="按使用该标签的作品数排序。"
+                                    description="按近 7 天投稿且使用该标签的作品数排序。"
                                     note="星标表示该标签的平均播放量高于各标签平均播放量的中位数。" />
                     <div className="kb-card p-5">
                       <div className="inner">
