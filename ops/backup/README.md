@@ -29,3 +29,20 @@ After creating the application schemas and roles, apply
 owner or an administrator. This also covers sequences created by identity
 columns. Default privileges apply only to objects created by kichu_migration.
 Treat a dump as complete only when its matching manifest and checksum verify.
+
+## Production retention and alerts
+
+Install the backup-tools.conf drop-in and kichiku-backup-alert.service from
+ops/systemd on hosts using /srv/kichu/backup-tools. Set BACKUP_ALERT_TO in
+/srv/kichu/config/backup-alert.env (mode 0600). The host sends through the
+existing production.env ALERT_SMTP_* settings over implicit TLS (465).
+Check the alert unit journal for delivery errors. It retries twice, two minutes
+apart. An offline host or inactive timer cannot send its own failure report.
+
+After successful publication KICHU_BACKUP_PRUNE=1 enables cleanup. Keep 14 days
+of timestamped archive/manifest pairs, expiring oldest first above 8 GiB.
+Always protect the latest archive on each of the seven newest UTC backup dates.
+Check these digests before deleting anything. If protected files alone exceed
+the target, report failure. Empty timestamped dumps without manifests expire
+after 24 hours. Custom names and unmatched nonempty files are unmanaged.
+Use retention.prune(directory, newest_filename) for a dry run.

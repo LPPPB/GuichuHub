@@ -84,8 +84,12 @@ def backup_from_url_file(url_file: Path, destination_dir: Path, git_tag: str, im
 
 
 if __name__ == "__main__":
-    backup_from_url_file(
+    result = backup_from_url_file(
         Path(os.environ["KICHU_BACKUP_DATABASE_URL_FILE"]),
         Path(os.environ.get("KICHU_BACKUP_DIR", "/backups")),
         os.environ["KICHU_GIT_TAG"], os.environ["KICHU_IMAGE_DIGEST"],
     )
+    if os.getenv("KICHU_BACKUP_PRUNE") == "1":
+        from retention import prune
+
+        prune(Path(os.environ.get("KICHU_BACKUP_DIR", "/backups")), result["dump_file"], apply=True)

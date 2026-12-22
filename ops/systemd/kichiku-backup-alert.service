@@ -1,0 +1,20 @@
+[Unit]
+Description=Email GuichuHub backup failure notice
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=30min
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+EnvironmentFile=/srv/kichu/config/production.env
+EnvironmentFile=/srv/kichu/config/backup-alert.env
+ExecStart=/usr/bin/python3 -I /srv/kichu/backup-tools/ops/backup/notify_failure.py
+Restart=on-failure
+RestartSec=2min
+TimeoutStartSec=90s
