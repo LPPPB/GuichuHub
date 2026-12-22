@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import subprocess
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -28,20 +29,41 @@ def create_postgres_backup(*, runner, destination_dir: Path, connection: dict,
         "PGUSER": str(connection["user"]), "PGPASSWORD": str(connection["password"]),
         "PGDATABASE": str(connection["database"]),
     }
-    runner(["pg_dump", "--format=custom", "--file", str(dump_path)], env=environment)
-    runner(["pg_restore", "--list", str(dump_path)], env=environment)
-    checksum = hashlib.sha256(dump_path.read_bytes()).hexdigest()
-    manifest = {
-        "dump_file": dump_name, "manifest_file": f"{dump_name}.manifest.json", "sha256": checksum,
-        "created_at": timestamp, "git_tag": git_tag, "image_digest": image_digest,
-        "alembic_revision": revision,
-    }
-    (destination_dir / manifest["manifest_file"]).write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    with tempfile.TemporaryDirectory(dir=destination_dir, prefix=".pending-") as tmp:
+        staged = Path(tmp) / dump_name
+        runner(["pg_dump", "--format=custom", "--file", str(staged)], env=environment)
+        if not staged.stat().st_size:
+            raise RuntimeError("pg_dump produced an empty archive")
+        runner(["pg_restore", "--list", str(staged)], env=environment)
+        with staged.open("rb") as stream:
+            checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+        manifest = {
+            "dump_file": dump_name, "manifest_file": f"{dump_name}.manifest.json", "sha256": checksum,
+            "created_at": timestamp, "git_tag": git_tag, "image_digest": image_digest,
+            "alembic_revision": revision,
+        }
+        metadata = Path(tmp) / manifest["manifest_file"]
+        metadata.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        # Publish on the same filesystem without replacing a previous backup.
+        publish = os.rename if os.name == "nt" else os.link
+        publish(staged, dump_path)
+        try:
+            publish(metadata, destination_dir / metadata.name)
+        except OSError:
+            dump_path.unlink()
+            raise
     return manifest
 
 
 def _run(command, **kwargs):
-    subprocess.run(command, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **kwargs)
+    try:
+        subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, **kwargs)
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or "no diagnostic").splitlines()[0]
+        password = kwargs["env"].get("PGPASSWORD")
+        if password:
+            detail = detail.replace(password, "[redacted]")
+        raise RuntimeError(f"{command[0]} failed ({exc.returncode}): {detail[:500]}") from None
     return ""
 
 

@@ -23,3 +23,9 @@ implemented or invoked by this baseline. A future adapter must:
 Provider-specific endpoints and credentials belong only in external deployment
 configuration. Replacing an uploader must not change Flask, React, PostgreSQL
 backup commands, or the local backup timer.
+
+After creating the application schemas and roles, apply
+`psql -X -v ON_ERROR_STOP=1 -d kichu -f ops/backup/grants.sql` as the migration
+owner or an administrator. This also covers sequences created by identity
+columns. Default privileges apply only to objects created by kichu_migration.
+Treat a dump as complete only when its matching manifest and checksum verify.

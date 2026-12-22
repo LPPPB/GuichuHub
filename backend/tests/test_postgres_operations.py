@@ -92,3 +92,35 @@ def test_restore_read_probe_uses_the_postgresql_state_repository(postgres_url, c
     from ops.backup.restore_drill import application_read_probe
 
     assert application_read_probe(postgres_url) == (None, 0)
+
+
+@pytest.mark.parametrize("failure", ["pg_dump", "empty", "pg_restore"])
+def test_failed_backup_publishes_nothing(tmp_path, failure):
+    from ops.backup.backup_postgres import create_postgres_backup
+
+    def runner(command, **kwargs):
+        if command[0] == "pg_dump":
+            Path(command[-1]).write_bytes(b"" if failure == "empty" else b"partial")
+        if command[0] == failure:
+            raise RuntimeError("failed")
+
+    with pytest.raises(RuntimeError):
+        create_postgres_backup(
+            runner=runner, destination_dir=tmp_path,
+            connection=dict(host="db", user="backup", password="secret", database="kichu"),
+            revision="0006_observation_mail", git_tag="test", image_digest="sha256:test",
+        )
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_backup_diagnostic_redacts_password(monkeypatch):
+    import subprocess
+    from ops.backup.backup_postgres import _run
+
+    def fail(command, **kwargs):
+        raise subprocess.CalledProcessError(1, command, stderr="permission denied secret\nquery")
+
+    monkeypatch.setattr(subprocess, "run", fail)
+    with pytest.raises(RuntimeError, match="permission denied") as error:
+        _run(["pg_dump"], env={"PGPASSWORD": "secret"})
+    assert "secret" not in str(error.value)
