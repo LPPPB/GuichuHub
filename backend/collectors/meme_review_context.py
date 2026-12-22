@@ -27,14 +27,26 @@ def frozen_aliases():
     return Index()
 
 
-def source_health(modern=None, *, board='meme_materials'):
+MIN_DETAIL_SUCCESS_PERCENT = 95
+
+
+def source_health(modern=None, *, board='meme_materials', has_cards=False):
     if modern:
         events = [e for e in modern.events if e['kind'] in ('discovery', 'tags', 'detail')]
         if board == 'hot_memes':
             events = [e for e in events if e['key'][0] != 'seed_search_page']
-        # The bounded algorithm intentionally stops at its request quotas.
-        # Budget exhaustion is distinct from an attempted source that failed.
-        return any(e['outcome'] == 'success' for e in events) and all(e['outcome'] in ('success','budget') for e in events)
+        # Detail requests are shared with potential-video selection. One missing
+        # video should not freeze both boards. Count only attempted requests.
+        attempted = [e for e in events if e['outcome'] != 'budget']
+        if not any(e['kind'] == 'discovery' and e['outcome'] == 'success' for e in attempted):
+            return False
+        failures = [e for e in attempted if e['outcome'] != 'success']
+        if not failures:
+            return True
+        if not has_cards or any(e['kind'] != 'detail' or e['outcome'] != 'error' for e in failures):
+            return False
+        details = sum(e['kind'] == 'detail' for e in attempted)
+        return (details - len(failures)) * 100 >= details * MIN_DETAIL_SUCCESS_PERCENT
     context = _round.get()
     return bool(context and context['sources']) and all(s['success'] for s in context['sources'])
 

@@ -103,17 +103,19 @@ def generate_collection(*,context,official_snapshot,pending,mode):
                     if response.outcome=='success' and isinstance(response.value,list):
                         video['tags']=[t for t in response.value if isinstance(t,str)]
         from collectors.meme_review_context import source_health
-        review_health={'hot_memes': source_health(context, board='hot_memes')}
         review_evidence={'hot_memes': [], 'meme_materials': []}
         hot_memes = bili.get_hot_memes(*hot_groups, now=now, evidence=review_evidence['hot_memes'])
         hot_songs=bili.get_hot_songs(music,kichu)
         seeds=[_legacy_video(v,now) for v in discovery.attempt.get('seed_rows',[])]
-        review_health['meme_materials']=source_health(context)
         mk, mm, mf, mp = material_groups
         meme_materials = bili.get_meme_materials(
             mk + newest + mm + mf + mp + seeds, hot_songs, now=now,
             seed_words=discovery.attempt.get('seed_words', []),
             evidence=review_evidence['meme_materials'])
+        review_health = {
+            board: source_health(context, board=board, has_cards=bool(cards))
+            for board, cards in (('hot_memes', hot_memes), ('meme_materials', meme_materials))
+        }
         active_hot=(strict.snapshot or {}).get('items',[]) if mode=='official' else legacy_hot
         def bounded_detail(bvid):
             response=context.call('detail',bvid,kind='detail')

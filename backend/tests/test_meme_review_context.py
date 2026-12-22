@@ -67,3 +67,26 @@ def test_shadow_dictionary_edit_does_not_change_legacy_public_result(monkeypatch
         return dict(hot_memes=cards,meme_materials=[],_meme_review_evidence={'hot_memes':evidence})
     result = crawl()
     assert result['hot_memes'][0]['keyword'] == '华强买瓜'
+
+def test_detail_tolerance_requires_real_coverage_and_nonempty_board():
+    from types import SimpleNamespace
+    from collectors.meme_review_context import source_health
+
+    def health(failed, *, cards=True, discovery='success', tags='success', failure='error'):
+        events = [dict(kind='discovery', key=('popular_page', 1), outcome=discovery),
+                  dict(kind='tags', key=('tags', 'BV1'), outcome=tags)]
+        events.extend(dict(kind='detail', key=('detail', i),
+                           outcome=failure if i < failed else 'success') for i in range(160))
+        events.extend(dict(kind='detail', key=('detail', i), outcome='budget') for i in range(160, 300))
+        return source_health(SimpleNamespace(events=events), has_cards=cards)
+
+    assert health(6)  # Production round 5651
+    assert health(8)
+    assert not health(9)
+    assert not health(160)
+    assert not health(6, cards=False)
+    assert health(0, cards=False)
+    assert not health(1, failure='invalid')
+    assert not health(6, discovery='error')
+    assert not health(6, discovery='budget')
+    assert not health(6, tags='error')
