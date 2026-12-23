@@ -100,6 +100,11 @@ def setup_scheduler():
     )
     logger.info('  注册轻量观测: 每 30 分钟（整点 + 半点，如 12:00 / 12:30）')
 
+    # Database-only. Supplemental HTTP shares the existing observation slice.
+    from jobs.followup_jobs import run_settlement
+    scheduler.add_job(run_settlement, 'interval', minutes=5, id='potential_settlement',
+                      name='潜力榜终点结算', max_instances=1, coalesce=True)
+
     # 4. 发布日历独立调度。与全量抓取解耦，由持久化队列自动错峰串行。
     for hour_str in CALENDAR_RECENT_HOURS.split(','):
         hour = int(hour_str.strip())

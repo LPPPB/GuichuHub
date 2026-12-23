@@ -87,3 +87,29 @@ def record_online_history(bvid, points):
             {k: point.get(k) for k in ('ts', 'online_observed_at', 'online_count')}
             for point in points
         ]
+
+
+_OBSERVE_COST = ContextVar('observation_cost', default=None)
+
+
+@contextmanager
+def measure_observation():
+    cost = dict(detail_attempts=0, online_attempts=0, retries=0, rate_limited=False)
+    token = _OBSERVE_COST.set(cost)
+    try:
+        yield cost
+    finally:
+        _OBSERVE_COST.reset(token)
+
+
+def observe_attempt(url, retry):
+    cost = _OBSERVE_COST.get()
+    if cost is not None:
+        cost['online_attempts' if '/online/' in url else 'detail_attempts'] += 1
+        cost['retries'] += int(retry)
+
+
+def observe_limit(code):
+    cost = _OBSERVE_COST.get()
+    if cost is not None and code in (412, 429, -412, -352, -509, -799):
+        cost['rate_limited'] = True

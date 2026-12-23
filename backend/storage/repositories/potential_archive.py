@@ -5,6 +5,7 @@ from uuid import uuid4
 from sqlalchemy import select
 
 from services import potential_evidence as evidence
+from storage.repositories.followups import freeze_tasks
 from services.collection_views import select_collection_views
 from storage.models import (potential_batches as batches, potential_candidates as candidates,
                             potential_runs as runs, potential_scores as scores)
@@ -90,7 +91,8 @@ def archive_v1(connection, result, dashboard, *, mode, trigger, slot_id, crawl_r
         build_revision=os.getenv('KICHU_BUILD_REVISION') or None, input_digest=inputs,
         elapsed_ms=sidecar['elapsed_ms'], status='success', row_count=len(pool)))
     _insert_scores(connection, [dict(r, batch_id=batch_id, rank_run_id=rank_run_id) for r in results])
-    return dict(status='archived', flags=flags, eligible=not flags)
+    scheduled = 0 if flags else freeze_tasks(connection, batch_id, slot_id, published_at, pool)
+    return dict(status='archived', flags=flags, eligible=not flags, followup_tasks=scheduled)
 
 
 def replay_v1(session, batch_id):

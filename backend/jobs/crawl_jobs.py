@@ -285,7 +285,14 @@ def run_observe_job():
     与全量抓取的差异：不发现新视频、不抓弹幕/评论，只记录已知视频的指标变化。
     观测对象由 A4 分级策略给出（hot每小时/warm每天/cold停测），成本有恒定上界。
     """
+    from collectors.collection_context import measure_observation
+    with measure_observation() as costs:
+        return _observe_slice(costs)
+
+
+def _observe_slice(costs):
     from collectors.bilibili import fetch_video_detail, fetch_online_count, _online_breaker_open, _online_pacing
+    from jobs.followup_jobs import run_slice
     if observation_queue.full_pending():
         return
     deadline = time.monotonic() + observation_queue.OBSERVE_BUDGET_SECONDS
@@ -301,7 +308,8 @@ def run_observe_job():
         # 榜单 bvid 在前、去重保序，避免用户可见视频的折线图因分级降级而停更。
         ranked = _get_rank_bvids()
         from jobs.official_ranking_jobs import select_observation_targets
-        targets = select_observation_targets(ranked,targets,limit=load_collection_policy(os.environ).observe_limit)
+        limit = load_collection_policy(os.environ).observe_limit
+        targets = select_observation_targets(ranked, targets, limit=limit)
         # Shared hot-tier coverage can contain fewer than 200 eligible ghost
         # videos. A stable reference quota prevents a permanently empty baseline.
         # Reference-only targets need complete stats, not extra online requests.
@@ -321,9 +329,21 @@ def run_observe_job():
         ts = int(time.time())
         ready = [key for key in targets if failures.get(key, {}).get('next_retry_at', 0) <= ts]
         pending = observation_queue.fair_targets(ready, ranked, state)
+        def extra(stop):
+            # A resumed queue can be much smaller than the complete candidate list.
+            # Count actual HTTP, including radar, retries and concurrent viewers.
+            occupied = max(costs['detail_attempts'] + costs['online_attempts'],
+                           costs.get('ordinary_processed', 0))
+            return run_slice(guard, run_id, deadline=deadline, limit=limit, occupied=occupied,
+                             protected=eligible, failures=state.get('failures', {}) | failures,
+                             ordinary_stop=stop, costs=costs)
+
         if not pending:
             phase = 'cooldown' if failures else 'empty'
             collection_status.publish_observation(collection_status.observation(phase, cooldown=len(failures)))
+            run_id = tsdb.begin_crawl_run('observe')
+            summary = extra(None)
+            tsdb.finish_crawl_run(run_id, 'success', {'ordinary': phase, 'followups': summary})
             return
         ranked = set(ranked)
         run_id = tsdb.begin_crawl_run('observe')
@@ -331,6 +351,7 @@ def run_observe_job():
         reason = None
         progress = collection_status.observation('running', remaining=len(pending), cooldown=len(failures))
         collection_status.publish_observation(progress)
+        costs.update(ordinary_seconds=0.0, radar_seconds=0.0)
         for index, bvid in enumerate(pending):
             if observation_queue.full_pending():
                 reason = 'full_pending'
@@ -338,6 +359,7 @@ def run_observe_job():
             if time.monotonic() >= deadline:
                 reason = 'time_budget'
                 break
+            step_start = time.monotonic()
             metrics = None
             error_name = None
             try:
@@ -394,6 +416,7 @@ def run_observe_job():
                     'queue': pending[index + 1:], 'failures': failures,
                     'next_lane': 1 if bvid in ranked else 0,
                 }, int(time.time()))
+            costs['radar_seconds' if bvid in reference_only else 'ordinary_seconds'] += time.monotonic()-step_start
             progress = checkpoint
         guard.assert_held()
         if observed:
@@ -404,8 +427,10 @@ def run_observe_job():
             status = 'deferred'
         elif failed:
             status = 'partial' if observed else 'failed'
+        costs['ordinary_processed'] = observed + failed
+        summary = extra(reason or ('ordinary_failure' if failed else None))
         tsdb.finish_crawl_run(run_id, status, {
-            'targets': len(targets), 'reference_only': len(reference_only),
+            'followups': summary, 'targets': len(targets), 'reference_only': len(reference_only),
             'ordinary_targets': len(targets) - len(reference_only), 'observed': observed,
             'failed': failed, 'deferred_reason': reason, 'retired_to_cold': retired,
         })

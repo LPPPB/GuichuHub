@@ -5,7 +5,7 @@ import re
 import os
 import html
 from collectors.meme_review_context import capture_meme_round, frozen_seeds, record_source, frozen_aliases, source_health
-from collectors.collection_context import record_http_attempt, record_online_history
+from collectors.collection_context import record_http_attempt, record_online_history, observe_attempt, observe_limit
 from datetime import datetime, timezone, timedelta
 from config import (
     POTENTIAL_VIEWS_MAX, POTENTIAL_VIEWS_MIN,
@@ -145,7 +145,9 @@ def _safe_get(url, params=None, max_retries=2, return_error_code=False):
     for i in range(max_retries + 1):
         try:
             record_http_attempt()
+            observe_attempt(url, i > 0)
             resp = requests.get(url, headers=get_headers(), params=params, timeout=10)
+            observe_limit(resp.status_code)
             # 412 限流：记录日志但不立即抛出，走重试逻辑
             if resp.status_code == 412:
                 from logger import get_logger
@@ -160,6 +162,7 @@ def _safe_get(url, params=None, max_retries=2, return_error_code=False):
                 break
             resp.raise_for_status()
             data = resp.json()
+            observe_limit(data.get('code'))
             if data.get('code') == 0:
                 return data
             time.sleep(0.5)
@@ -350,6 +353,31 @@ def fetch_video_detail(bvid):
     if data and data.get('data'):
         return data['data']
     return None
+
+
+def fetch_validation_stat(bvid):
+    """One detail request only. Preserve failure categories without logging payloads."""
+    from services.collection_contracts import core_stat_sample
+    try:
+        response = requests.get('https://api.bilibili.com/x/web-interface/view',
+                                params={'bvid': bvid}, headers=get_headers(),
+                                timeout=5, allow_redirects=False)
+        if response.status_code in (412, 429):
+            return 'rate_limited', None
+        response.raise_for_status()
+        data = response.json()
+        code = data.get('code')
+        if code in (-412, -352, -509, -799):
+            return 'rate_limited', None
+        if code != 0:
+            return 'unknown', None
+        raw = data.get('data') or {}
+        if raw.get('bvid') != bvid:
+            return 'invalid_stat', None
+        sample = core_stat_sample(raw, endpoint='view', observed_at=int(time.time()))
+        return ('success', sample) if sample else ('invalid_stat', None)
+    except (requests.RequestException, ValueError, AttributeError):
+        return 'unknown', None
 
 
 def fetch_video_conclusion(bvid, cid=None, up_mid=None):

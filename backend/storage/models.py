@@ -5,6 +5,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase
 
 from storage.archive_schema_v1 import archive_tables
+from storage.followup_schema_v1 import followup_tables
 
 
 class Base(DeclarativeBase):
@@ -12,6 +13,8 @@ class Base(DeclarativeBase):
 
 
 potential_batches, potential_candidates, potential_runs, potential_scores = archive_tables(Base.metadata)
+(potential_followups, potential_followup_observations, potential_labels,
+ potential_followup_attempts, potential_followup_budgets) = followup_tables(Base.metadata)
 
 
 def app_table(name, *columns, **kwargs):

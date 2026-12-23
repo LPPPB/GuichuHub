@@ -56,3 +56,8 @@ def failed_target(failures, bvid, now, reason):
     count = min(int(failures.get(bvid, {}).get('count', 0)) + 1, 4)
     failures[bvid] = {'count': count, 'reason': reason,
                       'next_retry_at': int(now) + min(3600 * 2 ** (count-1), 21600)}
+
+
+def followup_budget(limit, occupied, seconds_left):
+    """Reserve the ordinary quota, plus time for one bounded request and checkpoint."""
+    return max(0, min(20, limit // 10, limit-occupied, int((seconds_left-2)//12)))

@@ -11,7 +11,7 @@ from storage.repositories.state import StateRepository
 
 
 def test_analysis_job_chain_has_one_current_head():
-    assert alembic_heads() == ["0007_potential_archive"]
+    assert alembic_heads() == ["0008_potential_followups"]
 
 
 def test_upgrade_from_0002_preserves_observations(empty_postgres_url):
@@ -39,13 +39,21 @@ def test_job_permissions_do_not_expand_api_collection_writes(empty_postgres_url)
         assert privileges == {"SELECT": True, "INSERT": True, "UPDATE": False, "DELETE": False}
         assert connection.execute(text("SELECT has_table_privilege('kichu_worker','app.up_analysis_jobs','UPDATE')")).scalar_one()
         assert connection.execute(text("SELECT has_table_privilege('kichu_backup','app.up_analysis_jobs','SELECT')")).scalar_one()
-        for archive in ('potential_batches', 'potential_candidates', 'potential_runs', 'potential_scores'):
+        for archive in ('potential_batches', 'potential_candidates', 'potential_runs', 'potential_scores',
+                        'potential_followups', 'potential_labels', 'potential_followup_observations',
+                        'potential_followup_attempts', 'potential_followup_budgets'):
             for role in ('kichu_api', 'kichu_worker', 'kichu_backup'):
                 for privilege in ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'):
                     allowed = connection.scalar(text(
                         "SELECT has_table_privilege(:role, :relation, :privilege)"),
                         dict(role=role, relation=f'app.{archive}', privilege=privilege))
                     assert allowed == (privilege == 'SELECT' or (role == 'kichu_worker' and privilege == 'INSERT'))
+        connection.execute(text("SET ROLE kichu_worker"))
+        connection.execute(text("SELECT * FROM app.potential_followups FOR UPDATE SKIP LOCKED"))
+        connection.execute(text("UPDATE app.potential_followups SET next_check_at=NULL WHERE false"))
+        with pytest.raises(Exception, match="permission denied"):
+            connection.execute(text("UPDATE app.potential_followups SET priority=0"))
+        connection.execute(text("RESET ROLE"))
         for table in ("video_snapshot_documents", "calendar_videos", "videos"):
             assert not connection.execute(text(f"SELECT has_table_privilege('kichu_api','app.{table}','INSERT')")).scalar_one()
         connection.execute(text("SET ROLE kichu_api"))

@@ -432,6 +432,11 @@ class BusinessRepository:
             ).mappings()
             return [dict(row) for row in rows]
 
+    def settle_followups(self, now):
+        from storage.repositories.followups import settle
+        with self._sessions.begin() as session:
+            return settle(session, now)
+
     def begin_crawl_run(self, trigger: str, started_at: int) -> int:
         with self._sessions.begin() as session:
             return session.execute(insert(crawl_runs).values(
