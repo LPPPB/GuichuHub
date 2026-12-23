@@ -414,7 +414,7 @@ class BusinessRepository:
             ).mappings()
             return [dict(row) for row in rows]
 
-    def video_observation_trend(self, bvid: str, start_ts: int) -> list[dict]:
+    def video_observation_trend(self, bvid: str, start_ts: int, *, online_timing=False) -> list[dict]:
         columns = (
             video_observations.c.ts, video_observations.c.views, video_observations.c.likes,
             video_observations.c.coins, video_observations.c.favorites,
@@ -422,6 +422,8 @@ class BusinessRepository:
             video_observations.c.danmaku, video_observations.c.online_count,
             video_observations.c.online_precision, video_observations.c.potential_score,
         )
+        if online_timing:
+            columns += (video_observations.c.online_observed_at,)
         with self._sessions() as session:
             rows = session.execute(
                 select(*columns)

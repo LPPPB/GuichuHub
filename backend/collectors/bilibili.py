@@ -5,7 +5,7 @@ import re
 import os
 import html
 from collectors.meme_review_context import capture_meme_round, frozen_seeds, record_source, frozen_aliases, source_health
-from collectors.collection_context import record_http_attempt
+from collectors.collection_context import record_http_attempt, record_online_history
 from datetime import datetime, timezone, timedelta
 from config import (
     POTENTIAL_VIEWS_MAX, POTENTIAL_VIEWS_MIN,
@@ -30,7 +30,8 @@ from utils.scorer import (
     score_material_batch,
     get_material_reason,
 )
-from storage.db import get_video_obs_trend  # 同接跨轮平滑（L2）读取 video_obs 历史序列
+from utils.scorer import _online_weights, smooth_online_values
+from storage.db import get_online_history as get_video_obs_trend  # 同接跨轮平滑（L2）读取 video_obs 历史序列
 from storage.runtime_settings import RUNTIME_SETTING_CACHE_REFRESH_SECONDS
 
 _monotonic = time.monotonic
@@ -2140,16 +2141,6 @@ def _apply_real_stat(v, detail):
     v['trend_label'] = get_trend_label(v['trend_score'])
 
 
-def _online_weights(n):
-    """同接滑动窗口权重：按时间从旧到新，最新观测占比最大。
-    1 轮 → [1.0]；2 轮 → [0.4, 0.6]；3 轮 → [0.2, 0.3, 0.5]（最新 0.5）。"""
-    if n <= 1:
-        return [1.0]
-    if n == 2:
-        return [0.4, 0.6]
-    return [0.2, 0.3, 0.5]
-
-
 def _smooth_online(bvid, current, hours=48, history_limit=2):
     """跨轮同接滑动加权平均（L2）：本轮 ×0.5 + 最近历史观测 ×0.3/×0.2。
 
@@ -2158,17 +2149,9 @@ def _smooth_online(bvid, current, hours=48, history_limit=2):
     基于 video_obs 历史序列，消除"单时刻瞬时采样"的时段性抖动。
     """
     history = get_video_obs_trend(bvid, hours=hours)
-    series = [h['online_count'] for h in history
-              if h.get('online_count') is not None]
-    recent = series[-history_limit:]
-    if current is not None:
-        recent = recent + [current]
-    if not recent:
-        return current
-    weights = _online_weights(len(recent))
-    total = sum(w * c for w, c in zip(weights, recent))
-    wsum = sum(weights)
-    return round(total / wsum) if wsum else current
+    points = [h for h in history if h.get('online_count') is not None][-history_limit:]
+    record_online_history(bvid, points)
+    return smooth_online_values(points, current)
 
 
 def _enrich_with_stats(candidates):

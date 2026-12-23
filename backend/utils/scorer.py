@@ -102,7 +102,35 @@ def calc_engagement_quality(video):
     return round(min(100, max(0, score)), 1)
 
 
-def calc_online_index(video):
+def _online_weights(n):
+    """同接滑动窗口权重：按时间从旧到新，最新观测占比最大。
+    1 轮 → [1.0]；2 轮 → [0.4, 0.6]；3 轮 → [0.2, 0.3, 0.5]（最新 0.5）。"""
+    if n <= 1:
+        return [1.0]
+    if n == 2:
+        return [0.4, 0.6]
+    return [0.2, 0.3, 0.5]
+
+
+def smooth_online_values(points, current):
+    recent = [h['online_count'] for h in points]
+    if current is not None:
+        recent = recent + [current]
+    if not recent:
+        return current
+    weights = _online_weights(len(recent))
+    total = sum(w * c for w, c in zip(weights, recent))
+    wsum = sum(weights)
+    return round(total / wsum) if wsum else current
+
+
+def v1_parameters():
+    return dict(min_significant=ONLINE_MIN_SIGNIFICANT, target_rate=ONLINE_TARGET_RATE,
+                curve_power=ONLINE_CURVE_POWER, factor_base=ONLINE_FACTOR_BASE,
+                factor_weight=ONLINE_FACTOR_WEIGHT, index_threshold=ONLINE_INDEX_THRESHOLD)
+
+
+def calc_online_index(video, *, parameters=None):
     """计算同接指数（0-100），反映视频当下的传播动能。
 
     两项改进 over 纯线性比值：
@@ -116,11 +144,12 @@ def calc_online_index(video):
     views = max(1, int(video.get('views') or 0))
     online_count = int(video.get('online_count') or 0)
 
-    if online_count < ONLINE_MIN_SIGNIFICANT:
+    parameters = parameters or v1_parameters()
+    if online_count < parameters['min_significant']:
         return 0.0
 
     online_rate = online_count / views
-    raw_score = (online_rate / ONLINE_TARGET_RATE) ** ONLINE_CURVE_POWER * 100
+    raw_score = (online_rate / parameters['target_rate']) ** parameters['curve_power'] * 100
     return round(min(100, max(0, raw_score)), 1)
 
 
@@ -165,7 +194,7 @@ def _batch_minmax(values):
     return [(v - lo) / (hi - lo) for v in values]
 
 
-def score_potential_batch(candidates, now=None, extra=None):
+def score_potential_batch(candidates, now=None, extra=None, *, parameters=None, components=None):
     """批量计算潜力指数，就地写入每个视频的 potential_score（0-100）。
 
     借鉴哈基米音乐排行榜算法：ln 平滑 + 批内 Min-Max 归一 +
@@ -186,6 +215,7 @@ def score_potential_batch(candidates, now=None, extra=None):
     if not candidates:
         return candidates
 
+    parameters = parameters or v1_parameters()
     heat_raw = []
     quality_raw = []
     trend_raw = []
@@ -227,7 +257,7 @@ def score_potential_batch(candidates, now=None, extra=None):
     #   有历史观测的视频回退平滑历史继续参与归一（历史是真实观测，不应降级）；
     #   无历史的才归 None → 整轮中性化兜底。online_circuit_skipped 仅作可观测性标记
     #   （前端/日志展示"熔断跳过"），不参与评分——评分只看有没有可用的平滑值。
-    online_idx_raw = [calc_online_index(v) for v in candidates
+    online_idx_raw = [calc_online_index(v, parameters=parameters) for v in candidates
                       if v.get('online_count') is not None]
     none_ratio = 1 - len(online_idx_raw) / max(1, len(candidates))
     online_reliable = none_ratio <= 0.5 and len(online_idx_raw) >= 3
@@ -249,7 +279,7 @@ def score_potential_batch(candidates, now=None, extra=None):
     trend_bounds = _minmax_bounds(trend_raw)
     online_bounds = _minmax_bounds(online_idx_raw) if online_reliable else None
 
-    for v, heat, quality, trend in zip(candidates, heat_n, quality_n, trend_n):
+    for i, (v, heat, quality, trend) in enumerate(zip(candidates, heat_n, quality_n, trend_n)):
         pub = v.get('pub_date') or now
         age_days = max(0.0, (now - pub) / 86400)
         # 新鲜度乘数：新稿 1.1，21 天线性衰减到 0.7（候选池龄期上限即 21 天）
@@ -262,8 +292,8 @@ def score_potential_batch(candidates, now=None, extra=None):
         if not online_reliable or v.get('online_count') is None:
             online_factor = 1.0
         else:
-            online_factor = (ONLINE_FACTOR_BASE
-                             + ONLINE_FACTOR_WEIGHT * online_n_map.get(v['bvid'], 0.5))
+            online_factor = (parameters['factor_base']
+                             + parameters['factor_weight'] * online_n_map.get(v['bvid'], 0.5))
 
         # 热度/质量/趋势各占三分之一，合成 0~1 基底后再乘补正，避免乘数叠加上限饱和。
         # 动能补正封顶 1.0（#1）：freshness(0.7~1.1) × online_factor(0.8~1.2)
@@ -272,6 +302,14 @@ def score_potential_batch(candidates, now=None, extra=None):
         momentum = min(freshness * online_factor, 1.0)
         score = (heat + quality + trend) / 3 * momentum * 100
         v['potential_score'] = round(min(100, max(0, score)), 1)
+
+        if components is not None:
+            components[v['bvid']] = dict(
+                heat_raw=heat_raw[i], quality_raw=quality_raw[i], trend_raw=trend_raw[i],
+                heat=heat, quality=quality, trend=trend, freshness=freshness,
+                online_index=calc_online_index(v, parameters=parameters),
+                online_normalized=online_n_map.get(v['bvid']), online_reliable=online_reliable,
+                online_factor=online_factor, momentum=momentum, unrounded=score)
 
     # extra：超播放上限的"已火"视频——不进潜力榜（调用方候选过滤决定），但保留展示分数。
     # 用候选池批内边界外推（_minmax_apply 裁剪越界），同接来自调用方填入的历史观测
@@ -295,8 +333,8 @@ def score_potential_batch(candidates, now=None, extra=None):
         if online_bounds is None or v.get('online_count') is None:
             online_factor = 1.0
         else:
-            online_n = _minmax_apply(calc_online_index(v), online_bounds)
-            online_factor = ONLINE_FACTOR_BASE + ONLINE_FACTOR_WEIGHT * online_n
+            online_n = _minmax_apply(calc_online_index(v, parameters=parameters), online_bounds)
+            online_factor = parameters['factor_base'] + parameters['factor_weight'] * online_n
         momentum = min(freshness * online_factor, 1.0)
         score = (heat + quality + trend) / 3 * momentum * 100
         v['potential_score'] = round(min(100, max(0, score)), 1)
@@ -304,7 +342,7 @@ def score_potential_batch(candidates, now=None, extra=None):
     return candidates
 
 
-def get_potential_reason(video, now=None):
+def get_potential_reason(video, now=None, *, parameters=None):
     """生成前端展示的潜力理由标签。"""
     import time
     now = now or time.time()
@@ -313,9 +351,10 @@ def get_potential_reason(video, now=None):
     pub = video.get('pub_date') or now
     hours = max(1, (now - pub) / 3600)
     engagement = calc_engagement_quality(video)
-    online_index = calc_online_index(video)
+    parameters = parameters or v1_parameters()
+    online_index = calc_online_index(video, parameters=parameters)
 
-    if online_index >= ONLINE_INDEX_THRESHOLD:
+    if online_index >= parameters['index_threshold']:
         return '正在热播'
     if engagement >= 60:
         return '互动爆款'

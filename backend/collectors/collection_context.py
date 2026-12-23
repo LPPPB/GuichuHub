@@ -24,6 +24,7 @@ class RoundContext:
         self._cache = {}
         self._counts = {name: Counter() for name in ('logical','http_attempts','cache_hits','skipped')}
         self.events = []
+        self.online_history = {}
 
     @contextmanager
     def activate(self):
@@ -77,3 +78,12 @@ def record_http_attempt():
     context = _ACTIVE.get()
     if context is not None:
         context.record_http_attempt(_KIND.get())
+
+
+def record_online_history(bvid, points):
+    context = _ACTIVE.get()
+    if context is not None:
+        context.online_history[bvid] = [
+            {k: point.get(k) for k in ('ts', 'online_observed_at', 'online_count')}
+            for point in points
+        ]

@@ -159,3 +159,5 @@ class PotentialResult:
     pending: list
     attempt: dict
     evaluated: list = field(default_factory=list)
+    # Worker-only sidecar. Never merge into the public snapshot or legacy observations.
+    evidence: dict = field(default_factory=dict)

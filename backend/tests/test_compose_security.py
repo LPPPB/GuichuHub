@@ -67,6 +67,16 @@ def _development_config():
     return json.loads(result.stdout)
 
 
+def test_archive_switch_is_worker_only_and_carries_release_identity(tmp_path, monkeypatch):
+    monkeypatch.delenv('KICHU_BUILD_REVISION', raising=False)
+    monkeypatch.delenv('KICHU_POTENTIAL_ARCHIVE_ENABLED', raising=False)
+    services = _production_config(tmp_path)['services']
+    worker = services['worker']['environment']
+    assert worker['KICHU_BUILD_REVISION'] == 'v3-test'
+    assert worker['KICHU_POTENTIAL_ARCHIVE_ENABLED'] == '1'
+    assert 'KICHU_POTENTIAL_ARCHIVE_ENABLED' not in services['api']['environment']
+
+
 def test_production_services_receive_only_role_specific_database_url_secrets(tmp_path):
     config = _production_config(tmp_path)
     api = config["services"]["api"]

@@ -80,6 +80,12 @@ def get_observation_targets(now=None, hot_limit=500):
     return _repository().observation_targets(now or int(time.time()), hot_limit)
 
 
+def get_online_history(bvid, hours=48):
+    return _repository().video_observation_trend(
+        bvid, start_ts=int(time.time()) - hours * 3600, online_timing=True,
+    )
+
+
 def get_video_obs_trend(bvid, hours=48):
     return _repository().video_observation_trend(
         bvid, start_ts=int(time.time()) - hours * 3600,

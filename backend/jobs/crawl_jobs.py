@@ -9,6 +9,8 @@
 import os
 import time
 from uuid import uuid4
+from contextvars import ContextVar
+from datetime import datetime, timedelta, timezone
 from jobs import collection_status, observation_queue
 from storage.repositories.state import StateRepository
 
@@ -23,7 +25,18 @@ logger = get_logger(__name__)
 
 from jobs.collection_lock import get_collection_lock, CollectionLockLost
 from storage.repositories.collection_state import get_collection_repository
-from config import load_collection_policy
+from config import load_collection_policy, CRAWL_HOURS
+
+_crawl_slot = ContextVar('crawl_slot', default=None)
+
+
+def _scheduled_slot(now):
+    local = datetime.fromtimestamp(now, timezone(timedelta(hours=8)))
+    hours = [int(h) for h in CRAWL_HOURS.split(',')]
+    times = [local.replace(hour=h, minute=0, second=0, microsecond=0) for h in hours]
+    return int(max(t if t <= local else t - timedelta(days=1) for t in times).timestamp())
+
+
 _crawl_status = {
     'crawling': False,
     'started_at': None,
@@ -70,8 +83,13 @@ def run_crawl_job(trigger='scheduled'):
     HTTP 手动刷新入口见 refresh_data 路由（在请求线程先 acquire，再交工作线程执行）。
     定时触发失败后延迟 RETRY_DELAY_MINUTES 分钟重试，最多 RETRY_MAX_ATTEMPTS 次。
     """
-    with observation_queue.full_request():
-        _run_with_retry(_crawl_once, trigger, RETRY_MAX_ATTEMPTS)
+    # Pin the scheduled slot across lock waits and retries, even across midnight.
+    token = _crawl_slot.set(_scheduled_slot(time.time()) if trigger == 'scheduled' else None)
+    try:
+        with observation_queue.full_request():
+            _run_with_retry(_crawl_once, trigger, RETRY_MAX_ATTEMPTS)
+    finally:
+        _crawl_slot.reset(token)
 
 
 # 锁等待参数：全量抓取触发时若观测等短任务正在跑，等待其释放而非立即跳过。
@@ -164,8 +182,11 @@ def _crawl_job_locked(trigger,*,guard):
     run_id=None
     mode=None
     attempt_identity=dict(attempt_id=uuid4().hex,started_at=int(time.time()),started_at_ns=time.time_ns())
+    archive = dict(status='not_published', attempt_id=attempt_identity['attempt_id'])
     try:
         guard.assert_held()
+        slot_id = (_crawl_slot.get() or _scheduled_slot(time.time())) if trigger == 'scheduled' else None
+        archive['slot_id'] = slot_id
         mode=load_collection_policy(os.environ).mode
         collection_status.full_phase('running', trigger)
         run_id=tsdb.begin_crawl_run(trigger)
@@ -206,7 +227,8 @@ def _crawl_job_locked(trigger,*,guard):
         guard.assert_held()
         if result is not None:
             get_collection_repository().publish_generation(new_data,result,guard=guard,
-                mode=load_collection_policy(os.environ).mode)
+                mode=mode, trigger=trigger, slot_id=slot_id, crawl_run_id=run_id, audit=archive)
+            summary['potential_archive'] = archive
         else:
             persist_data({k:v for k,v in new_data.items() if not k.startswith('_')})
         if review is not None:
@@ -228,7 +250,7 @@ def _crawl_job_locked(trigger,*,guard):
             except Exception as publication_error:
                 logger.warning('Failed-attempt publication unavailable: %s',type(publication_error).__name__)
         if run_id is not None:
-            try: tsdb.finish_crawl_run(run_id,'failed',{'error':type(error).__name__})
+            try: tsdb.finish_crawl_run(run_id,'failed',{'error':type(error).__name__, 'potential_archive':archive})
             except Exception: pass
         raise
     finally:

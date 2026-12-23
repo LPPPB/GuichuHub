@@ -4,9 +4,14 @@ from sqlalchemy import BigInteger, Boolean, CheckConstraint, Column, Float, Fore
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase
 
+from storage.archive_schema_v1 import archive_tables
+
 
 class Base(DeclarativeBase):
     metadata = MetaData()
+
+
+potential_batches, potential_candidates, potential_runs, potential_scores = archive_tables(Base.metadata)
 
 
 def app_table(name, *columns, **kwargs):

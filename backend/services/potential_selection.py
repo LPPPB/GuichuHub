@@ -2,6 +2,8 @@
 from collections import Counter,deque
 from copy import deepcopy
 from uuid import uuid4
+from time import perf_counter
+from utils.scorer import v1_parameters
 from collectors.discovery import LANES,merge_video
 from services.collection_contracts import PotentialResult, STAT_KEYS, classify_kichu, nonnegative_int, video_from_api
 from utils.scorer import calc_engagement_quality,calc_trend_score,get_trend_label,score_potential_batch,get_potential_reason
@@ -100,10 +102,17 @@ def generate_potential(discovery, *, context, now, history):
                      online_observed_at=(response.observed_at or now) if raw is not None else None,
                      online_circuit_skipped=raw is None)
         qualified.append(video)
-    score_potential_batch(qualified,now)
+    feature_cutoff = int(context.clock())
+    started = perf_counter()
+    parameters, components = v1_parameters(), {}
+    score_potential_batch(qualified, now, parameters=parameters, components=components)
     for video in qualified:
-        video['potential_reason']=get_potential_reason(video,now)
+        video['potential_reason']=get_potential_reason(video, now, parameters=parameters)
     qualified.sort(key=lambda v:(-v['potential_score'],-v['pub_date'],v['bvid']))
+    evidence = dict(parameters=parameters, components=components,
+                    feature_cutoff=feature_cutoff, ranked_at=int(context.clock()),
+                    elapsed_ms=(perf_counter()-started)*1000,
+                    history={v['bvid']: context.online_history.get(v['bvid'], []) for v in qualified})
     pending=sorted(awaiting.values(),key=lambda v:(v.get('last_attempt_at',0),-(v.get('pub_date') or 0),v['bvid']))
     pending=[v for v in pending if not v.get('pub_date') or now-v['pub_date']<=policy.age_days*86400][:policy.pending_limit]
     attempt['finished_at']=max(now,int(context.clock()))
@@ -113,4 +122,4 @@ def generate_potential(discovery, *, context, now, history):
           'candidate_count':len(videos),'qualified_count':len(qualified),'pending_count':len(pending),
           'rejected':dict(rejected),'sources':dict(Counter(s for v in videos.values() for s in v.get('sources',[]))),
           'partial':bool(attempt.get('partial')),'requests':context.summary()}
-    return PotentialResult({'items':qualified[:30],'meta':meta},pending,attempt,qualified)
+    return PotentialResult({'items':qualified[:30],'meta':meta},pending,attempt,qualified,evidence)
