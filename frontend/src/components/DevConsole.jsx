@@ -6,7 +6,7 @@ import {resolvePublicPath} from '../routing/publicRoutes'
 const AdminOverview = lazy(() => import('./AdminOverview'))
 const MemeReviewCenter = lazy(() => import('./MemeReviewCenter'))
 const MemeConfig = lazy(() => import('./DevPanel'))
-const BacktestPanel = lazy(() => import('./BacktestPanel'))
+const BacktestPanel = lazy(() => import('./PotentialQuality'))
 const DataHealth = lazy(() => import('./DataHealth'))
 const DemoCenter = lazy(() => import('./DemoCenter'))
 const AdminAccountsPanel = lazy(() => import('./AdminAccountsPanel'))

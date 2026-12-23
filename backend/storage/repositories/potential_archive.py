@@ -95,7 +95,7 @@ def archive_v1(connection, result, dashboard, *, mode, trigger, slot_id, crawl_r
     return dict(status='archived', flags=flags, eligible=not flags, followup_tasks=scheduled)
 
 
-def replay_v1(session, batch_id):
+def replay_v1(session, batch_id, *, differences=False):
     """Read-only reconciliation. Never fall back to a current score or observation."""
     batch = session.execute(select(batches).where(batches.c.batch_id == batch_id)).mappings().one_or_none()
     run = session.execute(select(runs).where(
@@ -120,5 +120,12 @@ def replay_v1(session, batch_id):
                             .order_by(scores.c.rank)).mappings().all()
     public = batch['public_projection']
     public_match = evidence.projection(videos[:30]) == public if batch['details']['strict_visible'] else None
-    return dict(matched=actual == saved and public_match is not False, count=len(actual),
+    result = dict(matched=actual == saved and public_match is not False, count=len(actual),
                 public_count=len(public or []), public_match=public_match)
+    if differences:
+        from itertools import zip_longest
+        result['differences'] = [dict(rank=i, saved=before, recomputed=after)
+            for i, (before, after) in enumerate(zip_longest(map(dict, saved), actual), 1)
+            if before != after]
+        result['recomputed_public'] = evidence.projection(videos[:30])
+    return result

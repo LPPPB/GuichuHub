@@ -587,6 +587,36 @@ def route_status():
     })
 
 
+@app.get('/api/admin/potential/batches')
+@app.get('/api/admin/potential/batches/<batch_id>/items')
+def route_potential_quality(batch_id=None):
+    guard = _require_admin()
+    if guard is not None:
+        return guard
+    from analytics.potential_quality import overview, report
+    from sqlalchemy import text
+    allowed = {'horizon', 'k'} if batch_id else {'offset'}
+    try:
+        if any(key not in allowed or len(values) != 1 for key, values in request.args.lists()):
+            raise ValueError
+        horizon = int(request.args.get('horizon', 48))
+        k = int(request.args.get('k', 10))
+        offset = int(request.args.get('offset', 0))
+        if horizon not in (12, 24, 48) or k not in (5, 10, 20, 50) or not 0 <= offset <= 3650:
+            raise ValueError
+    except ValueError:
+        return jsonify(success=False, message='无效的回测参数'), 400
+    with app.config['OVERVIEW_SESSIONS']() as session:
+        session.execute(text('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY'))
+        now = int(time.time())
+        data = report(session, batch_id, now, horizon, k) if batch_id else overview(session, now, offset)
+    if data is None:
+        return jsonify(success=False, message='未找到留档'), 404
+    response = jsonify(success=True, data=data)
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
+
+
 @app.get('/api/admin/overview')
 def route_admin_overview():
     guard = _require_admin()
