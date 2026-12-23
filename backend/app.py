@@ -1365,6 +1365,9 @@ def route_test_word_rules():
 @app.route('/api/dev/backtest/batches', methods=['GET'])
 def route_dev_backtest_batches():
     """回测面板：可回测的历史批次列表（有 potential_score 的批次）"""
+    denied = _require_admin()
+    if denied is not None:
+        return denied
     from analytics.backtest import list_scored_batches
     return jsonify({'success': True, 'data': list_scored_batches()})
 
@@ -1372,6 +1375,9 @@ def route_dev_backtest_batches():
 @app.route('/api/dev/backtest/run', methods=['GET'])
 def route_dev_backtest_run():
     """回测面板：在历史批次 T 重放评分榜单，评估对未来窗口表现的预测力"""
+    denied = _require_admin()
+    if denied is not None:
+        return denied
     from analytics.backtest import run_backtest
     try:
         ts = int(request.args.get('ts', 0))
@@ -1379,8 +1385,8 @@ def route_dev_backtest_run():
         top_n = int(request.args.get('top_n', 20))
     except ValueError:
         return jsonify({'success': False, 'message': '参数错误：ts/window/top_n 必须为整数'}), 400
-    if not ts:
-        return jsonify({'success': False, 'message': '缺少 ts 参数（历史批次时间戳）'}), 400
+    if not 0 < ts <= int(time.time()) or window not in (12, 24, 48) or top_n not in (5, 10, 20, 50):
+        return jsonify({'success': False, 'message': '历史批次、预测窗口或 Top N 无效'}), 400
     return jsonify({'success': True, 'data': run_backtest(ts, window_hours=window, top_n=top_n)})
 
 

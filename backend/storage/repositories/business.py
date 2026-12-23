@@ -124,55 +124,37 @@ class BusinessRepository:
             )).mappings()
             return [dict(row) for row in rows]
 
-    def backtest_rows(self, ts: int, end_ts: int, min_views: int) -> dict:
-        """Return one scored batch plus its last observation in the review window."""
+    def backtest_rows(self, ts: int, end_ts: int, min_views: int, *, tolerance: int, now: int) -> dict:
+        """Legacy scores use batch timestamps. Keep missing rows and both endpoint choices."""
+        obs = video_observations.c
         with self._sessions() as session:
-            base_rows = session.execute(select(
-                video_observations.c.bvid,
-                video_observations.c.views,
-                video_observations.c.potential_score,
-                videos.c.title,
-                ups.c.name.label("author"),
-            ).join(
-                videos, videos.c.bvid == video_observations.c.bvid,
-            ).outerjoin(
+            base = session.execute(select(
+                obs.bvid, obs.views, obs.potential_score, obs.metrics_source,
+                videos.c.title, ups.c.name.label("author"),
+            ).join(videos, videos.c.bvid == obs.bvid).outerjoin(
                 ups, ups.c.mid == videos.c.mid,
             ).where(
-                video_observations.c.ts == ts,
-                video_observations.c.potential_score.is_not(None),
-                video_observations.c.views.is_not(None),
-            )).mappings().all()
-            eligible = [row for row in base_rows if row["views"] >= min_views]
-            if not eligible:
-                return {"scored_count": len(base_rows), "unverified": 0, "rows": []}
-            bvids = [row["bvid"] for row in eligible]
-            later_rows = session.execute(select(
-                video_observations.c.bvid,
-                video_observations.c.views,
-                video_observations.c.ts,
-            ).where(
-                video_observations.c.bvid.in_(bvids),
-                video_observations.c.ts > ts,
-                video_observations.c.ts <= end_ts,
-                video_observations.c.views.is_not(None),
-            ).order_by(
-                video_observations.c.bvid,
-                video_observations.c.ts.desc(),
-            )).mappings()
-            latest = {}
-            for row in later_rows:
-                latest.setdefault(row["bvid"], row["views"])
-        verified = []
-        for row in eligible:
-            later_views = latest.get(row["bvid"])
-            if later_views is None:
-                continue
-            verified.append({**dict(row), "later_views": later_views})
-        return {
-            "scored_count": len(base_rows),
-            "unverified": len(eligible) - len(verified),
-            "rows": verified,
-        }
+                obs.ts == ts, obs.potential_score.is_not(None), obs.views.is_not(None),
+            ).order_by(obs.potential_score.desc(), obs.bvid)).mappings().all()
+            rows = {r['bvid']: dict(r) for r in base if r['views'] >= min_views}
+            if rows:
+                later = session.execute(select(
+                    obs.bvid, obs.ts, obs.views, obs.metrics_source,
+                ).where(
+                    obs.bvid.in_(list(rows)), obs.ts > ts, obs.ts <= min(now, end_ts + tolerance),
+                    obs.views.is_not(None),
+                ).order_by(obs.ts)).mappings()
+                for point in later:
+                    row = rows[point['bvid']]
+                    if point['ts'] <= end_ts:
+                        row.update(last_views=point['views'], last_ts=point['ts'])
+                    if (point['metrics_source'] == row['metrics_source'] == 'bilibili_stat'
+                            and abs(point['ts'] - end_ts) <= tolerance
+                            and ('target_ts' not in row or
+                                 abs(point['ts'] - end_ts) < abs(row['target_ts'] - end_ts))):
+                        # Ordered ascending, so equal distances keep the earlier point.
+                        row.update(target_ts=point['ts'], target_views=point['views'])
+        return {'scored_count': len(base), 'rows': list(rows.values())}
 
     def development_stats(self) -> dict:
         """Return the operator dashboard's PostgreSQL health summary."""

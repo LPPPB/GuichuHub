@@ -3,14 +3,14 @@ import { api } from '../utils/api'
 import EChart from './EChart'
 import {
   LineChart, Loader2, Play, AlertTriangle,
-  ChevronDown, ChevronUp, TrendingUp, TrendingDown, Minus, RefreshCw,
+  ChevronDown, ChevronUp, RefreshCw,
 } from 'lucide-react'
 
 // 回测面板（V1 记录分事后验证）：
 // 选历史批次 T → 用当时的 potential_score 榜单 → 验证 [T, T+window] 内
 // 播放增量/增速是否真的和当时分数正相关（Spearman / Top-N 命中率 / 分桶单调性）。
 const WINDOWS = [12, 24, 48]
-const TOPS = [10, 20, 50]
+const TOPS = [5, 10, 20, 50]
 const SORTS = [
   { id: 'rank_at_T', label: '当时排名' },
   { id: 'views_delta', label: '播放增量' },
@@ -41,12 +41,17 @@ export default function BacktestPanel() {
 
   const loadBatches = async () => {
     setLoading(true)
+    setResult(null)
+    setTs('')
     setMsg(null)
     try {
       const res = await api.getDevBacktestBatches()
       if (res.success) {
         setBatches(res.data || [])
-        if (res.data?.length) setTs(String(res.data[0].ts)) // 默认最近批次
+        if (res.data?.length) {
+          const cutoff = Date.now() / 1000 - (windowH + (windowH === 12 ? 1 : 2)) * 3600 - 900
+          setTs(String((res.data.find(b => b.ts <= cutoff) || res.data[0]).ts))
+        }
         else setMsg({ type: 'info', text: '暂无带潜力分的历史批次（等待下次定时抓取）' })
       } else {
         setMsg({ type: 'error', text: res.message || '批次加载失败' })
@@ -66,7 +71,8 @@ export default function BacktestPanel() {
     setReview(null)
     try {
       const res = await api.runDevBacktest(Number(ts), windowH, topN)
-      if (res.success) setResult(res.data)
+      if (res.success && res.data?.meta?.source === 'legacy_recorded') setResult(res.data)
+      else if (res.success) setMsg({ type: 'info', text: '后端尚未更新回测口径，暂不展示旧成绩' })
       else setMsg({ type: 'error', text: res.message || '回测失败' })
     } catch (e) {
       setMsg({ type: 'error', text: '回测失败（后端未启动或接口异常）' })
@@ -97,7 +103,7 @@ export default function BacktestPanel() {
     }
   }
 
-  const m = result?.metrics
+  const closed = result?.meta?.state === 'closed'
   const sorted = result
     ? [...result.table].sort((a, b) => {
         if (sortBy === 'rank_at_T') return a.rank_at_T - b.rank_at_T
@@ -167,19 +173,17 @@ export default function BacktestPanel() {
         <div className="flex items-start gap-2 text-xs text-slate-500 mb-3">
           <LineChart size={14} className="mt-0.5 text-primary-500 shrink-0" />
           <p>
-            回测核心问题：<span className="text-slate-700">当时排在潜力榜前面的视频，之后是否真的更火？</span>
-            选一个历史批次 T，用当时的潜力分榜单对比其后 {windowH}h 的实际播放表现。
-            Spearman&gt;0.3、命中率&gt;50% 说明公式有预测力。
+            历史记录分诊断 · 旧候选池可能包含超限展示分，无法代表当时的公开潜力榜，不参与算法验收。
           </p>
         </div>
 
         <div className="flex flex-wrap items-end gap-3">
           {/* 批次选择 */}
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] text-slate-500">历史批次 T（当时评分榜单）</span>
+            <span className="text-[11px] text-slate-500">历史批次（记录分）</span>
             <select
               value={ts}
-              onChange={(e) => setTs(e.target.value)}
+              onChange={(e) => { setResult(null); setTs(e.target.value) }}
               disabled={loading || running}
               className="bg-slate-50 border border-slate-300 rounded px-2 py-1.5 text-xs text-slate-800 focus:outline-none disabled:opacity-50 min-w-[150px]"
             >
@@ -200,7 +204,8 @@ export default function BacktestPanel() {
               {WINDOWS.map((w) => (
                 <button
                   key={w}
-                  onClick={() => setWindowH(w)}
+                  disabled={running || loading}
+                  onClick={() => { setResult(null); setWindowH(w) }}
                   className={`px-2.5 py-1.5 rounded text-xs font-medium transition-colors ${
                     windowH === w ? 'bg-primary-500 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
@@ -218,7 +223,8 @@ export default function BacktestPanel() {
               {TOPS.map((n) => (
                 <button
                   key={n}
-                  onClick={() => setTopN(n)}
+                  disabled={running}
+                  onClick={() => { setResult(null); setTopN(n) }}
                   className={`px-2.5 py-1.5 rounded text-xs font-medium transition-colors ${
                     topN === n ? 'bg-primary-500 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
@@ -240,7 +246,7 @@ export default function BacktestPanel() {
 
           <button
             onClick={loadBatches}
-            disabled={loading}
+            disabled={loading || running}
             className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm transition-colors disabled:opacity-50"
             title="刷新批次列表"
           >
@@ -260,65 +266,27 @@ export default function BacktestPanel() {
       </div>
 
       {/* 回测结果 */}
-      {result && m && (
+      {result && <Summary result={result} />}
+      {closed && (
         <>
-          {/* 指标卡 */}
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-            {[
-              {
-                label: 'Spearman（分 vs 增速）',
-                value: m.spearman.toFixed(2),
-                tip: '排序一致性，>0.3 有预测力',
-                color: m.spearman >= 0.3 ? 'text-green-600' : m.spearman > 0 ? 'text-amber-500' : 'text-red-600',
-              },
-              {
-                label: `Top${result.meta.top_n} 命中率（增量）`,
-                value: `${(m.hit_rate_delta * 100).toFixed(0)}%`,
-                tip: '后来增量 Top N 中来自当时 Top N 的比例',
-                color: m.hit_rate_delta >= 0.5 ? 'text-green-600' : m.hit_rate_delta > 0 ? 'text-amber-500' : 'text-red-600',
-              },
-              {
-                label: `Top${result.meta.top_n} 命中率（增速）`,
-                value: `${(m.hit_rate_growth * 100).toFixed(0)}%`,
-                tip: '后来增速 Top N 中来自当时 Top N 的比例',
-                color: m.hit_rate_growth >= 0.5 ? 'text-green-600' : m.hit_rate_growth > 0 ? 'text-amber-500' : 'text-red-600',
-              },
-              {
-                label: '当时 Top N 后续排名',
-                value: `↑${m.rank_up} ↓${m.rank_down} =${m.rank_same}`,
-                tip: '当时 Top N 在后来增量榜单中的升降分布',
-                color: 'text-slate-800',
-              },
-              {
-                label: '验证样本',
-                value: `${result.meta.n_verified}/${result.meta.n_scored}`,
-                tip: `可验证数/当时有分数（${result.meta.n_unverified} 个窗口内无后续观测）`,
-                color: 'text-slate-800',
-              },
-            ].map((c, i) => (
-              <div key={i} className="bg-white rounded-xl border border-slate-200 p-3" title={c.tip}>
-                <p className="text-[11px] text-slate-500">{c.label}</p>
-                <p className={`text-xl font-bold mt-1 ${c.color}`}>{c.value}</p>
-                <p className="text-[10px] text-slate-500 mt-1">{c.tip}</p>
-              </div>
-            ))}
-          </div>
-
           {/* 图表 */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             <div className="bg-white rounded-xl border border-slate-200 p-3">
               <p className="text-xs text-slate-600 font-semibold mb-2">
-                散点：当时潜力分 × 后{windowH}h增速
+                散点：历史分 × {windowH}h 附近增速
                 <span className="text-slate-500 font-normal ml-2">右上倾斜 = 高分视频增速更快</span>
               </p>
-              <EChart option={scatterOption} height={220} />
+              {result.scatter.length >= 5 && result.metrics.spearman != null
+                ? <EChart option={scatterOption} height={220} />
+                : <p className="text-xs text-slate-500">有效样本或差异不足</p>}
             </div>
             <div className="bg-white rounded-xl border border-slate-200 p-3">
               <p className="text-xs text-slate-600 font-semibold mb-2">
-                分桶：按当时分等频分 5 组
-                <span className="text-slate-500 font-normal ml-2">平均增速从左到右递增 = 排序有真实含义</span>
+                按记录分分组
+                <span className="text-slate-500 font-normal ml-2">每组至少 5 条，相同分数不拆分</span>
               </p>
-              <EChart option={bucketOption} height={220} />
+              {result.buckets.length > 1 ? <EChart option={bucketOption} height={220} />
+                : <p className="text-xs text-slate-500">无法形成两个有效分组</p>}
             </div>
           </div>
 
@@ -326,8 +294,8 @@ export default function BacktestPanel() {
           <div className="bg-white rounded-xl border border-slate-200">
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200">
               <p className="text-xs text-slate-600 font-semibold">
-                对照表：当时榜单 vs 后{windowH}h实际表现
-                <span className="text-slate-500 font-normal ml-2">点击行展开单视频复盘（分数曲线 × 播放曲线）</span>
+                对照表：记录分排名与有效子集的{sortBy === 'growth_rate' ? '增速' : '增量'}排名
+                <span className="text-slate-500 font-normal ml-2">缺失时两列排名的样本范围不同</span>
               </p>
               <div className="flex items-center gap-1.5">
                 <span className="text-[11px] text-slate-500">排序</span>
@@ -351,8 +319,8 @@ export default function BacktestPanel() {
                     <th className="px-3 py-2 text-left">视频</th>
                     <th className="px-3 py-2 text-right">当时分</th>
                     <th className="px-3 py-2 text-right">当时排名</th>
-                    <th className="px-3 py-2 text-right">后来排名</th>
-                    <th className="px-3 py-2 text-center">变化</th>
+                    <th className="px-3 py-2 text-right">{sortBy === 'growth_rate' ? '增速' : '增量'}排名</th>
+                    <th className="px-3 py-2 text-center">跟踪时长</th>
                     <th className="px-3 py-2 text-right">播放增量</th>
                     <th className="px-3 py-2 text-right">增速</th>
                     <th className="px-3 py-2 w-6" />
@@ -360,7 +328,7 @@ export default function BacktestPanel() {
                 </thead>
                 <tbody>
                   {sorted.map((row) => {
-                    const change = row.rank_at_T - row.later_rank
+                    const laterRank = sortBy === 'growth_rate' ? row.growth_rank : row.later_rank
                     const isOpen = expanded === row.bvid
                     return (
                       <TableRow
@@ -368,7 +336,7 @@ export default function BacktestPanel() {
                         row={row}
                         isOpen={isOpen}
                         onToggle={() => toggleReview(row.bvid)}
-                        change={change}
+                        laterRank={laterRank}
                       />
                     )
                   })}
@@ -388,7 +356,7 @@ export default function BacktestPanel() {
               <div className="border-t border-slate-200 px-4 py-3">
                 <p className="text-xs text-slate-500 mb-2">
                   单视频复盘：<span className="text-slate-700">{expanded}</span>
-                  <span className="ml-2 text-slate-500">潜力分（紫）与播放量（蓝）的历史曲线</span>
+                  <span className="ml-2 text-slate-500">最近观测，最多 168 小时，可能不覆盖本批次。跨批潜力分不可直接比较</span>
                 </p>
                 {review.loading ? (
                   <div className="flex items-center gap-2 text-xs text-slate-500 py-6">
@@ -408,7 +376,7 @@ export default function BacktestPanel() {
   )
 }
 
-function TableRow({ row, isOpen, onToggle, change }) {
+function TableRow({ row, isOpen, onToggle, laterRank }) {
   return (
     <>
       <tr
@@ -422,15 +390,9 @@ function TableRow({ row, isOpen, onToggle, change }) {
         </td>
         <td className="px-3 py-2 text-right text-orange-500 font-medium">{row.score?.toFixed(1)}</td>
         <td className="px-3 py-2 text-right text-slate-600">#{row.rank_at_T}</td>
-        <td className="px-3 py-2 text-right text-slate-600">#{row.later_rank}</td>
+        <td className="px-3 py-2 text-right text-slate-600">#{laterRank}</td>
         <td className="px-3 py-2 text-center">
-          {change > 0 ? (
-            <span className="inline-flex items-center gap-0.5 text-green-600"><TrendingUp size={12} />{change}</span>
-          ) : change < 0 ? (
-            <span className="inline-flex items-center gap-0.5 text-red-600"><TrendingDown size={12} />{Math.abs(change)}</span>
-          ) : (
-            <span className="inline-flex items-center text-slate-500"><Minus size={12} /></span>
-          )}
+          {row.tracked_hours}h
         </td>
         <td className="px-3 py-2 text-right text-slate-700">+{fmt(row.views_delta)}</td>
         <td className="px-3 py-2 text-right text-slate-700">{(row.growth_rate * 100).toFixed(1)}%</td>
@@ -439,5 +401,70 @@ function TableRow({ row, isOpen, onToggle, change }) {
         </td>
       </tr>
     </>
+  )
+}
+
+const percent = value => value == null ? '—' : `${(value * 100).toFixed(1)}%`
+const issues = {
+  TOO_FEW: '有效终点少于 5 条，无法评价排序',
+  CONSTANT_SCORE: '分数全部相同，无法区分排序',
+  CONSTANT_VIEWS_DELTA: '播放增量没有差异',
+  CONSTANT_GROWTH_RATE: '增长率没有差异',
+  K_NOT_SMALLER_THAN_POOL: 'Top N 覆盖全部有效样本，命中率无区分度',
+  INCOMPLETE_POOL: '有缺失终点，保留原始名次，不补位或计算全池命中率',
+}
+const missingReasons = {
+  NO_ENDPOINT: '无合格终点', COUNTER_RESET: '播放量回退', UNVERIFIED_SOURCE: '起点来源未验证',
+}
+
+function Summary({ result }) {
+  const { meta, metrics: m } = result
+  const closed = meta.state === 'closed'
+  const title = closed ? '已到期' : meta.state === 'waiting' ? '等待终点' : '观察中'
+  const closeTime = new Date(meta.closes_at * 1000).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })
+  const cards = [
+    ['增速相关性 ρ', m.spearman?.toFixed(3) ?? '—'],
+    ['增量相关性 ρ', m.spearman_delta?.toFixed(3) ?? '—'],
+    [`Top ${meta.top_n} 增速命中率`, percent(m.hit_rate_growth)],
+    [`Top ${meta.top_n} 增量命中率`, percent(m.hit_rate_delta)],
+    ['随机命中基线', percent(m.random_rate)],
+  ]
+  return (
+    <section className="bg-white border border-slate-200 rounded-xl p-4 text-xs text-slate-600 space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <strong className="rounded bg-sky-50 text-sky-800 px-2 py-1">{title}</strong>
+        <strong>{meta.time} · {meta.window_hours}h ± {meta.tolerance_hours}h</strong>
+        <span>有后续观测 {meta.n_with_followup}/{meta.n_eligible}</span>
+        <span>有效终点 {meta.n_in_target_window}/{meta.n_eligible}</span>
+        <span>初始超过百万播放 {meta.over_cap} 条</span>
+      </div>
+      <p>窗口内最后观测距起点 {meta.min_hours == null ? '暂无记录' :
+        `${meta.min_hours}～${meta.max_hours} 小时，中位数 ${meta.median_hours} 小时`}。
+        起始播放低于 100 的 {meta.n_scored - meta.n_eligible} 条已排除。</p>
+      {!closed ? (
+        <p role="status">窗口或入库缓冲尚未结束，预计北京时间 {closeTime} 后可重新运行。当前仅显示进度。</p>
+      ) : (
+        <>
+          <p>相关性仅诊断有效子集。起点和终点须为平台实测，按批次时间选取最接近目标的记录。并列取平均秩，命中率按边界并列比例计入。</p>
+          {meta.n_verified >= 5 && meta.n_verified < 10 && <p>样本不足 10 条，仅供探索。</p>}
+          {meta.reasons.map(reason => <p className="text-amber-800" key={reason}>{issues[reason]}</p>)}
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            {cards.map(([label, value]) => (
+              <div key={label} className="bg-slate-50 rounded-lg p-3">
+                <p>{label}</p><p className="text-xl font-bold text-slate-800">{value}</p>
+              </div>
+            ))}
+          </div>
+          <details>
+            <summary className="cursor-pointer">旧口径复核与缺失明细（{result.missing.length} 条缺失）</summary>
+            <p>旧口径增速 ρ {result.legacy.spearman?.toFixed(3) ?? '—'}，取窗口内最后一条观测，可能混有估算和短时数据。</p>
+            {result.missing.map(row => <p key={row.bvid}>
+              #{row.rank_at_T} · {row.title || row.bvid} · {missingReasons[row.reason]} ·
+              {row.last_hours == null ? ' 无后续观测' : ` 跟踪 ${row.last_hours} 小时`}
+            </p>)}
+          </details>
+        </>
+      )}
+    </section>
   )
 }

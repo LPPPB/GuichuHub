@@ -1,22 +1,5 @@
-# -*- coding: utf-8 -*-
-"""回测模块：验证潜力分公式的预测力（V1：记录分事后验证）。
-
-核心思想：潜力分是"批内归一"的排序模型。回测 = 用历史观测数据验证一句话——
-"当时排在前面的视频，之后是否真的更火？"
-
-数据基础（video_obs 每轮观测存了原始指标 + potential_score=当时评分）：
-  1. 选一个历史批次 T（该批次有 potential_score 的行 = 当时的评分榜单）
-  2. 取每个视频在 [T, T+window] 内最后一次观测的播放量 → 窗口播放增量/增速
-  3. 评估当时评分对未来表现的预测力：
-     - Spearman：当时分 vs 后来增速（排序一致性）
-     - Top-N 命中率：后来增量 Top N 中有多少来自当时分 Top N
-     - 分桶单调性：按当时分等频分桶，各组后来平均增速是否递增
-
-V1 不做公式重放：直接用已记录的 potential_score（当时真实计算值），
-避免重建候选池/同接平滑/trend 的历史快照，先验证"评分是否具备预测力"。
-公式重放（带/不带 trend 等版本对比）留待 V2。
-"""
-import math
+"""Historical recorded-score diagnostics. These records are not frozen public rankings."""
+from statistics import median
 import time
 
 from storage import db
@@ -71,112 +54,133 @@ def list_scored_batches():
     } for r in rows]
 
 
-def run_backtest(ts, window_hours=48, top_n=20, min_views=100):
-    """在历史批次 T 重放评分榜单，评估对未来 window 内播放表现（增量/增速）的预测力。
+def _hit_rate(scores, outcomes, k):
+    """Fractional membership at either tied cutoff avoids score-ordered tie bias."""
+    def weights(values):
+        boundary = sorted(values, reverse=True)[k - 1]
+        share = (k - sum(v > boundary for v in values)) / values.count(boundary)
+        return [share if v == boundary else float(v > boundary) for v in values]
 
-    min_views：播放量低于该值的视频跳过（太冷，增速分母不稳无意义）。
-    """
+    return round(sum(a * b for a, b in zip(weights(scores), weights(outcomes))) / k, 4)
+
+
+def _buckets(items):
+    # No singleton bars or artificial differences caused by splitting a score tie.
+    groups = []
+    for row in reversed(items):
+        if not groups or (len(groups) < 5 and len(groups[-1]) >= max(5, len(items) // 5)
+                          and groups[-1][-1]['score'] != row['score']):
+            groups.append([])
+        groups[-1].append(row)
+    if len(groups) > 1 and len(groups[-1]) < 5:
+        tail = groups.pop()
+        groups[-1].extend(tail)
+    if len(groups) < 2:
+        return []
+    return [dict(name=f"{g[0]['score']:.1f}～{g[-1]['score']:.1f} 分", n=len(g),
+                 avg_delta=round(sum(x['views_delta'] for x in g) / len(g)),
+                 avg_growth=round(sum(x['growth_rate'] for x in g) / len(g), 4))
+            for g in groups]
+
+
+def _metrics(items, k, closed, missing):
+    scores = [i['score'] for i in items]
+    reasons = []
+    metrics = dict(spearman=None, spearman_delta=None, hit_rate_delta=None,
+                   hit_rate_growth=None, random_rate=None, rank_up=None,
+                   rank_down=None, rank_same=None)
+    if not closed:
+        reasons.append('WINDOW_OPEN')
+    if len(items) < 5:
+        reasons.append('TOO_FEW')
+    if scores and len(set(scores)) == 1:
+        reasons.append('CONSTANT_SCORE')
+    usable = not reasons
+    if len(items) <= k:
+        reasons.append('K_NOT_SMALLER_THAN_POOL')
+    if missing:
+        reasons.append('INCOMPLETE_POOL')
+    if not usable:
+        return metrics, reasons
+
+    complete = not missing and k < len(items)
+    if complete:
+        metrics['random_rate'] = round(k / len(items), 4)
+    for field, corr, hit in [('views_delta', 'spearman_delta', 'hit_rate_delta'),
+                             ('growth_rate', 'spearman', 'hit_rate_growth')]:
+        values = [i[field] for i in items]
+        if len(set(values)) < 2:
+            reasons.append('CONSTANT_' + field.upper())
+            continue
+        metrics[corr] = round(spearman(scores, values), 3)
+        if complete:
+            metrics[hit] = _hit_rate(scores, values, k)
+    if complete and len(set(scores)) == len(scores) and metrics['hit_rate_delta'] is not None:
+        changes = [i['rank_at_T'] - i['later_rank'] for i in items[:k]]
+        metrics.update(rank_up=sum(v > 0 for v in changes), rank_down=sum(v < 0 for v in changes),
+                       rank_same=changes.count(0))
+    return metrics, reasons
+
+
+def run_backtest(ts, window_hours=48, top_n=20, min_views=100, *, now=None):
+    """Diagnose old scores separately from the old last-observation calculation."""
+    now = int(time.time()) if now is None else now
     end_ts = ts + window_hours * 3600
-    dataset = _repository().backtest_rows(ts, end_ts, min_views)
+    tolerance = 3600 if window_hours == 12 else 7200
+    closes = end_ts + tolerance + 900
+    closed = now >= closes
+    state = 'closed' if closed else ('observing' if now < end_ts else 'waiting')
+    dataset = _repository().backtest_rows(ts, end_ts, min_views, tolerance=tolerance, now=now)
+    rows = dataset['rows']
+    legacy = [r for r in rows if 'last_ts' in r]
+    hours = [(r['last_ts'] - ts) / 3600 for r in legacy]
+    items, missing = [], []
+    ranks = _rank([-r['potential_score'] for r in rows])
+    for row, rank in zip(rows, ranks):
+        base = dict(bvid=row['bvid'], title=row['title'] or '', author=row['author'] or '',
+                    score=row['potential_score'], rank_at_T=rank, views_at_T=row['views'],
+                    last_hours=round((row['last_ts'] - ts) / 3600, 2) if 'last_ts' in row else None)
+        reason = None
+        if row['metrics_source'] != 'bilibili_stat':
+            reason = 'UNVERIFIED_SOURCE'
+        elif 'target_ts' not in row:
+            reason = 'NO_ENDPOINT' if closed else 'PENDING'
+        elif row['target_views'] < row['views']:
+            reason = 'COUNTER_RESET'
+        if reason:
+            missing.append(dict(base, reason=reason))
+            continue
+        delta = row['target_views'] - row['views']
+        items.append(dict(base, views_delta=delta, growth_rate=delta / row['views'],
+                          tracked_hours=round((row['target_ts'] - ts) / 3600, 2)))
+    for field, key in [('views_delta', 'later_rank'), ('growth_rate', 'growth_rank')]:
+        for item, rank in zip(items, _rank([-i[field] for i in items])):
+            item[key] = rank
 
-    items = []
-    for r in dataset['rows']:
-        views_t = r['views']
-        views_later = r['later_views']
-        delta = views_later - views_t
-        items.append({
-            'bvid': r['bvid'],
-            'title': r['title'] or '',
-            'author': r['author'] or '',
-            'views_at_T': views_t,
-            'views_later': views_later,
-            'views_delta': delta,
-            # 不 round：增长率 <0.00005 会被 4 位小数截成 0.0，导致 Spearman 排名
-            # 与增速排序出现并列失真；展示层（前端 *100 格式化 / avg_growth）再取整
-            'growth_rate': delta / views_t,
-            'score': r['potential_score'],
-        })
-
-    # 当时榜单排名（按分降序）与后来表现排名（按增量降序）
-    items.sort(key=lambda it: it['score'], reverse=True)
-    for i, it in enumerate(items):
-        it['rank_at_T'] = i + 1
-    later_sorted = sorted(items, key=lambda it: it['views_delta'], reverse=True)
-    for i, it in enumerate(later_sorted):
-        it['later_rank'] = i + 1
-
-    n = len(items)
-    top_n = min(top_n, max(n, 1))
-    top_by_score = set(it['bvid'] for it in items[:top_n])
-    top_by_delta = set(it['bvid'] for it in later_sorted[:top_n])
-    growth_sorted = sorted(items, key=lambda it: it['growth_rate'], reverse=True)
-    top_by_growth = set(it['bvid'] for it in growth_sorted[:top_n])
-
-    # 当时 Top N 在后来榜单中的升降（相对当时排名）
-    up = down = same = 0
-    for it in items[:top_n]:
-        if it['later_rank'] < it['rank_at_T']:
-            up += 1
-        elif it['later_rank'] > it['rank_at_T']:
-            down += 1
-        else:
-            same += 1
-
-    # 等频分桶（按当时分），看各组后来平均增速是否单调递增
-    buckets = []
-    if n:
-        scores_sorted = sorted(items, key=lambda it: it['score'])
-        size = math.ceil(n / 5)
-        for bi in range(5):
-            part = scores_sorted[bi * size:(bi + 1) * size]
-            if not part:
-                continue
-            lo = min(x['score'] for x in part)
-            hi = max(x['score'] for x in part)
-            buckets.append({
-                'name': f'组{bi + 1} · {lo:.1f}~{hi:.1f}分',
-                'n': len(part),
-                'avg_delta': round(sum(x['views_delta'] for x in part) / len(part)),
-                'avg_growth': round(sum(x['growth_rate'] for x in part) / len(part), 4),
-            })
-
+    metrics, reasons = _metrics(items, top_n, closed, missing)
     return {
-        'meta': {
-            'ts': ts,
-            'time': time.strftime('%m-%d %H:%M', time.localtime(ts)),
-            'window_hours': window_hours,
-            'top_n': top_n,
-            'n_scored': dataset['scored_count'],  # 当时有分的视频数
-            'n_verified': n,                # 窗口内有后续观测、可验证数
-            'n_unverified': dataset['unverified'],  # 窗口内无后续观测（冷门停测等）
+        'meta': dict(ts=ts, time=time.strftime('%m-%d %H:%M', time.localtime(ts)),
+                     source='legacy_recorded', state=state, eligible_for_release=False,
+                     window_hours=window_hours, tolerance_hours=tolerance // 3600,
+                     closes_at=closes, top_n=top_n, n_scored=dataset['scored_count'],
+                     n_eligible=len(rows), n_with_followup=len(legacy), n_in_target_window=len(items),
+                     n_verified=len(items) if closed else 0, n_unverified=len(missing) if closed else len(rows),
+                     min_hours=round(min(hours), 2) if hours else None,
+                     median_hours=round(median(hours), 2) if hours else None,
+                     max_hours=round(max(hours), 2) if hours else None,
+                     over_cap=sum(r['views'] > 1000000 for r in rows), reasons=reasons),
+        'legacy': {
+            'spearman': round(spearman([r['potential_score'] for r in legacy],
+                                       [(r['last_views'] - r['views']) / r['views'] for r in legacy]), 3)
+            if len(legacy) >= 5 and len({r['potential_score'] for r in legacy}) > 1
+            and len({r['last_views'] / r['views'] for r in legacy}) > 1 else None,
         },
-        'metrics': {
-            'spearman': round(spearman([it['score'] for it in items],
-                                       [it['growth_rate'] for it in items]), 3),
-            'hit_rate_delta': round(len(top_by_score & top_by_delta) / top_n, 3),
-            'hit_rate_growth': round(len(top_by_score & top_by_growth) / top_n, 3),
-            'rank_up': up,
-            'rank_down': down,
-            'rank_same': same,
-        },
-        'buckets': buckets,
-        'scatter': [{
-            'bvid': it['bvid'],
-            'score': it['score'],
-            'growth_rate': it['growth_rate'],
-            'views_delta': it['views_delta'],
-        } for it in items],
-        'table': [{
-            'bvid': it['bvid'],
-            'title': it['title'],
-            'author': it['author'],
-            'score': it['score'],
-            'rank_at_T': it['rank_at_T'],
-            'views_at_T': it['views_at_T'],
-            'views_delta': it['views_delta'],
-            'growth_rate': it['growth_rate'],
-            'later_rank': it['later_rank'],
-        } for it in sorted(items, key=lambda x: x['rank_at_T'])],
+        'metrics': metrics,
+        'buckets': _buckets(items) if closed else [],
+        'scatter': [{k: i[k] for k in ('bvid', 'score', 'growth_rate', 'views_delta')}
+                    for i in items] if closed else [],
+        'table': items,
+        'missing': missing,
     }
 
 
