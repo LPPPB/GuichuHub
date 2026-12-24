@@ -67,8 +67,11 @@ def test_trial_gap_and_real_request_are_alerted(postgres_runtime):
     with postgres_runtime.sessions.begin() as db:
         for i, at in enumerate([NOW-3*86400, NOW]):
             db.execute(budgets.insert().values(run_id=i, at=at, mode='dry_run',
-                       stats={'budget': 1, 'simulated': 0, 'requested': i, 'saved': 0}))
+                       stats={'budget': 1, 'simulated': 0, 'requested': i, 'saved': 0,
+                              'stop': 'ordinary_failure', 'rate_limited': True}))
         report = collect(db, NOW, 0)
+        assert any('普通观测部分失败' in a and '#1' in a for a in report['alerts'])
+        assert any('触发限流' in a for a in report['alerts'])
         assert report['trial_segments'] == [1, 0, 0, 1, 0, 0, 0]
         assert any('24 小时无日志' in a for a in report['alerts'])
         assert any('补采隔离异常' in a for a in report['alerts'])

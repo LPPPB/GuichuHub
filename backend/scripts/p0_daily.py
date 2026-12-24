@@ -86,6 +86,11 @@ def collect(db, now, offset, mode='dry_run'):
         alerts.append('首周存在完整 24 小时无日志的时段，不能按原定时间确认连续演练')
     if not logs:
         alerts.append('当日尚无预算日志')
+    for reason, label in [('ordinary_failure', '普通观测部分失败'), ('rate_limited', '触发限流')]:
+        affected = [f"#{r['run_id']}" for r in logs if r.get('stop') == reason
+                    or (reason == 'rate_limited' and r.get('rate_limited'))]
+        if affected:
+            alerts.append(f"{label} {len(affected)} 轮 · {'、'.join(affected)}")
     if budget['inconsistent']:
         alerts.append('预算记录缺少额度或模拟数超额')
     # Inspect actual writes independently of the scheduler's reported success.
