@@ -41,11 +41,17 @@ try {
       assert.ok(requests.some(r=>r.url.includes('/api/up-trends/history')),'UP browser enhancement must fetch history')
       for(const width of [1920,1440,1280,900,390,320]) {
         await page.setViewportSize({width,height:1000})
-        for(const path of ['/rankings/kichu','/up-trends']) {
+        for(const path of ['/memes','/meme-materials','/rankings/kichu','/up-trends']) {
           await page.goto(base+path)
           await page.locator('h1').waitFor()
           await page.evaluate(()=>document.fonts.ready)
           assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${width}px ${path} overflow`)
+          if (path==='/memes' || path==='/meme-materials') {
+            const labels=page.locator('.meme-value small')
+            await labels.first().waitFor()
+            const wrapped=await labels.evaluateAll(nodes=>nodes.some(node=>node.getClientRects().length>1))
+            assert.equal(wrapped,false,`${width}px ${path} wrapped play count`)
+          }
         }
         if([1440,390].includes(width))await page.screenshot({path:`${directory}/${width}.png`,fullPage:true})
       }
