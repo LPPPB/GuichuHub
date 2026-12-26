@@ -1094,8 +1094,9 @@ describe('[PageHeader Icon] 去掉渐变圆角矩形底+4板块图标改白色',
     ).toBe(true)
   })
 
-  it('四个板块使用统一标题并继承主题文字颜色', () => {
-    for (const title of ['鬼畜区排行榜', '热梗库', '鬼畜潜力视频', '梗素材库']) {
+  it('合并后的板块使用统一标题并继承主题文字颜色', () => {
+    expect(appJsx).not.toContain('title="梗素材库"')
+    for (const title of ['鬼畜区排行榜', '热梗库', '鬼畜潜力视频']) {
       const start = appJsx.indexOf('<ContentHeading backToTopTarget title="' + title + '"')
       expect(start).toBeGreaterThan(-1)
       expect(appJsx.slice(start, appJsx.indexOf('description=', start))).not.toMatch(/text-neon-/)

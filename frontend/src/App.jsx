@@ -47,7 +47,8 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
        ...(initialAux?.sections?.['up-trends'] ? ['up-trends'] : [])]
     : ['dashboard','up-trends',...Object.keys(PUBLIC_FIELDS)]))
   const isPublicTabAvailable = tab => tab === 'topics' || availableTabs.current.has(tab)
-  const {activeTab, navigate: setActiveTab} = usePublicNavigation(initialTab, isPublicTabAvailable)
+  const {activeTab: routeTab, navigate: setActiveTab} = usePublicNavigation(initialTab, isPublicTabAvailable)
+  const activeTab = routeTab === 'meme-materials' ? 'memes' : routeTab
   const [data, setData] = useState(() => ({...EMPTY_DATA, ...initialData}))
   const topicList = useTopics(initialData?.topics, activeTab === 'dashboard' || activeTab === 'topics')
   const [interactionQuality, setInteractionQuality] = useState([])
@@ -297,7 +298,6 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
     {
       id: 'group-assets', label: '创作资源', icon: Layers,
       tabs: [
-        { id: 'meme-materials', label: '梗素材库', icon: Sparkles },
         { id: 'songs', label: '热歌 BGM', icon: Music },
         { id: 'materials', label: '素材发掘', icon: Search },
       ],
@@ -464,97 +464,14 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
             {!loading && activeTab === 'memes' && (
               <>
                 <ContentHeading backToTopTarget title="热梗库" icon={<Flame />}
-                                description={data.meme_publication?.tag_board?'从鬼畜区投稿标签中发现多人参与的创作话题。':'从热门视频中提取的关键词梗，按热度排序。'} />
-                {data.meme_publication?.tag_board ? <MemeBoard rows={data.hot_memes} board={data.meme_publication.tag_board}
-                  favorite={m=>handleAddFavorite('meme',m)} isFav={m=>isFav('meme',m)} formatNumber={formatNumber}/> :
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {data.hot_memes?.map((m, i) => (
-                    <MemeCard key={m.keyword || i} meme={m} index={i} trendColor={trendColor} formatNumber={formatNumber}
-                              maxHeat={maxHeat} onFavorite={() => handleAddFavorite('meme', m)} isFavorited={isFav('meme', m)} staggerDelay={d(i, 35)} />
-                  ))}
-                  {data.hot_memes?.length === 0 && <EmptyHint colSpan={3} text="暂无热梗数据" />}
-                </div>}
-              </>
-            )}
-
-            {/* ═══════════ 梗素材库 ═══════════ */}
-            {!loading && activeTab === 'meme-materials' && (
-              <>
-                <ContentHeading backToTopTarget title="梗素材库" icon={<Sparkles />}
-                                description="热门鬼畜梗专题，每个梗聚合相关视频和 BGM 素材。" />
-                <div className="space-y-6">
-                  {data.meme_materials?.map((meme, idx) => (
-                    <article key={meme.name || idx} className="kb-card kb-stagger overflow-hidden"
-                             style={{ animationDelay: `${d(idx, 55)}ms` }}>
-                      <div className="relative p-5 md:p-6 bg-gradient-to-r from-primary-500/8 via-transparent to-neon-violet/6 border-b border-white/5">
-                        <div className="flex items-start justify-between gap-4">
-                          <div>
-                            <h3 className="kb-heading-compact text-[1.15rem] font-bold text-haze-50 flex items-center gap-2.5">
-                              <span className="inline-flex items-center justify-center w-9 h-9 rounded-2xl
-                                               bg-gradient-to-br from-primary-500 to-bili-dark text-white shadow-glow-pink">
-                                <Flame size={17} />
-                              </span>{meme.name}
-                            </h3>
-                            <p className="text-xs text-haze-300 mt-2 max-w-2xl leading-relaxed">{meme.description}</p>
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3">
-                              <span className="kb-chip kb-chip--pink">相关视频 <b className="kb-num ml-1">{meme.video_count ?? '—'}</b> 个</span>
-                              <span className="kb-chip kb-chip--cyan">总播放 <b className="kb-num ml-1">{meme.total_views == null ? '—' : formatNumber(meme.total_views)}</b></span>
-                              {meme.manual && <span className="kb-chip">人工收录</span>}
-                              {meme.aliases?.length > 0 && <span className="kb-chip kb-chip--ghost">别名：{meme.aliases.slice(0, 3).join(' / ')}</span>}
-                            </div>
-                          </div>
-                          <button onClick={() => handleAddFavorite('meme_material', meme)} title="收藏"
-                                  className={'kb-icon-btn shrink-0 ' + (isFav('meme_material', meme) ? '!text-primary-500 !bg-primary-50' : '')}>
-                            {isFav('meme_material', meme) ? <Star size={19} fill="currentColor" /> : <Star size={19} />}
-                          </button>
-                        </div>
-                      </div>
-                      <div className="inner p-5 md:p-6">
-                        <h4 className="kb-heading-compact text-[0.92rem] font-semibold text-haze-100 mb-3 flex items-center gap-2">
-                          相关视频 ({meme.related_videos?.length || 0})
-                        </h4>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          {meme.related_videos?.slice(0, 6).map((v, i) => (
-                            <a key={v.bvid || i} href={`https://www.bilibili.com/video/${v.bvid}`} target="_blank" rel="noopener noreferrer"
-                               className="kb-card p-2.5 flex gap-3 group">
-                              <div className="inner flex gap-3 w-full">
-                                <div className="w-24 h-14 shrink-0 rounded-lg overflow-hidden bg-void-700 relative group/cover">
-                                  {v.cover && <img src={`/api/proxy/image?url=${encodeURIComponent(v.cover)}`} alt={v.title}
-                                                   className="w-full h-full object-cover group-hover/cover:scale-[1.05] duration-500" />}
-                                  <div className="absolute inset-0 bg-black/0 group-hover/cover:bg-black/30 transition-colors flex items-center justify-center">
-                                    <div className="w-8 h-8 rounded-full bg-white/95 scale-75 opacity-0 group-hover/cover:scale-100 group-hover/cover:opacity-100 transition-all duration-300 shadow-glow-pink">
-                                      <PlayIcon className="w-4 h-4 translate-x-[1px] text-primary-500" />
-                                    </div>
-                                  </div>
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-xs font-medium text-haze-50 line-clamp-2 group-hover:text-primary-500 transition-colors leading-snug">{v.title}</p>
-                                  <p className="text-[11px] text-haze-400 mt-1 tabular-nums">{formatNumber(v.views)} 播放</p>
-                                </div>
-                              </div>
-                            </a>
-                          ))}
-                        </div>
-                        {meme.related_songs?.length > 0 && (
-                          <>
-                            <h4 className="kb-heading-compact text-[0.92rem] font-semibold text-haze-100 mt-6 mb-3 flex items-center gap-2">
-                              相关 BGM ({meme.related_songs?.length})
-                            </h4>
-                            <div className="kb-card overflow-hidden">
-                              <div className="inner divide-y divide-white/5">
-                                {meme.related_songs?.map((song, i) => (
-                                  <SongCard key={song.bvid || i} song={song} index={i} trendColor={trendColor} formatNumber={formatNumber}
-                                            onFavorite={() => handleAddFavorite('song', song)} isFavorited={isFav('song', song)} staggerDelay={d(i, 30)} />
-                                ))}
-                              </div>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    </article>
-                  ))}
-                  {data.meme_materials?.length === 0 && <EmptyHint text="暂无梗素材数据" />}
-                </div>
+                  description="展开关键词，查看作品、UP 主和 BGM 素材。" />
+                <MemeBoard rows={data.hot_memes} board={data.meme_publication?.tag_board}
+                  materials={data.meme_materials} formatNumber={formatNumber}
+                  favorite={m=>handleAddFavorite(m.keyword?'meme':'meme_material',m)}
+                  isFav={m=>isFav(m.keyword?'meme':'meme_material',m)}
+                  renderSong={(song,i)=><SongCard key={song.bvid || i} song={song} index={i}
+                    trendColor={trendColor} formatNumber={formatNumber} staggerDelay={d(i,30)}
+                    onFavorite={()=>handleAddFavorite('song',song)} isFavorited={isFav('song',song)}/>}/>
               </>
             )}
 
@@ -716,7 +633,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
             {!loading && activeTab === 'up-trends' && (
                 <Suspense fallback={<LazyFallback />}><UpTrends formatNumber={formatNumber} isAdmin={isAdmin} initialPublicAnalysis={initialAux?.sections?.['up-trends']?.data?.up_analysis} initialRenderYear={renderYear} /></Suspense>
             )}
-            <PublicSnapshotTime bootstrap={initialAux} tab={activeTab} />
+            <PublicSnapshotTime bootstrap={initialAux} tab={routeTab} />
           </div>
         <SiteFooter renderYear={renderYear}
           tabGroups={tabGroups}
@@ -763,8 +680,4 @@ function EmptyHint({ text, colSpan = 1 }) {
       </div>
     </div>
   )
-}
-
-function PlayIcon({ className }) {
-  return (<svg viewBox="0 0 24 24" fill="currentColor" className={className}><path d="M8 5v14l11-7z" /></svg>)
 }

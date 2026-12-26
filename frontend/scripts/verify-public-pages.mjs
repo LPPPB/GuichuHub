@@ -12,7 +12,7 @@ for(const route of PUBLIC_ROUTES) {
   const html=await response.text(),doc=new JSDOM(html).window.document
   assert.equal(doc.querySelectorAll('h1').length,1,route.path)
   assert.ok(doc.querySelector('#root').textContent.includes('合成公开'),route.path+' lacks visible fixture')
-  assert.equal(doc.querySelector('link[rel=canonical]').href,'https://guichuhub.cn'+route.path)
+  assert.equal(doc.querySelector('link[rel=canonical]').href,'https://guichuhub.cn'+(route.canonicalPath || route.path))
   assert.equal(doc.querySelectorAll('a[href="/rankings/kichu"]').length>0,true)
   const bootstrap=JSON.parse(doc.querySelector('#public-page-bootstrap').textContent)
   assert.equal(bootstrap.tab_id,route.tabId)

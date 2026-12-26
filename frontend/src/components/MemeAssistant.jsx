@@ -17,7 +17,8 @@ export default function MemeAssistant({data,preview,proposal,busy,stage,dictiona
   }
   return <>
     {shadow&&<details className="rounded-xl border p-3"><summary className="cursor-pointer">新版热梗试排 · 未公开 · {shadow.active.length} 个热点</summary>
-      <MemeBoard board={shadow} rows={shadow.active} formatNumber={n=>n.toLocaleString()} />
+      <MemeBoard board={shadow} rows={shadow.active} materials={data.current?.boards?.meme_materials}
+        formatNumber={n=>n>=10000?(n/10000).toFixed(1)+'万':n.toLocaleString()} />
     </details>}
     <section className="rounded-xl border border-sky-200 bg-sky-50 p-4 space-y-3 text-slate-800">
       <div className="flex flex-wrap gap-3 items-center justify-between"><h3 className="font-bold">梗库审核助手</h3>

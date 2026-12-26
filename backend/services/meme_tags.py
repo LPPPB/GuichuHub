@@ -20,6 +20,7 @@ def tag_snapshot(rows, now, reject):
     for row in rows:
         bv = row['bvid']
         catalog[bv] = dict(bvid=bv, mid=row['mid'], title=row['title'] or '', pub_date=row['pub_date'],
+                           author=row.get('author') or '',
                            cover=row['pic'], views=row['views'] if row['metrics_source'] == 'bilibili_stat' else None,
                            url='https://www.bilibili.com/video/' + bv)
         if row['tag'] and row['tag'].strip():
@@ -122,11 +123,24 @@ def rank_tags(source, records, blocked, adjustments, now):
             if v['mid'] not in seen:
                 sample.append(v)
                 seen.add(v['mid'])
-        daily = [sum(midnight(v['pub_date'])==start+d*DAY for v in videos) for d in range(7)]
+        daily = [0] * 7
+        contributors = [set() for _ in daily]
+        author_names = {}
+        for video in videos:
+            day = (video['pub_date'] - start) // DAY
+            daily[day] += 1
+            mid = video.get('mid')
+            if (mid or 0) > 0:
+                contributors[day].add(mid)
+                if video.get('author'):
+                    author_names[mid] = video['author']
+        creators = [dict(mid=mid, name=author_names.get(mid, ''), video_count=n)
+                    for mid, n in authors.most_common()]
         row = dict(meme_id=key, keyword=names[key], aliases=sorted(aliases[key]-{names[key]}),
                    video_count=len(videos), creator_count=len(authors), effective_video_count=effective,
                    heat=len(authors), total_views=sum(views) if views else None, measured_count=len(views),
                    median_views=median(views) if views else None, daily_series=daily,
+                   daily_creators=list(map(len, contributors)), creators=creators,
                    related_videos=sample[:5], latest_videos=sorted(videos,key=lambda v:-v['pub_date'])[:5],
                    recent_creators=r, previous_creators=p, joined_creators=joined, growth=growth)
         candidates.append(row)

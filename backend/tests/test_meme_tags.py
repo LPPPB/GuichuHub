@@ -19,6 +19,19 @@ def snapshot(rows):
     return tag_snapshot(rows,NOW,lambda w: w=='过滤')
 
 
+def test_public_trend_deduplicates_creators_per_day_and_excludes_unmeasured_plays():
+    from services.public_pages import _meme
+    rows = [dict(row(1), author='甲'), row(2, mid=1), row(3, age=DAY, mid=1),
+            row(4), row(5), dict(row(6), metrics_source='unknown')]
+    _, candidates, _ = rank_tags(snapshot(rows + [rows[0]]), [], [], [], NOW)
+    item = _meme(candidates[0])
+    assert item['daily_series'] == [0, 0, 0, 0, 0, 1, 5]
+    assert item['daily_creators'] == [0, 0, 0, 0, 0, 1, 4]
+    assert item['creators'][0] == dict(mid=1, name='甲', video_count=3)
+    assert item['total_views'] == 1500 and item['measured_count'] == 5
+    assert item['related_videos'][0]['mid'] == 5
+
+
 def test_creator_order_concentration_overlap_midnight():
     rows = [row(i) for i in range(1,7)]+[row(i,'乙热梗') for i in range(1,6)]
     rows += [row(i,'批量创作',mid=1) for i in range(7,20)]
@@ -52,12 +65,13 @@ def test_database_to_instruction_preview_publish_and_undo(postgres_runtime):
     repo = BusinessRepository(postgres_runtime.sessions)
     for i in range(1,8):
         v = row(i)
-        v.update(tid=22,first_seen=NOW-60,_tag_ts=NOW-60,
+        v.update(tid=22,author=f'作者{i}',first_seen=NOW-60,_tag_ts=NOW-60,
                  tags=(['甲热梗'] if i<=4 else [])+(['乙热梗'] if i>=4 else []))
         repo.register_video_metadata(v)
         repo.record_observation(v['bvid'],NOW-1,dict(views=100,metrics_source='bilibili_stat'))
     source = snapshot(repo.meme_tag_rows([22],NOW-DAY,NOW))
     assert len(source['evidence'])==8
+    assert source['evidence'][0]['video']['author']=='作者1'
     svc = service(postgres_runtime)
     svc.ingest('t1',dict(hot_memes=source,meme_materials=board()),NOW)
     view = svc.overview('admin',NOW)

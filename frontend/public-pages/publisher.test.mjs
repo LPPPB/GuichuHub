@@ -34,6 +34,18 @@ function harness() {
   return {publisher,setInput:v=>{input=v},calls:()=>calls,failRender:()=>{failRender=true},failDisk:()=>{failDisk=true}}
 }
 
+test('both library URLs load and refresh the joined hot and material sections',async()=>{
+  const h=harness()
+  for (const version of ['one','two']) {
+    const sections={memes:section('hot','hot_memes'),'meme-materials':section(version,'meme_materials')}
+    h.setInput({schema_version:1,sections})
+    assert.deepEqual((await h.publisher.refresh()).failures,[])
+    for (const path of ['/memes','/meme-materials']) {
+      assert.deepEqual(h.publisher.snapshot().get(path).bootstrap.sections,sections)
+    }
+  }
+})
+
 test('only sources confirmed in this refresh can authorize cached meme documents',async()=>{
   const h=harness()
   h.setInput({schema_version:1,sections:{memes:section('blocked','hot_memes')}})

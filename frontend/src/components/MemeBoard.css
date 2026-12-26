@@ -1,0 +1,140 @@
+.meme-board {
+  --line: rgba(var(--haze-300), .16);
+  --paper: rgb(var(--void-900));
+  --muted: rgb(var(--haze-300));
+  --accent: rgb(var(--neon-rose));
+  --plot: clamp(120px, 19cqw, 220px);
+  --value: clamp(115px, 16cqw, 176px);
+  --gap: 16px;
+  --pad: 22px;
+  --tail: 24px;
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--haze-50));
+}
+.meme-board:has(.meme-save) { --tail: 60px; }
+.meme-board :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.meme-tools, .meme-caption, .meme-tabs, .meme-tabs button, .meme-find, .meme-line {
+  display: flex; align-items: center;
+}
+.meme-tools, .meme-caption { flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
+.meme-tabs, .meme-find, .meme-sheet {
+  background: var(--paper);
+  box-shadow: 0 1px 3px rgba(0,0,0,.04);
+  border: 1px solid var(--line);
+  border-radius: 17px;
+}
+.meme-tabs { padding: 4px; }
+.meme-tabs button {
+  padding: 9px 20px; border-radius: 12px; gap: 7px;
+  font-size: 14px; font-weight: 700; color: var(--muted);
+}
+.meme-tabs button[aria-pressed=true] { color: white; background: #cb2044; }
+.meme-tabs button:focus-visible { outline-color: currentColor; outline-offset: -4px; }
+.meme-find { gap: 9px; padding: 0 14px; height: 44px; width: min(100%, 306px); color: var(--muted); }
+.meme-find:focus-within { border-color: var(--accent); }
+.meme-find input { min-width: 0; flex: 1; background: transparent; font-size: 14px; outline: 0 !important; }
+.meme-find input::placeholder { color: var(--muted); }
+.meme-caption, .meme-columns { color: var(--muted); font-size: 12px; }
+.meme-sheet { overflow: hidden; }
+.meme-sheet:empty { display: none; }
+.meme-columns {
+  padding: 12px calc(var(--pad) + var(--tail)) 12px var(--pad);
+  display: grid; grid-template-columns: 1fr var(--plot) var(--value); gap: var(--gap);
+  background: rgba(var(--void-800), .45);
+}
+.meme-columns span:nth-child(2) { text-align: center; }
+.meme-columns span:last-child { text-align: right; }
+.meme-entry + .meme-entry, .meme-columns + .meme-entry { border-top: 1px solid var(--line); }
+.meme-line { padding: 0 var(--pad); }
+.meme-line:hover, .is-open .meme-line { background: rgba(var(--neon-rose), .035); }
+.meme-quote {
+  display: flex; align-items: center; min-width: 0; flex: 1;
+  text-align: left; min-height: 88px; padding: 14px 0;
+}
+.meme-rank { color: var(--muted); width: 44px; font-weight: 600; font-size: 15px; }
+.meme-rank.top, .meme-save:hover, .meme-save[aria-pressed=true] { color: var(--accent); }
+.meme-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.meme-title strong { display: block; font-size: 19px; line-height: 1.32; }
+.meme-title > span { display: block; font-size: 13px; color: var(--muted); margin-top: 5px; }
+.meme-spark { width: var(--plot); height: 44px; margin-left: var(--gap); color: var(--accent); }
+.meme-value { width: var(--value); text-align: right; margin-left: var(--gap); }
+.meme-value strong { display: block; font-size: 20px; line-height: 1.3; letter-spacing: -.025em; }
+.meme-value > span {
+  display: inline-block; margin-top: 5px; padding: 3px 8px; background: #cb2044; color: white;
+  font-weight: 600; font-size: 12px; line-height: 1.4; border-radius: 6px;
+}
+.meme-chevron { margin-left: 8px; color: var(--muted); }
+.is-open .meme-chevron { transform: rotate(180deg); }
+.meme-save { width: 36px; height: 44px; display: grid; place-items: center; color: var(--muted); }
+.meme-details { display: grid; padding: var(--pad); gap: 24px; font-size: 14px; overflow-wrap: anywhere; }
+.meme-details h4 { margin-bottom: 12px; font-weight: 700; font-size: 15px; }
+.meme-person {
+  display: inline-flex; gap: 6px; align-items: center; background: rgb(var(--void-800));
+  padding: 7px 10px; font-size: 12px; border-radius: 8px;
+}
+.meme-person span { color: var(--muted); white-space: nowrap; }
+.meme-person:hover { color: var(--accent); }
+.meme-cover { position: relative; display: grid; place-items: center; width: 88px; aspect-ratio: 16/10;
+  border-radius: 8px; overflow: hidden; flex: none; background: rgb(var(--void-800)); color: var(--muted); }
+.meme-cover img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+
+/* Lucian #096 · shared SVG series with a keyboard / pointer scrubber */
+.meme-board .ux {
+  --ux-surface: var(--paper); --ux-ink: rgb(var(--haze-50)); --ux-ink-3: var(--muted);
+  --ux-accent: var(--accent); --ux-surface-2: rgb(var(--void-800));
+  color: var(--ux-ink); -webkit-font-smoothing: antialiased; letter-spacing: -.01em;
+  -webkit-tap-highlight-color: transparent; overflow-wrap: break-word;
+}
+.u096 { position: relative; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 15px; color: var(--ux-ink); }
+.u096-h small { font-size: 12px; color: var(--ux-ink-3); }
+.u096-p { display: block; font-size: 24px; }
+.u096-ch { margin: 24px 12px 36px; position: relative; height: 180px; cursor: crosshair; touch-action: pan-y; color: var(--ux-accent); user-select: none; }
+.u096-plot { display: block; width: 100%; height: 100%; overflow: visible; }
+.u096-plot path { vector-effect: non-scaling-stroke; }
+.u096-base, .u096-line { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.u096-base { stroke: var(--ux-ink-3); stroke-opacity: .35; }
+.u096-cur { stroke: var(--ux-ink-3); stroke-width: 1; opacity: 0; transition: opacity .2s; }
+.u096.scrub .u096-cur { opacity: .6; }
+.u096-point {
+  position: absolute; transform: translate(-50%, calc(-100% - 6px)); font-size: 12px;
+  color: var(--ux-ink-3); pointer-events: none;
+}
+.u096-point[aria-current=true] { color: var(--ux-accent); font-weight: 700; }
+.u096-point[aria-current=true]::after {
+  content: ''; position: absolute; top: calc(100% + 6px); left: 50%; transform: translate(-50%, -50%);
+  width: 12px; height: 12px; background: currentColor; border: 2px solid var(--ux-surface); border-radius: 50%;
+}
+.u096-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; font-size: 11px; color: var(--ux-ink-3); }
+.u096-ticks span[aria-current=true] { color: var(--ux-ink); font-weight: 700; }
+.u096-rg { display: flex; padding: 3px; border-radius: 12px; background: var(--ux-surface-2); }
+.u096-rg button { height: 32px; padding: 0 10px; font-size: 12px; font-weight: 600; color: var(--ux-ink-3); border-radius: 9px; }
+.u096-rg button[aria-pressed=true] { background: var(--ux-surface); color: var(--ux-ink); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+@media (prefers-reduced-motion: reduce) { .meme-board .ux * { transition: none; animation: none; } }
+@container (max-width: 580px) {
+  .meme-board > * { --plot: clamp(56px, 22cqw, 106px); --value: 82px; --gap: 8px; --pad: 10px; --tail: 0px; }
+  .meme-board:has(.meme-save) > * { --tail: 30px; }
+  .meme-tabs, .meme-find { width: 100%; }
+  .meme-tabs button { flex: 1; justify-content: center; padding-inline: 5px; }
+  .meme-caption { font-size: 11px; gap: 4px; }
+  .meme-columns, .meme-title > span, .meme-value > span { font-size: 11px; }
+  .meme-rank { width: 23px; font-size: 12px; }
+  .meme-quote { min-height: 76px; }
+  .meme-title strong, .meme-value strong { font-size: 16px; }
+  .meme-value > span { padding: 2px 5px; }
+  .meme-chevron, .meme-title > span > span:first-child:not(:last-child) { display: none; }
+  .meme-save { width: 30px; }
+  .meme-spark { height: 36px; }
+  .meme-details { gap: 18px; padding: 13px; }
+  .u096 { padding: 10px; }
+  .u096-ch { height: 150px; }
+}
+@container (max-width: 390px) {
+  .meme-title > span > span { display: block; }
+  .meme-title > span > .meme-today { display: none; }
+  .meme-columns span:nth-child(2) { font-size: 10px; }
+  .u096-ticks span:nth-child(even) { visibility: hidden; }
+}

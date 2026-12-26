@@ -5,7 +5,13 @@ import { validateBootstrap } from '../src/publicPages/contract.js'
 const tag = html => `"${createHash('sha256').update(html).digest('hex')}"`
 export function createPublisher({fetchSections,renderPage,cache,clock=()=>Math.floor(Date.now()/1000),buildId,timeoutMs=10_000}) {
   let pages=new Map(),sections={},confirmed={},restored=false,inFlight=null
-  const bootstrapFor=(tab,all,times)=>({schema_version:1,build_id:buildId,tab_id:tab,sections:tab==='dashboard'?all:{[tab]:all[tab]},confirmed_at:tab==='dashboard'?times:{[tab]:times[tab]},render_year:new Date().getFullYear()})
+  const paired=['memes','meme-materials']
+  function bootstrapFor(tab,all,times) {
+    const keys=paired.includes(tab)?paired.filter(key=>all[key]):[tab]
+    const select=source=>tab==='dashboard'?source:Object.fromEntries(keys.map(key=>[key,source[key]]))
+    return {schema_version:1,build_id:buildId,tab_id:tab,sections:select(all),
+      confirmed_at:select(times),render_year:new Date().getFullYear()}
+  }
   async function render(route,all,times) {
     const bootstrap=bootstrapFor(route.tabId,all,times)
     if (!validateBootstrap(bootstrap)) throw Error('Invalid public content')
@@ -51,12 +57,12 @@ export function createPublisher({fetchSections,renderPage,cache,clock=()=>Math.f
       if (input?.schema_version!==1 || !input.sections || typeof input.sections!=='object') throw Error('Invalid export')
     } catch { result.failures.push('fetch');result.retainedPaths=[...pages.keys()];return result }
     finally { clearTimeout(timer) }
-    const paired=['memes','meme-materials']
     const hasReview=paired.some(tab=>input.sections[tab]?.publication_id)
-    if(hasReview) {
+    const combined=hasReview || paired.every(tab=>input.sections[tab])
+    if(combined) {
       try {
         const id=input.sections.memes?.publication_id
-        if(!id || !paired.every(tab=>input.sections[tab]?.publication_id===id && ['ready','empty'].includes(input.sections[tab]?.status)))throw Error('Incomplete review generation')
+        if((hasReview && !id) || !paired.every(tab=>input.sections[tab]?.publication_id===id && ['ready','empty'].includes(input.sections[tab]?.status)))throw Error('Incomplete review generation')
         const nextSections={...sections},nextConfirmed={...confirmed},candidate=new Map(pages)
         for(const tab of paired) {
           nextSections[tab]=input.sections[tab]
@@ -73,7 +79,7 @@ export function createPublisher({fetchSections,renderPage,cache,clock=()=>Math.f
       } catch { result.failures.push('meme-publication') }
     }
     for (const [tab,section] of Object.entries(input.sections)) {
-      if(hasReview && paired.includes(tab))continue
+      if(combined && paired.includes(tab))continue
       const route=routeForTab(tab)
       if (!route || tab==='dashboard' || !['ready','empty'].includes(section?.status)) continue
       if (sections[tab]?.content_version===section.content_version && pages.has(route.path)) {

@@ -69,9 +69,17 @@ def _meme_strings(value):
 
 def _meme_video(value):
     row = _video(value)
+    if row is not None and 'mid' in value:
+        row['mid'] = _number(value['mid'])
     if row is not None and isinstance(value.get('matched_keywords'), list):
         row['matched_keywords'] = _meme_strings(value['matched_keywords'])
     return row
+
+
+def _creator(value):
+    if isinstance(value, dict) and (_number(value.get('mid')) or 0) > 0:
+        return dict(mid=value['mid'], name=_text(value.get('name'), 100),
+                    video_count=_number(value.get('video_count')))
 
 
 def _meme(value):
@@ -85,11 +93,16 @@ def _meme(value):
     if isinstance(value.get('aliases'), list):
         row['aliases'] = _meme_strings(value['aliases'])
     row['manual'] = value.get('manual') is True
+    for key in ('video_count', 'total_views'):
+        if key in value:
+            row[key] = _number(value[key])
     if 'creator_count' in value:
-        for key in ('creator_count', 'effective_video_count', 'video_count', 'recent_creators',
-                    'previous_creators', 'joined_creators', 'median_views','measured_count'):
+        for key in ('creator_count', 'effective_video_count', 'recent_creators',
+                    'previous_creators', 'joined_creators', 'median_views', 'measured_count'):
             row[key] = _number(value.get(key))
         row['daily_series'] = [_number(n) for n in value.get('daily_series', [])[:7]]
+        row['daily_creators'] = [_number(n) for n in value.get('daily_creators', [])[:7]]
+        row['creators'] = _rows(value.get('creators'), _creator)
         row['related_tags'] = value.get('related_tags', [])
         row['latest_videos'] = _rows(value.get('latest_videos'), _meme_video, 5)
     row['manual_position'] = _number(value.get('manual_position'))
@@ -104,7 +117,7 @@ def _material(value):
             'manual_position': _number(value.get('manual_position')),
             'aliases': [s[:500] for s in (value.get('aliases') or [])[:20] if isinstance(s, str)] if isinstance(value.get('aliases'), list) else [],
             'video_count': _number(value.get('video_count')), 'total_views': _number(value.get('total_views')),
-            'related_videos': _rows(value.get('related_videos'), _video, 20),
+            'related_videos': _rows(value.get('related_videos'), _meme_video, 20),
             'related_songs': _rows(value.get('related_songs'), _song, 20)}
 
 

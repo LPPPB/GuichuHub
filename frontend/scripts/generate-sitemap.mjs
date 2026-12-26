@@ -46,7 +46,7 @@ async function discover(directory) {
 const urls = []
 if (includePublicRoutes) {
   if (canonical.origin !== SITE_ORIGIN) throw new Error('Invalid sitemap home: runtime routes require the public site origin')
-  urls.push(...PUBLIC_ROUTES.filter(route => !route.noindex).map(route => new URL(route.path, canonical.origin).href))
+  urls.push(...PUBLIC_ROUTES.filter(route => !route.noindex && !route.canonicalPath).map(route => new URL(route.path, canonical.origin).href))
 }
 // Encode literal #, ?, %, spaces and Unicode in filesystem names, while
 // preserving RFC 3986 path-segment delimiters such as & and :.

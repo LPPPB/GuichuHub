@@ -100,7 +100,7 @@ try {
       }))
       assert.ok(iconCenters.every(center => Math.abs(center - iconCenters[0]) < 1), 'Collapsed navigation and action icons must share one center line')
       const navigation = page.getByRole('navigation', { name: '主导航' })
-      for (const name of ['总览', '鬼畜榜', '梗素材库', '弹幕 & 评论']) {
+      for (const name of ['总览', '鬼畜榜', '热梗', '热歌 BGM', '弹幕 & 评论']) {
         assert.equal(await navigation.getByRole('link', { name, exact: true }).isVisible(), true, `${name} must remain reachable`)
       }
       await screenshot('collapsed')

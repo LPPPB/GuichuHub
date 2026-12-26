@@ -2,7 +2,7 @@ import { SITE_ORIGIN } from './publicRoutes'
 
 export function publicPageMetadata(route) {
   const title=route.tabId==='dashboard' ? route.title : `${route.title} · GuichuHub`
-  const canonical=SITE_ORIGIN+route.path
+  const canonical=SITE_ORIGIN+(route.canonicalPath || route.path)
   return {title,canonical,metas:[
     ['name','description',route.description],
     ['name','robots',`${route.noindex ? 'noindex' : 'index'}, follow`],

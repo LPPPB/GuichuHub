@@ -92,10 +92,16 @@ test('a running publisher refuses pages requested by a different client build',a
 
 test('an unrelated source failure does not block a safely confirmed meme page',async t=>{
   const pages=new Map([['/memes',{html:'safe empty list',etag:'"new"'}]])
-  const base=await server(t,pages,async()=>({failures:['songs'],validatedTabs:['memes']}))
+  const base=await server(t,pages,async()=>({failures:['songs'],validatedTabs:['memes','meme-materials']}))
   const response=await fetch(base+'/memes')
   assert.equal(response.status,200)
   assert.equal(await response.text(),'safe empty list')
+})
+
+test('a merged library never serves unconfirmed material links',async t=>{
+  const pages=new Map([['/memes',{html:'stale material',etag:'"old"'}]])
+  const base=await server(t,pages,async()=>({failures:[],validatedTabs:['memes']}))
+  assert.equal((await fetch(base+'/memes')).status,503)
 })
 
 test('an adjustment that expires during refresh cannot serve stale HTML',async t=>{

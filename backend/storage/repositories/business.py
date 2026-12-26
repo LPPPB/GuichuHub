@@ -53,6 +53,14 @@ class BusinessRepository:
             "pic": video.get("cover") or video.get("pic"),
         }
         with self._sessions.begin() as session:
+            # Keep the uploader already supplied by the feed. Never opt anyone
+            # into tracking or replace a curated profile.
+            author = video.get('author')
+            if isinstance(row['mid'], int) and row['mid'] > 0 and isinstance(author, str) and author.strip():
+                profile = insert(ups).values(mid=row['mid'], name=author.strip()[:100], tracked=False)
+                session.execute(profile.on_conflict_do_update(
+                    index_elements=[ups.c.mid], set_={'name': profile.excluded.name},
+                    where=(ups.c.tracked.is_(False) & ups.c.name.is_distinct_from(profile.excluded.name))))
             existing_source = session.execute(select(videos.c.source).where(
                 videos.c.bvid == bvid,
             ).with_for_update()).scalar_one_or_none()
@@ -252,8 +260,9 @@ class BusinessRepository:
     def meme_tag_rows(self, tids, start_ts, now):
         # Same population as tag_heat_rows, before aggregation and LIMIT.
         query = text("""
-            SELECT v.bvid,v.title,v.pic,v.mid,v.pub_date,t.tag,o.views,o.metrics_source
+            SELECT v.bvid,v.title,v.pic,v.mid,u.name AS author,v.pub_date,t.tag,o.views,o.metrics_source
             FROM app.videos v
+            LEFT JOIN app.ups u ON u.mid=v.mid
             JOIN LATERAL (
                 SELECT views,metrics_source FROM app.video_observations
                 WHERE bvid=v.bvid AND ts<=:now ORDER BY ts DESC LIMIT 1

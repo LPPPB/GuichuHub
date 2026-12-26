@@ -20,7 +20,7 @@ export function createPublicPageHandler({publisher,buildId}) {
     if(['/', '/memes', '/meme-materials'].includes(path)) {
       try {
         const result=await publisher.refresh({afterCurrent:true})
-        const required=path==='/'?['memes','meme-materials']:[resolved.route.tabId]
+        const required=['memes','meme-materials']
         if(!required.every(tab=>result.validatedTabs?.includes(tab)))throw Error('Rules refresh unavailable')
       } catch {
         return send(503,'<h1>公开数据暂不可用</h1>',{'Retry-After':'15','X-Robots-Tag':'noindex'})

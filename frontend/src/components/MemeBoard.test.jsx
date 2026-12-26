@@ -24,6 +24,46 @@ it('does not claim a decline when coverage is missing',()=>{
   expect(screen.getByText(/样本不足/)).toBeTruthy()
   expect(screen.queryByText('新话题')).toBeNull()
 })
+it('joins materials once without changing seven day counts and supports keyboard inspection',()=>{
+  const hot={...row,creators:[{mid:42,name:'作者甲',video_count:2}],daily_creators:[0,1,1,0,1,1,0],
+    total_views:1200,measured_count:3,latest_videos:row.related_videos}
+  const material={meme_id:'a',name:'素材别名',total_views:9999,
+    related_videos:[...row.related_videos,{bvid:'BV2222222222',title:'旧作品'}],
+    related_songs:[{bvid:'BV3333333333',name:'配乐'}]}
+  render(<MemeBoard rows={[hot]} materials={[material,{name:'未上榜素材'}]} board={board}/>)
+  expect(screen.getByText('未上榜素材')).toBeVisible()
+  expect(screen.getByText(/1200\*/)).toBeVisible()
+  expect(screen.getByText(/仅合计已实测/)).toBeVisible()
+  expect(screen.queryByText(/9999/)).toBeNull()
+  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'素材别名'}})
+  fireEvent.click(screen.getByText('甲热梗'))
+  expect(screen.getAllByText('甲作品')).toHaveLength(1)
+  expect(screen.getByText('旧作品')).toBeVisible()
+  expect(screen.getByText('配乐')).toBeVisible()
+  expect(screen.getByRole('link',{name:/作者甲/})).toHaveAttribute('href','https://space.bilibili.com/42')
+  const slider=screen.getByRole('slider')
+  fireEvent.keyDown(slider,{key:'ArrowLeft'})
+  expect(slider).toHaveAttribute('aria-valuenow','5')
+  fireEvent.click(screen.getByText('UP 主数'))
+  expect(slider).toHaveAttribute('aria-label','七日参与 UP 主趋势')
+  fireEvent.click(screen.getByText('甲热梗'))
+  expect(screen.queryByRole('slider')).toBeNull()
+})
+
+it('keeps old snapshots usable with no invented timeline',()=>{
+  render(<MemeBoard rows={[{keyword:'旧梗',related_videos:row.related_videos}]} materials={[{name:'旧梗'}]}/>)
+  fireEvent.click(screen.getByText('旧梗'))
+  expect(screen.getByText('甲作品')).toBeVisible()
+  expect(screen.queryByRole('slider')).toBeNull()
+})
+
+it('does not draw an unobserved day as zero after midnight',()=>{
+  render(<MemeBoard rows={[row]} board={{...board,meta:{...board.meta,window_start:0}}}/>)
+  fireEvent.click(screen.getByText('甲热梗'))
+  expect(screen.queryByRole('slider')).toBeNull()
+  expect(screen.getByText('等待更新七日趋势')).toBeVisible()
+})
+
 it('requires explicit staging of an assistant suggestion',async()=>{
   const dictionaryEdit=vi.fn()
   const edit={action:'merge',source:'a',target:'b'}

@@ -4,7 +4,7 @@ import { friendLinks } from '../config/friendLinks'
 import './SiteFooter.css'
 import HomeIntroduction from './HomeIntroduction'
 
-const footerTabIds = new Set(['dashboard', 'kichu-rank', 'memes', 'videos', 'meme-materials', 'up-trends'])
+const footerTabIds = new Set(['dashboard', 'kichu-rank', 'memes', 'videos', 'up-trends'])
 
 export default function SiteFooter({ tabGroups, activeTab, onNavigate, renderYear }) {
   const navigation = tabGroups.flatMap((group) => group.tabs).filter((tab) => footerTabIds.has(tab.id))
