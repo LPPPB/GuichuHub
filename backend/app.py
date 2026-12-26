@@ -345,7 +345,9 @@ def route_dashboard():
 def route_memes():
     from services.meme_visibility import filter_meme_sections
     data = get_data()
-    return jsonify({'success': True, 'data': filter_meme_sections(data).get('hot_memes', [])})
+    result = filter_meme_sections(data)
+    return jsonify({'success': True, 'data': result.get('hot_memes', []),
+                    'tag_board': result.get('meme_publication', {}).get('tag_board')})
 
 
 @app.route('/api/songs', methods=['GET'])

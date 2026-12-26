@@ -49,7 +49,7 @@ export default function MemeCard({
           <div className="flex items-center justify-between text-xs">
             <span className="inline-flex items-center gap-1 text-haze-300">
               <TrendingUp size={13} className="text-neon-rose" />
-              热度
+              {meme.creator_count!=null?'参与 UP 主 · '+meme.video_count+' 部作品':'热度'}
             </span>
             <span className="kb-num text-neon-rose">{meme.heat == null ? '—' : formatNumber(meme.heat)}</span>
           </div>

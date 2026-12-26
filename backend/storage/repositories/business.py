@@ -86,12 +86,14 @@ class BusinessRepository:
                     index_elements=[video_observations.c.bvid, video_observations.c.ts],
                     set_={key: value for key, value in metrics.items() if key not in {"bvid", "ts"}},
                 ))
+            tag_ts = ts if ts is not None else video.get('_tag_ts')
+            if tag_ts is not None:
                 for tag in {str(value or "").strip() for value in (video.get("tags") or [])} - {""}:
                     session.execute(insert(video_tags).values(
-                        bvid=bvid, tag=tag, ts=ts,
+                        bvid=bvid, tag=tag, ts=tag_ts,
                     ).on_conflict_do_update(
                         index_elements=[video_tags.c.bvid, video_tags.c.tag],
-                        set_={"ts": ts},
+                        set_={"ts": tag_ts},
                     ))
 
     def record_observation(self, bvid: str, ts: int, metrics: dict, *, connection=None) -> None:
@@ -246,6 +248,22 @@ class BusinessRepository:
                 "start_ts": int(previous_ts), "end_ts": int(latest_ts),
             })
         return sorted(items, key=lambda item: item["growth"], reverse=True)[:limit]
+
+    def meme_tag_rows(self, tids, start_ts, now):
+        # Same population as tag_heat_rows, before aggregation and LIMIT.
+        query = text("""
+            SELECT v.bvid,v.title,v.pic,v.mid,v.pub_date,t.tag,o.views,o.metrics_source
+            FROM app.videos v
+            JOIN LATERAL (
+                SELECT views,metrics_source FROM app.video_observations
+                WHERE bvid=v.bvid AND ts<=:now ORDER BY ts DESC LIMIT 1
+            ) o ON true
+            LEFT JOIN app.video_tags t ON v.bvid=t.bvid AND t.ts<=:now
+            WHERE v.tid=ANY(:tids) AND v.pub_date BETWEEN :start AND :now
+            ORDER BY v.bvid,t.tag
+        """)
+        with self._sessions() as session:
+            return session.execute(query,dict(tids=sorted(tids),start=start_ts,now=now)).mappings().all()
 
     def tag_heat_rows(self, tids: list[int], min_count: int, *,
                       start_ts: int, end_ts: int) -> list[dict]:

@@ -224,7 +224,7 @@ export const api = {
   // 弹幕热词升温榜：最近完整批次 vs 此前基准批次（按每万词出现率归一化）
   getRisingWords: (recentBatches = 2, baseBatches = 6, limit = 30) =>
     request(`/danmaku/rising-words?recent_batches=${recentBatches}&base_batches=${baseBatches}&limit=${limit}`),
-  memeReview: (path, method = 'GET', body) => request(`/admin/meme-review/${path}`, {method, ...(body ? {body: JSON.stringify(body)} : {})}),
+  memeReview: (path, method = 'GET', body) => request(`/admin/meme-review/${path}`, {method, timeout:path==='assistant'?45000:15000, ...(body ? {body: JSON.stringify(body)} : {})}),
   // 开发者模式：梗素材库停用词表
   getMemeStopwords: () => request('/config/meme-stopwords'),
   saveMemeStopwords: (categories) =>

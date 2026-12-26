@@ -12,6 +12,7 @@ from storage.models import (meme_review_state as states, meme_review_runs as run
     meme_review_publications as publications, meme_review_operations as operations,
     meme_review_drafts as drafts, dashboard_state, videos)
 from services.meme_windows import WINDOW_DAYS, video_expiry
+from services.meme_tags import VERSION, DAY, midnight, rank_tags
 from services.meme_review import BOARDS, resolve, validate_dictionary, rank_evidence, apply_adjustments, dictionary_index
 
 
@@ -82,7 +83,7 @@ class MemePublicationService:
 
     def _token(self, row, proposal, blocked, now):
         active = [a for a in row['payload']['adjustments'] if a['expires_at'] > now]
-        return digest([row['revision'], proposal, blocked, active])
+        return digest([row['revision'], proposal, blocked, active, midnight(now)])
 
     def _proposal(self, state, proposal, now):
         if not isinstance(proposal, dict) or set(proposal) - {'dictionary', 'adjustments'}:
@@ -158,6 +159,7 @@ class MemePublicationService:
         boards, candidates, times = {}, {}, {}
         expiries = [a['expires_at'] for a in state['adjustments'] if a['expires_at'] > now]
         base_boards = {}
+        tag_board = None
         for board in BOARDS:
             run_id = state['latest'].get(board)
             run = session.execute(select(runs).where(runs.c.id == run_id)).mappings().first() if run_id else None
@@ -175,12 +177,20 @@ class MemePublicationService:
             lookup = dictionary_index(records)
             if state['dictionary_version'] and run and not source.get('evidence_complete'):
                 raise ValueError('complete evidence required for dictionary recalculation')
-            candidates[board] = rank_evidence(board, evidence, records, blocked,
-                source.get('songs', []), source.get('seeds', []), all_candidates=True)
-            if state['dictionary_version'] or len(evidence) != len(raw):
+            is_tags = board == 'hot_memes' and source.get('algorithm') == VERSION
+            if is_tags:
+                rows, candidates[board], tag_board = rank_tags(source,records,blocked,state['adjustments'],now)
+                expiries.append(midnight(now)+DAY)
+                stale_at = tag_board['meta']['data_as_of']+14*3600
+                if stale_at > now:
+                    expiries.append(stale_at)
+            else:
+                candidates[board] = rank_evidence(board, evidence, records, blocked,
+                    source.get('songs', []), source.get('seeds', []), all_candidates=True)
+            if not is_tags and (state['dictionary_version'] or len(evidence) != len(raw)):
                 rows = rank_evidence(board, evidence, records, blocked,
                     source.get('songs', []), source.get('seeds', []))
-            else:
+            elif not is_tags:
                 rows = deepcopy(source.get('cards', []))
                 if not raw:
                     # Legacy snapshots cannot prove the age of linked videos.
@@ -191,9 +201,10 @@ class MemePublicationService:
                     card['meme_id'] = identifier
                     card['aliases'] = [a for a in card.get('aliases', []) if a != name]
             if include_base:
+                base = rank_tags(source,records,blocked,[],now)[0] if is_tags else rows
                 base_boards[board] = [
-                    {key: item[key] for key in ('meme_id', 'keyword', 'name', 'heat', 'video_count') if key in item}
-                    for item in apply_adjustments(board, rows, records, [], blocked, now)
+                    {key: item[key] for key in ('meme_id', 'keyword', 'name', 'heat', 'video_count', 'creator_count') if key in item}
+                    for item in apply_adjustments(board, base, records, [], blocked, now)
                 ]
             boards[board] = apply_adjustments(board, rows, records, state['adjustments'], blocked, now, candidates[board])
             for adjustment in state['adjustments']:
@@ -211,6 +222,8 @@ class MemePublicationService:
                     if not any(v['bvid'] == bv for v in item['related_videos']):
                         v = metadata[bv]
                         expiry = video_expiry(board, v, now)
+                        if is_tags and (v.get('pub_date') or 0) < midnight(now)-6*DAY:
+                            continue
                         if not expiry:
                             continue
                         expiries.append(expiry)
@@ -221,6 +234,7 @@ class MemePublicationService:
                     item.update(heat=None,total_views=None,video_count=None,manual=True,trend_label='人工收录')
         expiry = min(expiries, default=None)
         return dict(boards=boards, sources=deepcopy(state['latest']), source_times=times,
+                    **({'tag_board':tag_board} if tag_board else {}),
                     dictionary_version=state['dictionary_version'], expires_at=expiry,
                     rules_hash=digest([blocked, WINDOW_DAYS]), candidates=candidates, redirects=deepcopy(state['redirects']),
                     **({'base_boards': base_boards} if include_base else {}))
@@ -252,14 +266,16 @@ class MemePublicationService:
                     state['latest'][board] = str(run_id)
                 terms = [h['raw_term'] for h in source.get('evidence', [])]
                 terms += [c.get('keyword') or c.get('name') for c in source.get('cards', [])]
-                for term in terms:
+                by_id = {r['id']: r for r in state['dictionary']}
+                for term in dict.fromkeys(terms):
                     if not term:
                         continue
                     identifier, name = resolve(term, lookup)
-                    record = next((r for r in state['dictionary'] if r['id'] == identifier), None)
+                    record = by_id.get(identifier)
                     if record is None:
                         record = dict(id=identifier, name=name, aliases=[])
                         state['dictionary'].append(record)
+                        by_id[identifier] = record
                     if term != name and term not in record['aliases']:
                         record['aliases'].append(term)
                     from utils.meme_aliases import normalize_meme_key
@@ -351,9 +367,13 @@ class MemePublicationService:
             run = session.execute(select(runs).where(runs.c.id == state.get('last_run'))).mappings().first()
             recent = [dict(id=r['id'],finished_at=r['finished_at'],boards={b:dict(
                 complete=v.get('complete') is True, evidence_complete=v.get('evidence_complete') is True,
-                count=len(v.get('cards',[]))) for b,v in r['boards'].items()})
+                count=None if v.get('algorithm') == VERSION else len(v.get('cards',[]))) for b,v in r['boards'].items()})
                       for r in session.execute(select(runs).order_by(runs.c.finished_at.desc(),runs.c.id).limit(14)).mappings()]
             overlap = {}
+            shadow = (run['context'] or {}).get('shadow_tags') if run else None
+            if shadow:
+                trial, _, extra = rank_tags(shadow,state['dictionary'],self._blocked(session),[],now)
+                result['shadow_tags'] = dict(extra, active=trial[:30])
             lookup = dictionary_index(state['dictionary'])
             for source in (run['boards'].values() if run else []):
                 for hit in source.get('evidence', []):
@@ -584,4 +604,4 @@ def public_review_data(data, now=None):
     if any(board not in result['sources'] for board in BOARDS):
         raise ReviewUnavailable('review publication awaits complete source evidence')
     return dict(data, **result['boards'], meme_publication={k: result[k] for k in
-        ('id', 'expires_at', 'source_times', 'dictionary_version', 'redirects')})
+        ('id', 'expires_at', 'source_times', 'dictionary_version', 'redirects', 'tag_board') if k in result})

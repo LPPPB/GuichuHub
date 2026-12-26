@@ -2,6 +2,7 @@ import {useEffect, useRef, useState} from 'react'
 import {api} from '../utils/api'
 import {byHeat, nameOf, reviewSelection, selectionAdjustments} from '../utils/memeReviewSelection'
 import MemeReviewSelection from './MemeReviewSelection'
+import MemeAssistant from './MemeAssistant'
 
 const empty = () => ({dictionary:[], adjustments:[]})
 const tabs = [['today','今日待办'],['adjustments','当前调整'],['dictionary','梗词典'],['seeds','采集种子词']]
@@ -106,6 +107,7 @@ export default function MemeReviewCenter({initialTab='today', onRules}) {
     {!data && <p>加载审核数据…</p>}
 
     {tab==='today' && <div className="space-y-3">
+      {data && <MemeAssistant {...{data,preview,proposal,busy,stage,dictionaryEdit}}/>}
       {!!data?.suspected_aliases?.length && <details className="bg-amber-50 border border-amber-200 rounded-xl p-3"><summary className="cursor-pointer text-sm">{data.suspected_aliases.length} 组词条证据高度重叠，待人工确认</summary>{data.suspected_aliases.map((pair,i)=><p key={i} className="text-sm mt-2">{displayName(pair.source)} / {displayName(pair.target)} · 共用 {pair.shared} 个 BV <button className="text-sky-700 underline" onClick={()=>{setMergeSource(pair.source);setMergeTarget(pair.target);setTab('dictionary')}}>检查是否同义</button></p>)}</details>}
       <div className="flex flex-wrap gap-2">
         {Object.entries(labels).map(([id,label])=><button key={id} aria-pressed={board===id} className={`${button} ${board===id?'!bg-sky-100 !border-sky-400':''}`} onClick={()=>{setBoard(id);setEvidence(null)}}>{label}</button>)}
@@ -115,7 +117,7 @@ export default function MemeReviewCenter({initialTab='today', onRules}) {
       </div>
       {data?.source_status?.[board] && data.source_status[board]!=='complete' && <p className="text-amber-700 text-sm">本期来源不完整，继续使用上次有效结果。</p>}
       <p className="text-xs text-slate-500">数据时间：{date(data?.preview?.source_times?.[board])}</p>
-      {!!data?.recent_runs?.length && <details className="bg-white border rounded-xl p-3"><summary className="text-sm cursor-pointer">最近 {data.recent_runs.length} 期采集记录</summary>{data.recent_runs.map(run=><p key={run.id} className="text-xs mt-2">{run.id} · {date(run.finished_at)} · {Object.entries(run.boards).map(([b,status])=>`${labels[b]} ${status.count}项${status.complete?'':'（保留上期）'}${status.evidence_complete?'':' · 证据不完整'}`).join('；')}</p>)}</details>}
+      {!!data?.recent_runs?.length && <details className="bg-white border rounded-xl p-3"><summary className="text-sm cursor-pointer">最近 {data.recent_runs.length} 期采集记录</summary>{data.recent_runs.map(run=><p key={run.id} className="text-xs mt-2">{run.id} · {date(run.finished_at)} · {Object.entries(run.boards).map(([b,status])=>`${labels[b]} ${status.count==null?'标签快照':status.count+'项'}${status.complete?'':'（保留上期）'}${status.evidence_complete?'':' · 证据不完整'}`).join('；')}</p>)}</details>}
       {data && <MemeReviewSelection key={board} selection={visibleSelection} onChange={selectRows} disabled={busy || !!preview} onInspect={inspect}
         onSeed={entry=>{setSeedCandidate(entry.meme_id);setSeedSearch(nameOf(entry));setTab('seeds')}}/>}
       {evidence && <aside className="bg-white border rounded-xl p-4 space-y-2"><div className="flex justify-between"><h3>{evidence.name} · {evidence.total} 条证据</h3><button className={button} onClick={()=>setEvidence(null)}>关闭证据</button></div>

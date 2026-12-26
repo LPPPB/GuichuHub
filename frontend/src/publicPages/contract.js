@@ -25,5 +25,10 @@ export function initialProps(bootstrap) {
   for (const section of Object.values(bootstrap.sections)) {
     if (section.status !== 'unavailable') Object.assign(initialData, section.data.dashboard || section.data)
   }
+  // The materials projection only carries the shared identity metadata.
+  const memes = bootstrap.sections.memes
+  if (memes?.status !== 'unavailable' && memes?.data.meme_publication?.tag_board) {
+    initialData.meme_publication = memes.data.meme_publication
+  }
   return {initialTab: bootstrap.tab_id, initialData, initialAux: bootstrap, renderYear: bootstrap.render_year}
 }

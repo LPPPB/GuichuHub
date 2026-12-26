@@ -19,8 +19,13 @@ def register_meme_review_routes(app, require_admin, request_actor):
             if not isinstance(body, dict):
                 return jsonify(success=False, message='参数必须是对象'), 400
             try:
-                if action == 'overview':
+                if action == 'assistant':
+                    from services.meme_assistant import suggest
+                    result = suggest(body, svc.overview(owner, now))
+                elif action == 'overview':
+                    from services.meme_assistant import capabilities
                     result = dict(svc.overview(owner, now), mode=os.environ.get('MEME_REVIEW_MODE', 'shadow'))
+                    result['assistant'] = capabilities()
                 elif action in ('dictionary', 'adjustments'):
                     result = svc.overview(owner, now)[action]
                 elif action == 'evidence':
@@ -46,7 +51,7 @@ def register_meme_review_routes(app, require_admin, request_actor):
                 return jsonify(success=False, message=str(error)), 400
         return route
 
-    for action, method in [('overview', 'GET'), ('dictionary', 'GET'), ('adjustments', 'GET'), ('evidence', 'GET'),
+    for action, method in [('assistant','POST'), ('overview', 'GET'), ('dictionary', 'GET'), ('adjustments', 'GET'), ('evidence', 'GET'),
                            ('cleanup-preview', 'GET'), ('draft', 'PUT'), ('preview', 'POST'),
                            ('publish', 'POST'), ('undo-preview', 'POST'), ('undo', 'POST')]:
         app.add_url_rule('/api/admin/meme-review/'+action, 'meme-review-'+action, endpoint(action), methods=[method])

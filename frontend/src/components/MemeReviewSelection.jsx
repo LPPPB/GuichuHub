@@ -155,7 +155,7 @@ export default function MemeReviewSelection({selection, onChange, onInspect, onS
         <div className="min-w-0 flex-1">
           <h4 className="break-words text-sm font-semibold leading-snug text-slate-900">{name}</h4>
           <p className="mt-0.5 text-xs tabular-nums text-slate-500">
-            {entry.heat==null ? '暂无热度' : `热度 ${entry.heat.toLocaleString('zh-CN')}`}
+            {entry.creator_count!=null ? `${entry.creator_count} 位 UP 主` : entry.heat==null ? '暂无热度' : `热度 ${entry.heat.toLocaleString('zh-CN')}`}
             {entry.video_count!=null && ` · ${entry.video_count} 个视频`}
           </p>
         </div>

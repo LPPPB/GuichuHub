@@ -213,6 +213,8 @@ def _crawl_job_locked(trigger,*,guard):
                   and all(nonnegative_int(row.get(k)) is not None for k in STAT_KEYS.values())
                   and ts<=row.get('observed_at',0)<=int(time.time()))
             if trigger=='startup' or (result is not None and not real):
+                if row.get('tags'):
+                    row['_tag_ts'] = ts
                 business.register_video_metadata({**row,'source':source},new_tier=row.get('observe_tier','warm'))
             elif preserve:
                 business.record_video(row,ts=ts,source=source,preserve_tier=True)
@@ -233,6 +235,25 @@ def _crawl_job_locked(trigger,*,guard):
             persist_data({k:v for k,v in new_data.items() if not k.startswith('_')})
         if review is not None:
             from services.meme_publication import get_meme_review_service
+            mode_tags = os.getenv('MEME_TAG_BOARD', 'off')
+            if mode_tags in ('active','shadow'):
+                from config import KICHU_TIDS_WITH_PARENT
+                from collectors.bilibili import is_useless_tag
+                from services.meme_tags import tag_snapshot, midnight, DAY
+                cutoff = int(time.time())
+                try:
+                    snapshot = tag_snapshot(business.meme_tag_rows(
+                        KICHU_TIDS_WITH_PARENT, midnight(cutoff)-6*DAY, cutoff), cutoff, is_useless_tag)
+                except Exception as exc:
+                    # A failed auxiliary query must not suppress the materials publication.
+                    logger.warning('热梗标签快照失败，保留原有发布: %s', type(exc).__name__)
+                    snapshot = dict(complete=False, evidence_complete=False, evidence=[],
+                                    cards=[], source_status='tag_snapshot_failed')
+                if mode_tags == 'active':
+                    review['context']['legacy_hot'] = review['boards']['hot_memes']
+                    review['boards']['hot_memes'] = snapshot
+                elif snapshot.get('meta'):
+                    review['context']['shadow_tags'] = snapshot
             get_meme_review_service().ingest(str(run_id), review['boards'], int(time.time()), review['context'])
         tsdb.finish_crawl_run(run_id,'success',dict(summary,mode='startup_no_obs' if trigger=='startup' else summary.get('mode','legacy'),
                                                   videos_registered=len(all_videos),videos_recorded=records_written))

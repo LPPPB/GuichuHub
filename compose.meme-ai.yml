@@ -1,0 +1,14 @@
+# Optional override. Supply two host paths; an unused provider can use an empty file.
+services:
+  api:
+    environment:
+      DEEPSEEK_API_KEY_FILE: /run/secrets/meme_deepseek
+      MIMO_API_KEY_FILE: /run/secrets/meme_mimo
+    secrets:
+      - meme_deepseek
+      - meme_mimo
+secrets:
+  meme_deepseek:
+    file: ${MEME_DEEPSEEK_KEY_PATH:?Set MEME_DEEPSEEK_KEY_PATH}
+  meme_mimo:
+    file: ${MEME_MIMO_KEY_PATH:?Set MEME_MIMO_KEY_PATH}

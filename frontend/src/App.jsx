@@ -1,4 +1,5 @@
 import RankingSource from './components/RankingSource'
+import MemeBoard from './components/MemeBoard'
 import { useState, useEffect, useRef, lazy, Suspense, startTransition } from 'react'
 import { usePublicNavigation } from './routing/usePublicNavigation'
 import PublicLink, { PublicNavigationAvailability } from './routing/PublicLink'
@@ -365,7 +366,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
                   <DashboardRanking meta={data.kichu_rank_meta} videos={data.kichu_rank || []} formatNumber={formatNumber}
                                     onViewAll={() => setActiveTab('kichu-rank')} />
 
-                  <Section title="今日热梗 TOP" icon={<Flame size={20} className="text-neon-rose" />}
+                  <Section title={data.meme_publication?.tag_board?'近 7 天热梗':'今日热梗 TOP'} icon={<Flame size={20} className="text-neon-rose" />}
                            total={data.hot_memes?.length}>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {data.hot_memes?.slice(0, 6).map((m, i) => (
@@ -463,14 +464,16 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
             {!loading && activeTab === 'memes' && (
               <>
                 <ContentHeading backToTopTarget title="热梗库" icon={<Flame />}
-                                description="从热门视频中提取的关键词梗，按热度排序。" />
+                                description={data.meme_publication?.tag_board?'从鬼畜区投稿标签中发现多人参与的创作话题。':'从热门视频中提取的关键词梗，按热度排序。'} />
+                {data.meme_publication?.tag_board ? <MemeBoard rows={data.hot_memes} board={data.meme_publication.tag_board}
+                  favorite={m=>handleAddFavorite('meme',m)} isFav={m=>isFav('meme',m)} formatNumber={formatNumber}/> :
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {data.hot_memes?.map((m, i) => (
                     <MemeCard key={m.keyword || i} meme={m} index={i} trendColor={trendColor} formatNumber={formatNumber}
                               maxHeat={maxHeat} onFavorite={() => handleAddFavorite('meme', m)} isFavorited={isFav('meme', m)} staggerDelay={d(i, 35)} />
                   ))}
                   {data.hot_memes?.length === 0 && <EmptyHint colSpan={3} text="暂无热梗数据" />}
-                </div>
+                </div>}
               </>
             )}
 

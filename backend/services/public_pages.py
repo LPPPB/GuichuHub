@@ -85,6 +85,13 @@ def _meme(value):
     if isinstance(value.get('aliases'), list):
         row['aliases'] = _meme_strings(value['aliases'])
     row['manual'] = value.get('manual') is True
+    if 'creator_count' in value:
+        for key in ('creator_count', 'effective_video_count', 'video_count', 'recent_creators',
+                    'previous_creators', 'joined_creators', 'median_views','measured_count'):
+            row[key] = _number(value.get(key))
+        row['daily_series'] = [_number(n) for n in value.get('daily_series', [])[:7]]
+        row['related_tags'] = value.get('related_tags', [])
+        row['latest_videos'] = _rows(value.get('latest_videos'), _meme_video, 5)
     row['manual_position'] = _number(value.get('manual_position'))
     return row
 
@@ -205,6 +212,12 @@ def build_public_sections(dashboard: dict, up_analysis: dict | None) -> dict:
             sections[tab]['publication_id'] = meta['id']
             sections[tab]['expires_at'] = meta['expires_at']
             sections[tab]['source_updated_at'] = meta['source_times'].get(field)
+            meta = dict(meta)
+            if tab != 'memes':
+                meta.pop('tag_board',None)
+            elif meta.get('tag_board'):
+                tag_board = meta['tag_board']
+                meta['tag_board'] = dict(meta=tag_board['meta'], rising=_rows(tag_board['rising'], _meme, 30))
             sections[tab]['data']['meme_publication'] = meta
             sections[tab]['content_version'] = hashlib.sha256(json.dumps(sections[tab]['data'], sort_keys=True).encode()).hexdigest()
     words = _rows(dashboard.get('danmaku_words'), _word)

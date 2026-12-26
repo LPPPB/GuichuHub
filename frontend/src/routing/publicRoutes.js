@@ -5,7 +5,7 @@ export const PUBLIC_ROUTES = [
   {tabId: 'dashboard', path: '/', title: 'GuichuHub｜B站鬼畜热点、素材与趋势看板', description: SITE_DESCRIPTION},
   {tabId: 'kichu-rank', path: '/rankings/kichu', title: '鬼畜区排行榜', description: '查看 B站鬼畜区近期热门作品及其播放、互动和最近观测数据，了解鬼畜创作热点与榜单变化。'},
   {tabId: 'topics', path: '/rankings/topics', title: '专题榜', description: '浏览鬼畜热梗专题，按累计播放量查看各专题收录的 B 站作品。'},
-  {tabId: 'memes', path: '/memes', title: '热梗', description: '查看从热门视频中提取的关键词梗及其热度、相关视频和变化趋势，为鬼畜选题与素材发现提供参考。'},
+  {tabId: 'memes', path: '/memes', title: '热梗', description: '查看鬼畜区创作热点、参与 UP 主、近期投稿与相关作品，发现值得关注的二创话题。'},
   {tabId: 'videos', path: '/rankings/potential', title: '潜力视频', description: '发现已发布的鬼畜作品中具有爆发潜力的视频，结合播放与互动数据比较本批候选作品，观察创作趋势。'},
   {tabId: 'meme-materials', path: '/meme-materials', title: '梗素材库', description: '浏览热门梗素材、相关视频及热度信息，帮助 B站鬼畜创作者寻找二创素材和选题线索。'},
   {tabId: 'songs', path: '/bgm', title: '热歌 BGM', description: '浏览近期热门 BGM、相关视频与热度变化，为鬼畜创作挑选音乐和音频素材提供参考。'},

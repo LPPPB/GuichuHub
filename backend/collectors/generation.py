@@ -138,6 +138,19 @@ def generate_collection(*,context,official_snapshot,pending,mode):
         for video in all_inputs:
             bvid=video['bvid']
             found[bvid]=merge_video(found.get(bvid),video)
+        # Only spend remaining full-round capacity; no extra observation requests.
+        import os
+        if os.environ.get('MEME_TAG_BOARD') in ('shadow', 'active'):
+            from config import KICHU_TIDS_WITH_PARENT
+            from services.meme_tags import midnight, DAY
+            left = context.policy.tag_limit - context.summary()['logical'].get('tags', 0)
+            pending_tags = [v for v in found.values() if v['bvid'] not in tagged and not v.get('tags')
+                            and v.get('tid') in KICHU_TIDS_WITH_PARENT
+                            and midnight(now)-6*DAY <= (v.get('pub_date') or 0) <= now]
+            for video in sorted(pending_tags,key=lambda v:-v['pub_date'])[:max(0,left)]:
+                response = context.call('tags',video['bvid'],kind='tags')
+                if response.outcome == 'success' and isinstance(response.value,list):
+                    video['tags'] = [t for t in response.value if isinstance(t,str)]
         score_rows=strict.evaluated if mode=='official' else legacy_candidates+over_cap
         scores={v['bvid']:v for v in score_rows}
         visible={v['bvid'] for v in list((official_snapshot or {}).get('items',[]))[:20]+active_hot}
