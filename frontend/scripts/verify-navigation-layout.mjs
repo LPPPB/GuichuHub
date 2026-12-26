@@ -70,6 +70,15 @@ try {
       assert.ok(main.y < 1, 'Desktop must not retain an empty header row')
       assert.ok((await page.locator('.site-sidebar').boundingBox()).height >= height - 34, 'Desktop island should reclaim header height')
     }
+    // Compact mode shows one link per group, preferring the active child.
+    const checkShortcuts = async trend => {
+      const navigation = page.getByRole('navigation', { name: '主导航' })
+      const names = ['总览', trend, '热歌 BGM', '弹幕 & 评论']
+      assert.equal(await navigation.getByRole('link').count(), names.length)
+      for (const name of names) {
+        assert.equal(await navigation.getByRole('link', { name, exact: true }).isVisible(), true, `${name} must remain reachable`)
+      }
+    }
     const shortcutButtons = page.getByRole('navigation', { name: '快捷导航' }).getByRole('link')
     if (width < 1024) {
       const boxes = await Promise.all((await shortcutButtons.all()).map(button => button.boundingBox()))
@@ -95,14 +104,11 @@ try {
       await settled()
       assert.ok((await island.boundingBox()).width <= 80)
       assert.ok((await page.locator('main').boundingBox()).x < expandedMain.x - 100, 'Collapsing must release content width')
-      const iconCenters = await island.locator('nav button > svg, [data-sidebar-actions] button > svg').evaluateAll(icons => icons.map(icon => {
+      const iconCenters = await island.locator('nav a > svg, nav button > svg, [data-sidebar-actions] button > svg').evaluateAll(icons => icons.map(icon => {
         const box = icon.getBoundingClientRect(); return box.left + box.width / 2
       }))
       assert.ok(iconCenters.every(center => Math.abs(center - iconCenters[0]) < 1), 'Collapsed navigation and action icons must share one center line')
-      const navigation = page.getByRole('navigation', { name: '主导航' })
-      for (const name of ['总览', '鬼畜榜', '热梗', '热歌 BGM', '弹幕 & 评论']) {
-        assert.equal(await navigation.getByRole('link', { name, exact: true }).isVisible(), true, `${name} must remain reachable`)
-      }
+      await checkShortcuts('鬼畜榜')
       await screenshot('collapsed')
       await page.setViewportSize({ width: 390, height: 900 })
       await page.getByRole('button', { name: '打开导航菜单' }).click()
@@ -166,7 +172,15 @@ try {
       assert.ok(Math.abs((await page.locator('.site-sidebar').boundingBox()).y - header.height - 16) < 2)
       await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '热梗', exact: true }).click()
       await page.getByRole('heading', { name: '热梗库', exact: true }).waitFor()
-      assert.equal(await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '热梗', exact: true }).getAttribute('aria-current'), 'page')
+      const memes = page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '热梗', exact: true })
+      assert.equal(await memes.getAttribute('aria-current'), 'page')
+      await page.getByRole('button', { name: '收起侧边栏' }).click()
+      await settled()
+      await checkShortcuts('热梗')
+      assert.equal(await memes.getAttribute('aria-current'), 'page')
+      assert.equal(await memes.getAttribute('href'), '/memes')
+      await page.getByRole('button', { name: '展开侧边栏' }).click()
+      await settled()
     }
     assert.deepEqual(errors, [], 'No browser runtime errors')
     if (width === 1440) {
