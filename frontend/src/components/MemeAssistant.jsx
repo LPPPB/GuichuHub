@@ -1,12 +1,10 @@
 import {useState} from 'react'
 import {api} from '../utils/api'
-import MemeBoard from './MemeBoard'
 
 const btn='border border-slate-300 rounded-lg px-3 py-2 text-sm disabled:opacity-50'
 export default function MemeAssistant({data,preview,proposal,busy,stage,dictionaryEdit}){
   const [provider,setProvider]=useState('local'), [text,setText]=useState('')
   const [pending,setPending]=useState(false), [result,setResult]=useState(null), [error,setError]=useState('')
-  const shadow=data.preview?.shadow_tags
   const ask=async()=>{
     setPending(true);setResult(null);setError('')
     try{
@@ -15,11 +13,7 @@ export default function MemeAssistant({data,preview,proposal,busy,stage,dictiona
       setResult(res.data)
     }catch(e){setError(e.message)}finally{setPending(false)}
   }
-  return <>
-    {shadow&&<details className="rounded-xl border p-3"><summary className="cursor-pointer">新版热梗试排 · 未公开 · {shadow.active.length} 个热点</summary>
-      <MemeBoard board={shadow} rows={shadow.active} materials={data.current?.boards?.meme_materials}
-        formatNumber={n=>n>=10000?(n/10000).toFixed(1)+'万':n.toLocaleString()} />
-    </details>}
+  return (
     <section className="rounded-xl border border-sky-200 bg-sky-50 p-4 space-y-3 text-slate-800">
       <div className="flex flex-wrap gap-3 items-center justify-between"><h3 className="font-bold">梗库审核助手</h3>
         <select className={btn} aria-label="审核模型" disabled={pending} value={provider} onChange={e=>{setProvider(e.target.value);setResult(null)}}>
@@ -48,5 +42,5 @@ export default function MemeAssistant({data,preview,proposal,busy,stage,dictiona
           {preview?' · 合并去重后 '+(after?.video_count??0)+' 部，'+(after?.creator_count??'—')+' 位作者'+(preview.boards.hot_memes.some(m=>m.meme_id===id)?'，已入榜':'，未入榜'):' · 请先预览调整'}</p>
       })}
     </section>
-  </>
+  )
 }

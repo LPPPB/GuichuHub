@@ -5,6 +5,7 @@ import {api} from '../utils/api'
 import {resolvePublicPath} from '../routing/publicRoutes'
 const AdminOverview = lazy(() => import('./AdminOverview'))
 const MemeReviewCenter = lazy(() => import('./MemeReviewCenter'))
+const MemeTrial = lazy(() => import('./MemeTrial'))
 const MemeConfig = lazy(() => import('./DevPanel'))
 const BacktestPanel = lazy(() => import('./PotentialQuality'))
 const DataHealth = lazy(() => import('./DataHealth'))
@@ -21,6 +22,7 @@ const pages = [
   ['数据与策略', 'rules', '词汇规则', MemeConfig],
   ['数据与策略', 'backtest', '回测面板', BacktestPanel],
   ['数据与策略', 'health', '数据体检', DataHealth],
+  ['功能测试', 'meme-trial', '新版热梗试排', MemeTrial],
   ['系统管理', 'administrators', '管理员管理', AdminAccountsPanel],
   ['系统管理', 'demo', '示例演示', DemoCenter],
 ]
@@ -28,7 +30,7 @@ const pages = [
 const navIcons = {
   '': LayoutDashboard, topics: Layers, memes: ClipboardCheck, creators: Activity,
   rules: Tags, backtest: LineChart, health: Activity,
-  administrators: ShieldCheck, demo: FlaskConical,
+  'meme-trial': FlaskConical, administrators: ShieldCheck, demo: FlaskConical,
 }
 
 function returnPath() {
@@ -131,7 +133,7 @@ export default function DevConsole() {
       }}>管理控制台</a><span aria-hidden="true">/</span><span>{page?.[0] || title}</span>
     </div>
       <ContentHeading title={title} /><Suspense fallback={<p role="status">模块加载中…</p>}>
-      {pages.filter(([, id]) => id === slug || visited.includes(id)).map(([, id, , Panel]) =>
+      {pages.filter(([, id]) => id === slug || (id !== 'meme-trial' && visited.includes(id))).map(([, id, , Panel]) =>
         <div key={id} hidden={slug !== id}><Panel initialTab={reviewTab} onRules={() => go('rules')}
           onOpenReview={() => { setReviewTab('seeds'); go('memes') }} /></div>)}
       {!page && (slug ? link('', '返回控制台概览') : <AdminOverview />)}
