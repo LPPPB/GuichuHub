@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { api } from '../utils/api'
+import V1Analysis from './V1Analysis'
 import BacktestPanel from './BacktestPanel'
 
-const card = 'bg-white rounded-xl border border-slate-200 p-4 space-y-3 min-w-0'
-const control = 'rounded-lg border border-slate-200 px-3 py-2 text-xs bg-white hover:border-sky-500 disabled:opacity-40 max-w-full'
-const selected = 'rounded-lg bg-sky-600 text-white px-3 py-2 text-xs'
+const card = 'v1-card rounded-xl border border-slate-200 p-4 space-y-3 min-w-0'
+const control = 'v1-control rounded-lg border border-slate-200 px-3 py-2 text-xs bg-white hover:border-sky-500 disabled:opacity-40 max-w-full'
+const selected = 'v1-active rounded-lg bg-sky-600 text-white px-3 py-2 text-xs'
 const names = {
   excluded: '留档已排除', not_published: '未发布', superseded: '已被替代', duplicate_slot: '时段重复',
-  no_budget: '额度不足', rate_limited: '限流', time_budget: '时间不足', full_pending: '全量采集等待',
+  ordinary_failure: '普通观测部分失败', no_budget: '额度不足', rate_limited: '限流', time_budget: '时间不足', full_pending: '全量采集等待',
   ordinary_target: '普通观测覆盖', full_pool: '全池预选', stratum: '分层抽样', opportunistic: '随普通观测',
   interrupted: '中断', outside_window: '超窗', cooldown: '冷却中', shadow_only: '未公开', empty: '空池',
   future: '未到时段', unrecorded: '暂无记录', eligible: '定时留档', archived: '已留档', disabled: '留档停用',
@@ -44,18 +45,22 @@ function Grid({ headings, children }) {
   </div>
 }
 
+function EndDate({ week, setOffset }) {
+  return <label className="text-xs">截止日 <input type="date" className={control} value={cnDay(week.stop-1)}
+        min={cnDay(week.now - 3650*86400)} max={cnDay(week.now)}
+        onChange={e => {
+          const days = (Date.parse(cnDay(week.now)) - Date.parse(e.target.value))/86400000
+          if (Number.isInteger(days) && days >= 0 && days <= 3650) setOffset(days)
+        }}/></label>
+}
+
 function Ledger({ week, choose, setOffset }) {
   const { slots, summary: s, budgets } = week
   const last = budgets[0]
   return <section className={card}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-semibold">七天留档核对 · {when(week.start).slice(0,5)} 至 {when(week.stop-1).slice(0,5)}</h3>
-      <label className="text-xs">截止日 <input type="date" className={control} value={cnDay(week.stop-1)}
-        min={cnDay(week.now - 3650*86400)} max={cnDay(week.now)}
-        onChange={e => {
-          const days = (Date.parse(cnDay(week.now)) - Date.parse(e.target.value))/86400000
-          if (Number.isInteger(days) && days >= 0 && days <= 3650) setOffset(days)
-        }}/></label>
+      <EndDate week={week} setOffset={setOffset}/>
       <button className={control} onClick={() => save('V1-week-' + week.start, week)}>导出时段与预算</button>
     </div>
     <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
@@ -100,11 +105,16 @@ function Diagnostics({ data }) {
   </div>
 }
 
-function Report({ data }) {
+function Report({ data, quality, metric, ...analysis }) {
+  const [order, setOrder] = useState('rank')
+  const [query, setQuery] = useState('')
   const [onlyMissing, setOnlyMissing] = useState(false)
   const { batch, items, coverage, replay, state, horizon, reasons } = data
   const file = 'V1-' + batch.batch_id + '-' + horizon + 'h'
   const missing = items.filter(i => !['valid','pending','settling'].includes(i.status))
+  const displayed = (onlyMissing ? missing : items)
+    .filter(i => [i.title, i.bvid].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  if (!quality && order !== 'rank') displayed.sort((a,b) => (b.result?.[metric] ?? -Infinity) - (a.result?.[metric] ?? -Infinity))
   const match = value => value == null ? '无法核验' : value ? '一致' : '不一致'
   return <>
     <div className="flex flex-wrap gap-3 items-center">
@@ -113,6 +123,8 @@ function Report({ data }) {
       <button className={control} onClick={() => save(file, data)}>导出复核报告</button>
       <button className={control} onClick={() => save(file+'-missing', { ...data, items: missing, subset: 'unknown' })}>导出失访与未追踪</button>
     </div>
+    {!quality && <V1Analysis data={data} metric={metric} {...analysis}/>}
+    <h3 className="font-semibold">留档与固定席位覆盖</h3>
     <p className="text-xs text-slate-500 break-all">批次 {batch.batch_id} · {name(batch.trigger)} · {batch.flags.map(name).join(' / ') || '正式时段'} · 采集 #{batch.crawl_run_id ?? '—'}</p>
     {replay.differences?.length > 0 && <details className="text-amber-800">
       <summary>全池重放发现 {replay.differences.length} 个差异席位</summary>
@@ -129,10 +141,18 @@ function Report({ data }) {
       })}
     </Grid>
     <p>{Object.entries(reasons).map(([k,n]) => name(k)+' '+n).join(' · ')}</p>
+    <h3 className="font-semibold">全池对照 · 严格口径</h3>
     <Diagnostics data={data}/>
+    <div className="flex flex-wrap items-center gap-3">
+      <h3 className="font-semibold">候选明细 · {displayed.length} 条</h3>
+      <input className={control} type="search" aria-label="搜索标题或 BV" placeholder="搜索标题或 BV" value={query} onChange={e=>setQuery(e.target.value)}/>
+      {!quality && <select className={control} aria-label="明细排序" value={order} onChange={e=>setOrder(e.target.value)}>
+        <option value="rank">原始名次</option><option value="result">{metric==='growth'?'增速':'增量'}从高到低</option>
+      </select>}
     <label className="flex items-center gap-2"><input type="checkbox" checked={onlyMissing} onChange={e => setOnlyMissing(e.target.checked)}/>仅看失访与未追踪（{missing.length}）</label>
-    <Grid headings={['名次','视频与追踪时间','V1 分','起始播放','终点播放','增量','增速','状态','修订']}>
-      {(onlyMissing ? missing : items).map(i => {
+    </div>
+    <Grid headings={['原始名次','视频与追踪时间','V1 分','起始播放','终点播放','增量','增速','状态','修订']}>
+      {displayed.map(i => {
         const end = i.result?.endpoint
         return <tr key={i.bvid}><td>{i.rank ?? '—'}</td>
           <td><details className="max-w-xs whitespace-normal break-words">
@@ -150,7 +170,7 @@ function Report({ data }) {
   </>
 }
 
-function Batch({ id, horizon, k }) {
+function Batch({ id, horizon, k, ...view }) {
   const [result, setResult] = useState(null)
   useEffect(() => {
     let live = true
@@ -158,10 +178,11 @@ function Batch({ id, horizon, k }) {
     return () => { live = false }
   }, [id, horizon, k])
   if (!result) return <p>正在核对留档…</p>
-  return result.success ? <Report data={result.data}/> : <p role="alert">{result.message}</p>
+  return result.success ? <Report data={result.data} {...view}/> : <p role="alert">{result.message}</p>
 }
 
-function Week({ offset, setOffset }) {
+function Week({ offset, setOffset, quality }) {
+  const [metric, setMetric] = useState('growth')
   const [result, setResult] = useState(null)
   const [id, choose] = useState('')
   const [horizon, setHorizon] = useState(48)
@@ -172,7 +193,9 @@ function Week({ offset, setOffset }) {
       if (!live) return
       if (r.success) {
         const { slots, batches } = r.data
-        const closed = slots.find(s => s.windows?.[48].total && !s.untracked && !s.windows[48].pending)
+        const available = [48,24,12].find(h => slots.some(s => s.trend?.[h]))
+        const closed = slots.find(s => s.trend?.[available])
+        setHorizon(available || 48)
         choose(closed?.batch_id || batches.find(b => b.official_slot)?.batch_id || batches[0]?.batch_id || '')
       }
       setResult(r)
@@ -183,38 +206,43 @@ function Week({ offset, setOffset }) {
   if (!result.success) return <p role="alert">{result.message}</p>
   const week = result.data
   return <>
-    <Ledger week={week} choose={choose} setOffset={setOffset}/>
+    {quality && <Ledger week={week} choose={choose} setOffset={setOffset}/>}
+    {!quality && <div className="flex items-center flex-wrap gap-3 text-xs">
+      <span>北京时间 · {cnDay(week.start)} 至 {cnDay(week.stop-1)} · {week.summary.eligible} 个正式批次</span>
+      <EndDate week={week} setOffset={setOffset}/>
+    </div>}
     <section className={card}>
       {!id ? <p>本期没有可查看的 V1 留档。</p> : <>
         <div className="flex flex-wrap items-center gap-2">
           <select aria-label="留档批次" className={control} value={id} onChange={e => choose(e.target.value)}>
-            {week.batches.map(b => <option key={b.batch_id} value={b.batch_id}>{when(b.published_at)} · {b.official_slot ? '正式' : name(b.trigger)+'（排除）'} · {b.qualified_count} 条 · {b.batch_id.slice(0,6)}</option>)}
+            {week.batches.map(b => <option key={b.batch_id} value={b.batch_id}>{when(b.official_slot || b.published_at)} · {b.official_slot ? '正式' : name(b.trigger)+'（排除）'} · {b.qualified_count} 条 · {b.batch_id.slice(0,6)}</option>)}
           </select>
           {[12,24,48].map(h => <button key={h} className={horizon === h ? selected : control} aria-pressed={horizon === h} onClick={() => setHorizon(h)}>{h}h</button>)}
           <select aria-label="命中席位" className={control} value={k} onChange={e => setK(Number(e.target.value))}>
             {[5,10,20,50].map(n => <option key={n} value={n}>Top {n}</option>)}
           </select>
         </div>
-        <Batch key={[id,horizon,k].join('-')} id={id} horizon={horizon} k={k}/>
+        <Batch key={[id,horizon,k].join('-')} id={id} horizon={horizon} k={k} quality={quality} week={week} choose={choose} metric={metric} setMetric={setMetric}/>
       </>}
     </section>
   </>
 }
 
 export default function PotentialQuality() {
-  const [legacy, setLegacy] = useState(false)
+  const [tab, setTab] = useState('analysis')
+  const legacy = tab === 'legacy'
   const [offset, setOffset] = useState(0)
   const [revision, refresh] = useState(0)
-  return <div className="space-y-4 text-sm min-w-0">
+  return <div className="v1-panel space-y-4 text-sm min-w-0">
     <div className="flex flex-wrap gap-2">
-      <button className={!legacy ? selected : control} aria-pressed={!legacy} onClick={() => setLegacy(false)}>V1 留档质量</button>
-      <button className={legacy ? selected : control} aria-pressed={legacy} onClick={() => setLegacy(true)}>历史记录分诊断</button>
+      {[['analysis','V1 回测分析'], ['quality','留档质量'], ['legacy','历史记录分诊断']].map(([id,title]) =>
+        <button key={id} className={tab===id ? selected : control} aria-pressed={tab===id} onClick={()=>setTab(id)}>{title}</button>)}
       {!legacy && <>
         <button disabled={offset > 3643} className={control} onClick={() => setOffset(offset+7)}>前七天</button>
         <button disabled={!offset} className={control} onClick={() => setOffset(Math.max(0, offset-7))}>后七天</button>
         <button className={control} onClick={() => refresh(revision+1)}>刷新</button>
       </>}
     </div>
-    {legacy ? <BacktestPanel/> : <Week key={offset+'-'+revision} offset={offset} setOffset={setOffset}/>}
+    {legacy ? <BacktestPanel/> : <Week quality={tab==='quality'} key={offset+'-'+revision} offset={offset} setOffset={setOffset}/>}
   </div>
 }

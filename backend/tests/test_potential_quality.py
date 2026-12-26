@@ -19,6 +19,7 @@ def test_admin_contract(client, postgres_runtime, monkeypatch):
     result = client.get(path + '/' + audit['batch_id'] + '/items')
     assert 'no-store' in result.headers['Cache-Control']
     data = result.json['data']
+    assert data['exploration'] is None
     assert data['state'] == 'unavailable' and data['diagnostics'] is None
     assert data['replay']['matched'] and len(data['items']) == 12
 
@@ -54,18 +55,31 @@ def test_missing_seats_revisions_and_replay(postgres_runtime, monkeypatch):
                        status=status, result=dict(status=status, growth=n, delta=n)))
         result = report(db, key, later, 48, 5)
         assert result['coverage']['top10'] == dict(total=10, valid=8, unknown=2, pending=0)
-        assert overview(db, later)['summary']['top10'] == result['coverage']['top10']
+        week = overview(db, later)
+        assert week['summary']['top10'] == result['coverage']['top10']
+        entry = next(s for s in week['slots'] if s.get('batch_id') == key)
+        assert entry['trend'][48]['valid'] == 10 and 12 not in entry['trend']
+        assert not next(s for s in overview(db, NOW)['slots'] if s.get('batch_id') == key)['trend']
         assert result['diagnostics'] is None
+        assert result['exploration']['valid'] == 10
+        assert result['exploration']['top_valid'] == 3
+        assert result['exploration']['random'] == 5/12
+        assert result['exploration']['growth']['bounds'] == [0, 0.4]
+        assert result['exploration']['growth']['rho'] is None  # constant scores
+        assert result['exploration']['eligible_for_release'] is False
+        assert report(db, key, NOW, 48, 5)['exploration'] is None
         for r in rows:
             if r['plan']['rank'] <= 2:
                 db.execute(labels.insert().values(task_id=r['task_id'], revision=2, finalized_at=later,
                            status='valid', result=dict(status='valid', growth=1, delta=1)))
         result = report(db, key, later, 48, 5)
         assert result['diagnostics']['random'] == 5/12
+        assert result['exploration']['valid'] == 12
         assert result['diagnostics']['models']['v1']['growth_hit'] == 0
         assert report(db, key, later, 48, 20)['diagnostics']['random'] is None
         monkeypatch.setattr(potential_evidence, 'code_digest', lambda: 'new')
         assert report(db, key, later, 48, 5)['diagnostics'] is None
+        assert report(db, key, later, 48, 5)['exploration'] is None
 
 
 def test_400_candidates_constant_query_count(postgres_runtime):
@@ -96,4 +110,41 @@ def test_400_candidates_constant_query_count(postgres_runtime):
         week = overview(db, later)
         assert len(statements) <= 5
         entry, = [s for s in week['slots'] if s.get('batch_id') == key]
+        assert entry['trend'][48]['valid'] == 400
+        assert entry['trend'][48]['growth'] == data['exploration']['growth']['rho']
         assert [v['valid'] for v in entry['windows'].values()] == [400]*3
+
+
+def test_exploration_handles_ties_missing_and_small_samples():
+    from analytics.potential_quality import exploration
+    rows = [dict(rank=i, score=20-i, status='valid', result=dict(growth=20-i, delta=i))
+            for i in range(1, 13)]
+    d = exploration(rows, 5)
+    assert d['growth']['rho'] == 1 and d['delta']['rho'] == -1
+    assert d['growth']['bounds'] == [1, 1] and d['delta']['bounds'] == [0, 0]
+    assert sum(g['n'] for g in d['groups']) == 12
+    assert all(g['n'] >= 5 for g in d['groups'])
+    rows[5]['result']['growth'] = rows[4]['result']['growth']
+    assert exploration(rows, 5)['growth']['bounds'] == [.9, .9]
+    rows[-1].update(status='missing', result=None)
+    assert exploration(rows, 5)['growth']['bounds'] == [.8, .9]
+    assert exploration(rows, 20)['random'] is None
+    assert exploration(rows, 20)['growth']['bounds'] is None
+    assert exploration(rows[:4], 2)['growth']['rho'] is None
+    assert not exploration(rows[:9], 5)['groups']
+    for row in rows:
+        row['score'] = 1
+    assert not exploration(rows, 5)['groups']
+
+
+def test_bounds_cover_every_completion_of_missing_ranks():
+    from itertools import product
+    from analytics.potential_quality import exploration
+    from analytics.backtest import _hit_rate
+    rows = [dict(rank=i+1, score=10-i, result=dict(growth=n, delta=n),
+                 status='valid' if n is not None else 'missing')
+            for i, n in enumerate([None, 1, 2, 2, 3, None, 4])]
+    low, high = exploration(rows, 3)['growth']['bounds']
+    possible = [_hit_rate([-r['rank'] for r in rows], [a, 1, 2, 2, 3, b, 4], 3)
+                for a, b in product(range(6), repeat=2)]
+    assert [low, high] == [min(possible), max(possible)]

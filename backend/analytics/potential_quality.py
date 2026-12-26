@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 
 import config
-from analytics.backtest import _hit_rate, spearman
+from analytics.backtest import _buckets, _hit_rate, spearman
 from services.followups import VERSION, THRESHOLD, full_pool_slot
 from services.potential_evidence import ALGORITHM
 from storage.models import (crawl_runs, potential_batches as batches, potential_candidates as candidates,
@@ -16,26 +16,62 @@ from storage.repositories.potential_archive import replay_v1
 CN = timezone(timedelta(hours=8))
 
 
+def _rho(scores, outcomes):
+    if len(scores) < 5 or len(set(scores)) < 2 or len(set(outcomes)) < 2:
+        return None
+    return spearman(scores, outcomes)
+
+
+def exploration(items, k):
+    """Keep frozen seats. Only correlations and plots use the observed subset."""
+    valid = [i for i in items if i['status'] == 'valid']
+    groups = _buckets([dict(score=i['score'], views_delta=i['result']['delta'],
+                            growth_rate=i['result']['growth']) for i in valid])
+    n = len(items)
+    scores = [i['score'] for i in valid]
+    result = dict(eligible_for_release=False, valid=len(valid), total=n, groups=groups,
+                  random=k/n if k < n else None, top_valid=sum(i['rank'] <= k for i in valid))
+    for target in ('growth', 'delta'):
+        values = [i['result'][target] for i in valid]
+        bounds = None
+        if values and k < n:
+            # Worst case: unknown outsiders ahead, unknown selections behind.
+            # Reverse that ordering for the upper bound. Ties share cutoff seats.
+            bounds = []
+            for best in (False, True):
+                outcomes = [i['result'][target] if i['status'] == 'valid' else
+                            (float('inf') if (i['rank'] <= k) == best else float('-inf'))
+                            for i in items]
+                bounds.append(_hit_rate([-i['rank'] for i in items], outcomes, k))
+        result[target] = dict(rho=_rho(scores, values), bounds=bounds)
+    return result
+
+
 def _weekly(db, slots, by_id, now):
     """One query for all planned windows. Missing task rows remain in the denominator."""
     official = {s['batch_id']: s for s in slots.values() if s.get('batch_id')}
     t, l, c, s, r = tasks.c, labels.c, candidates.c, scores.c, runs.c
-    latest = (select(t.batch_id, t.bvid, t.horizon, t.lock_at, l.status)
+    latest = (select(t.batch_id, t.bvid, t.horizon, t.lock_at, l.status,
+                     l.result['growth'].as_float().label('growth'), l.result['delta'].as_float().label('delta'))
               .outerjoin(labels, (l.task_id == t.task_id) & (l.finalized_at <= now))
               .where(t.batch_id.in_(official), t.label_version == VERSION)
               .distinct(t.task_id).order_by(t.task_id, l.revision.desc()).subquery())
     a = latest.c
-    query = (select(s.batch_id, s.rank, c.inputs['views'].as_integer(), a.horizon, a.lock_at, a.status)
+    query = (select(s.batch_id, s.rank, c.inputs['views'].as_integer(), a.horizon, a.lock_at, a.status,
+                    s.score, a.growth, a.delta)
              .select_from(scores.join(runs, s.rank_run_id == r.rank_run_id)
                 .join(candidates, (s.batch_id == c.batch_id) & (s.bvid == c.bvid))
                 .outerjoin(latest, (s.batch_id == a.batch_id) & (s.bvid == a.bvid)))
              .where(s.batch_id.in_(official), r.algo_version == ALGORITHM).order_by(s.rank))
     locks = {}
     seats = {key: {} for key in official}
-    for key, rank, views, h, lock, status in db.execute(query):
+    points = {key: {h: [] for h in (12, 24, 48)} for key in official}
+    for key, rank, views, h, lock, status, score, growth, delta in db.execute(query):
         statuses = seats[key].setdefault(rank, (views, {}))[1]
         if h is not None:
             statuses[h] = 'pending' if now < lock else status or 'settling'
+            if statuses[h] == 'valid':
+                points[key][h].append((score, growth, delta))
             if h == 48:
                 locks[key] = max(locks.get(key, 0), lock)
     top, low, full_valid = [], [], 0
@@ -46,6 +82,15 @@ def _weekly(db, slots, by_id, now):
         windows = {h: [dict(status=ranks.get(i, (None, {}))[1].get(h, 'untracked'))
                        for i in range(1, n+1)] for h in (12, 24, 48)}
         entry['windows'] = {h: _coverage(rows) for h, rows in windows.items()}
+        # Lightweight history uses stored scores, never one full replay per slot.
+        entry['trend'] = {}
+        for h, rows in windows.items():
+            if len(ranks) != n or any(i['status'] in ('pending', 'settling', 'untracked') for i in rows):
+                continue
+            sample = points[key][h]
+            x = [p[0] for p in sample]
+            entry['trend'][h] = dict(valid=len(x), total=n,
+                growth=_rho(x, [p[1] for p in sample]), delta=_rho(x, [p[2] for p in sample]))
         items = windows[48]
         entry['untracked'] = sum(i['status'] == 'untracked' for i in items)
         entry['lock_at'] = locks.get(key)
@@ -176,9 +221,10 @@ def report(db, key, now, horizon, k):
     coverage = {name: _coverage(group) for name, group in (
         ('pool', ranked), ('top10', ranked[:10]), ('low5', low[:5]), ('low', low),
         ('outside', ranked[30:]))}
-    complete = (state == 'closed' and replay['matched'] and replay['public_match']
-                and coverage['pool']['valid'] == n)
+    verified = state == 'closed' and replay['matched'] and replay['public_match']
+    complete = verified and coverage['pool']['valid'] == n
     return dict(now=now, batch=dict(batch), run=dict(run) if run else None, replay=replay,
                 state=state, lock_at=lock, horizon=horizon, k=k, coverage=coverage,
                 reasons=dict(Counter(i['status'] for i in items if i['status'] != 'valid')),
+                exploration=exploration(items, k) if verified else None,
                 diagnostics=_diagnostics(items, k) if complete else None, items=items)
