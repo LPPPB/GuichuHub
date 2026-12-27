@@ -82,6 +82,16 @@ def _creator(value):
                     video_count=_number(value.get('video_count')))
 
 
+def _submission_activity(value):
+    return {
+        'daily_series': [_number(n) for n in value.get('daily_series', [])[:7]],
+        'daily_creators': [_number(n) for n in value.get('daily_creators', [])[:7]],
+        'creators': _rows(value.get('creators'), _creator),
+        **{key: _number(value[key]) for key in ('creator_count', 'median_views', 'measured_count')
+           if key in value},
+    }
+
+
 def _meme(value):
     if not isinstance(value, dict) or not _text(value.get('keyword'), 500):
         return None
@@ -96,13 +106,14 @@ def _meme(value):
     for key in ('video_count', 'total_views'):
         if key in value:
             row[key] = _number(value[key])
+    trend = value.get('submission_trend')
+    if isinstance(trend, dict):
+        row['submission_trend'] = dict(_submission_activity(trend), window_start=_number(trend.get('window_start')),
+                                       data_as_of=_number(trend.get('data_as_of')))
     if 'creator_count' in value:
-        for key in ('creator_count', 'effective_video_count', 'recent_creators',
-                    'previous_creators', 'joined_creators', 'median_views', 'measured_count'):
+        row.update(_submission_activity(value))
+        for key in ('effective_video_count', 'recent_creators', 'previous_creators', 'joined_creators'):
             row[key] = _number(value.get(key))
-        row['daily_series'] = [_number(n) for n in value.get('daily_series', [])[:7]]
-        row['daily_creators'] = [_number(n) for n in value.get('daily_creators', [])[:7]]
-        row['creators'] = _rows(value.get('creators'), _creator)
         row['related_tags'] = value.get('related_tags', [])
         row['latest_videos'] = _rows(value.get('latest_videos'), _meme_video, 5)
     row['manual_position'] = _number(value.get('manual_position'))

@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {Play} from 'lucide-react'
 import {proxyImage} from '../utils/image'
-import MemeTrend, {hasCurrentWeek} from './MemeTrend'
+import MemeTrend, {observedSeries} from './MemeTrend'
 
 function distinctVideos(...groups) {
   const entries = new Map()
@@ -67,19 +67,21 @@ export default function MemeDetails({row, material, meta, formatNumber, renderSo
   const extras = distinctVideos(material?.related_videos).filter(v=>!ids.has(v.bvid))
   const songs = material?.related_songs || []
   const aliases = [...new Set([...(row.aliases || []), ...(material?.aliases || [])])].filter(a=>a!==row.keyword)
-  const creators = row.creators?.length ? row.creators : [...new Map([...works,...extras].filter(v=>v.mid>0 || v.up_mid>0)
+  const activity = row.submission_trend ?? row
+  const creators = activity.creators?.length ? activity.creators : [...new Map([...works,...extras].filter(v=>v.mid>0 || v.up_mid>0)
     .map(v=>[v.mid || v.up_mid, {mid:v.mid || v.up_mid, name:v.author || v.up_name}])).values()]
-  const week = hasCurrentWeek(row, meta)
+  const week = observedSeries(activity.daily_series, meta)
   return <div className="meme-details">
     <div className={week?'grid gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]':''}>
-      {week && <MemeTrend row={row} meta={meta}/>}
+      {week && <MemeTrend row={activity} meta={meta}/>}
       <div className="space-y-4 min-w-0">
-        {meta && row.creator_count!=null && <section>
-          <h4>近 7 天 · {row.keyword}</h4>
+        {meta && (row.submission_trend || row.creator_count!=null) && <section>
+          <h4>近 {row.submission_trend ? 14 : 7} 天 · {row.keyword}</h4>
           {!week && <p className="text-haze-300">等待更新七日趋势</p>}
           <p className="text-haze-300">
-            {row.total_views != null && <>实测播放合计 <b className="text-haze-50">{row.total_views.toLocaleString('zh-CN')}</b> · </>}
-            {row.measured_count ?? 0} 部实测{row.median_views!=null && ' · 中位数 '+formatNumber(row.median_views)}
+            {row.total_views != null && <>{row.submission_trend ? '播放合计' : '实测播放合计'} <b className="text-haze-50">{row.total_views.toLocaleString('zh-CN')}</b>
+              {row.submission_trend && activity.measured_count < row.video_count && '（含估算）'} · </>}
+            {activity.measured_count ?? 0} 部实测{activity.median_views!=null && ' · 实测中位数 '+formatNumber(activity.median_views)}
           </p>
           {meta.trend_available && row.joined_creators != null && <p className="mt-1">近 48 小时参与人数 {row.previous_creators} → {row.recent_creators}，新加入 {row.joined_creators} 位</p>}
         </section>}

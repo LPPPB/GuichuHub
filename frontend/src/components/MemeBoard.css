@@ -91,7 +91,7 @@
   color: var(--ux-ink); -webkit-font-smoothing: antialiased; letter-spacing: -.01em;
   -webkit-tap-highlight-color: transparent; overflow-wrap: break-word;
 }
-.u096 { position: relative; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 15px; color: var(--ux-ink); }
+.u096 { container: trend / inline-size; position: relative; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 15px; color: var(--ux-ink); }
 .u096-h small { font-size: 12px; color: var(--ux-ink-3); }
 .u096-p { display: block; font-size: 24px; }
 .u096-ch { margin: 24px 12px 36px; position: relative; height: 180px; cursor: crosshair; touch-action: pan-y; color: var(--ux-accent); user-select: none; }
@@ -115,6 +115,11 @@
 .u096-rg { display: flex; padding: 3px; border-radius: 12px; background: var(--ux-surface-2); }
 .u096-rg button { height: 32px; padding: 0 10px; font-size: 12px; font-weight: 600; color: var(--ux-ink-3); border-radius: 9px; }
 .u096-rg button[aria-pressed=true] { background: var(--ux-surface); color: var(--ux-ink); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+/* The date label changes on blur. Keep the control still between pointer down and click. */
+@container trend (max-width: 290px) {
+  .u096-rg { flex-basis: 100%; }
+  .u096-rg button { flex: 1; height: 38px; }
+}
 @media (prefers-reduced-motion: reduce) { .meme-board .ux * { transition: none; animation: none; } }
 @container (max-width: 580px) {
   .meme-board > * { --plot: clamp(56px, 22cqw, 106px); --value: 82px; --gap: 8px; --pad: 10px; --tail: 0px; }
@@ -127,7 +132,7 @@
   .meme-quote { min-height: 76px; }
   .meme-title strong, .meme-value strong { font-size: 16px; }
   .meme-value > span { padding: 2px 5px; }
-  .meme-chevron, .meme-title > span > span:first-child:not(:last-child) { display: none; }
+  .meme-chevron, .meme-phase, .meme-title > span > span:first-child:not(:last-child) { display: none; }
   .meme-save { width: 30px; }
   .meme-spark { height: 36px; }
   .meme-details { gap: 18px; padding: 13px; }
@@ -136,7 +141,7 @@
 }
 @container (max-width: 390px) {
   .meme-title > span > span { display: block; }
-  .meme-title > span > .meme-today { display: none; }
+  .meme-title > span > .meme-today, .meme-title > span > .meme-phase { display: none; }
   .meme-columns span:nth-child(2) { font-size: 10px; }
   .u096-ticks span:nth-child(even) { visibility: hidden; }
 }

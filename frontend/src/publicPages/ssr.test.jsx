@@ -15,6 +15,19 @@ export function fixture(tab = 'kichu-rank') {
   }}
 }
 describe('initial public HTML', () => {
+  it.each([['memes','/memes'],['meme-materials','/meme-materials']])('serves the public trend without the admin trial on %s', async (tab,path) => {
+    const bootstrap=fixture(tab)
+    bootstrap.sections.memes.data.hot_memes[0].submission_trend={
+      window_start:1797782400, data_as_of:1798237800,
+      daily_series:[1,2,0,1,0,2,null], daily_creators:[1,1,0,1,0,2,null], creator_count:4,
+    }
+    const html=await renderPublicPage({route:{tabId:tab,path},bootstrap,template})
+    const doc=new JSDOM(html).window.document
+    expect(doc.querySelector('.meme-spark .u096-line')).not.toBeNull()
+    expect(doc.querySelector('.meme-spark').getAttribute('aria-label')).toContain('1、2、0、1、0、2')
+    expect(doc.querySelector('#root').textContent).not.toContain('今日 0 部')
+    expect(doc.querySelector('#root').textContent).not.toContain('升温榜')
+  })
   it.each([['up-trends', '/up-trends', 'noindex, follow'], ['kichu-rank', '/rankings/kichu', 'index, follow']])('sets crawler policy for %s', async (tab, path, policy) => {
     const html = await renderPublicPage({route:{tabId:tab,path}, bootstrap:fixture(tab), template})
     const doc = new JSDOM(html).window.document

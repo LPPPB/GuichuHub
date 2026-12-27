@@ -127,3 +127,73 @@ def test_shadow_is_private_and_does_not_extend_shared_dictionary(postgres_runtim
     assert overview['preview']['shadow_tags']['active'][0]['creator_count']==5
     assert 'tag_board' not in overview['current']
     assert not any(r['name']=='甲热梗' for r in overview['dictionary'])
+
+
+def test_public_ranking_has_its_own_trend_without_publishing_the_trial(postgres_runtime, monkeypatch):
+    from services import meme_publication
+    from services.public_pages import build_public_sections
+    from tests.test_meme_review_domain import hit
+
+    svc = service(postgres_runtime)
+    monkeypatch.setenv('MEME_REVIEW_MODE', 'active')
+    monkeypatch.setattr(meme_publication, 'get_meme_review_service', lambda: svc)
+    monkeypatch.setattr('time.time', lambda: NOW)
+    # Seven videos, only five previews. One older work counts towards the
+    # public 14-day total but not the seven-day chart. Two share one uploader.
+    hits = [hit('公开梗', f'BV{i:010}') for i in range(7)]
+    for i, item in enumerate(hits):
+        item['video'].update(mid=1 if i<2 else i, author='作者', metrics_source='bilibili_stat',
+                             pub_date=NOW-(8 if i==6 else 1 if i<3 else 0)*DAY, token='secret')
+    hits[-1]['video']['metrics_source']='estimated'
+    card = dict(keyword='公开梗', video_count=7, total_views=3500000, heat=98765,
+                related_videos=[dict(bvid=h['bvid'],title='示例') for h in hits[:5]])
+    hot = dict(board(), evidence=hits+[hits[0]], cards=[card])
+    trial = snapshot([row(i,word='仅试排') for i in range(1,6)])
+    svc.ingest('s1', dict(hot_memes=hot, meme_materials=board()), NOW, dict(shadow_tags=trial))
+    published = svc.read_current(NOW)
+    assert 'tag_board' not in published
+    assert published['expires_at'] == midnight(NOW)+DAY
+    result, = published['boards']['hot_memes']
+    assert (result['keyword'],result['heat'],result['video_count'],result['total_views']) == ('公开梗',98765,7,3500000)
+    activity = result['submission_trend']
+    assert activity['window_start'] == midnight(NOW)-6*DAY and activity['data_as_of'] == NOW
+    assert activity['daily_series'] == [0,0,0,0,0,3,3]
+    assert activity['daily_creators'] == [0,0,0,0,0,2,3]
+    assert activity['creator_count'] == 6 and activity['measured_count'] == 6
+    section = build_public_sections({},None)['sections']['memes']
+    assert section['data']['hot_memes'][0]['submission_trend'] == activity
+    assert 'secret' not in str(section) and '仅试排' not in str(section)
+    tomorrow = svc.read_current(midnight(NOW)+DAY)['boards']['hot_memes'][0]['submission_trend']
+    assert tomorrow['data_as_of'] == NOW
+    assert tomorrow['window_start'] == midnight(NOW)-5*DAY
+    assert tomorrow['daily_series'] == [0,0,0,0,3,3,None]
+    assert tomorrow['daily_creators'] == [0,0,0,0,2,3,None]
+
+
+def test_no_synthetic_submission_history_from_partial_evidence():
+    data = dict(board('不完整'), cards=[dict(keyword='不完整',video_count=2)],
+                evidence=[dict(raw_term='不完整', source='tag', bvid='BV1', video=row(1))])
+    session = Mock()
+    session.execute.return_value.mappings.return_value.first.return_value = dict(
+        finished_at=NOW, boards={'hot_memes':data})
+    state = dict(latest={'hot_memes':'x'},dictionary=[],dictionary_version=0,adjustments=[],redirects={})
+    result = service(Mock())._render(session,state,NOW,[])
+    assert 'submission_trend' not in result['boards']['hot_memes'][0]
+
+
+def test_aliases_share_one_timeline_without_promoting_unknown_creators():
+    from services.meme_tags import attach_submission_trends
+    from services.meme_review import dictionary_index
+    lookup = dictionary_index([dict(id='one',name='话题甲',aliases=['甲别名'])])
+    older = dict(row(1, age=DAY), observed_at=NOW-1)
+    newer = dict(row(1), observed_at=NOW)
+    unknown = dict(row(2, age=DAY), mid=None)
+    hits = [dict(raw_term=name, bvid=v['bvid'], video=v)
+            for name,v in [('话题甲',newer),('甲别名',older),('甲别名',unknown)]]
+    visible = dict(meme_id='one',video_count=2)
+    attach_submission_trends([visible], hits, lookup, NOW, NOW)
+    activity = visible['submission_trend']
+    assert activity['daily_series'] == [0,0,0,0,0,1,1]
+    assert 'creator_count' not in activity
+    assert activity['daily_creators'] == []
+    assert activity['creators'] == [dict(mid=1,name='',video_count=1)]
