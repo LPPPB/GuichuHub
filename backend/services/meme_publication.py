@@ -12,7 +12,7 @@ from storage.models import (meme_review_state as states, meme_review_runs as run
     meme_review_publications as publications, meme_review_operations as operations,
     meme_review_drafts as drafts, dashboard_state, videos)
 from services.meme_windows import WINDOW_DAYS, video_expiry
-from services.meme_tags import VERSION, DAY, midnight, rank_tags
+from services.meme_tags import VERSION, DAY, midnight, rank_tags, attach_submission_trends
 from services.meme_review import BOARDS, resolve, validate_dictionary, rank_evidence, apply_adjustments, dictionary_index
 
 
@@ -27,6 +27,11 @@ class ReviewUnavailable(RuntimeError):
 def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False,
                                     separators=(',', ':')).encode()).hexdigest()
+
+
+def publication_rules_hash(blocked):
+    # Rebuild cached publications made before per-keyword activity was included.
+    return digest([blocked, WINDOW_DAYS, 'submission-trends-v1'])
 
 
 class MemePublicationService:
@@ -232,11 +237,14 @@ class MemePublicationService:
                 if linked:
                     item['related_videos'] = (item['related_videos']+linked)[:20]
                     item.update(heat=None,total_views=None,video_count=None,manual=True,trend_label='人工收录')
+            if board == 'hot_memes' and not is_tags and source.get('evidence_complete') and evidence:
+                attach_submission_trends(boards[board], evidence, lookup, now, times[board])
+                expiries.append(midnight(now)+DAY)
         expiry = min(expiries, default=None)
         return dict(boards=boards, sources=deepcopy(state['latest']), source_times=times,
                     **({'tag_board':tag_board} if tag_board else {}),
                     dictionary_version=state['dictionary_version'], expires_at=expiry,
-                    rules_hash=digest([blocked, WINDOW_DAYS]), candidates=candidates, redirects=deepcopy(state['redirects']),
+                    rules_hash=publication_rules_hash(blocked), candidates=candidates, redirects=deepcopy(state['redirects']),
                     **({'base_boards': base_boards} if include_base else {}))
 
     def _write_publication(self, session, state, result, now):
@@ -335,7 +343,7 @@ class MemePublicationService:
             self._bootstrap(session,state,now)
             current = session.execute(select(publications).where(publications.c.id == state.get('current'))).mappings().first()
             blocked = self._blocked(session)
-            if current and (current['expires_at'] is None or now < current['expires_at']) and current['payload']['rules_hash'] == digest([blocked, WINDOW_DAYS]):
+            if current and (current['expires_at'] is None or now < current['expires_at']) and current['payload']['rules_hash'] == publication_rules_hash(blocked):
                 return current['payload']
             result = self._write_publication(session, state, self._render(session, state, now, blocked), now)
             self._save(session, row, now)

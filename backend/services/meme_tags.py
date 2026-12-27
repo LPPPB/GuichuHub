@@ -55,6 +55,58 @@ def counts(videos):
     return creators, valid
 
 
+def submission_activity(videos, authors, start, end):
+    """Count distinct uploads per Shanghai date. The last day can still be pending."""
+    daily = [0 if start + i*DAY <= end else None for i in range(7)]
+    contributors = [set() for _ in daily]
+    names = {}
+    for video in videos:
+        mid = video.get('mid')
+        if mid in authors and video.get('author'):
+            names[mid] = video['author']
+        day = (video['pub_date'] - start) // DAY
+        if 0 <= day < 7 and video['pub_date'] <= end:
+            daily[day] += 1
+            if mid in authors:
+                contributors[day].add(mid)
+    creators = [dict(mid=mid, name=names.get(mid, ''), video_count=n)
+                for mid, n in authors.most_common()]
+    return dict(daily_series=daily, creators=creators,
+                daily_creators=[len(group) if n is not None else None
+                                for group, n in zip(contributors, daily)])
+
+
+def attach_submission_trends(rows, evidence, lookup, now, end):
+    """Enrich only the published hot list from its own evidence, never the trial."""
+    start = midnight(now) - 6*DAY
+    groups = {r['meme_id']: {} for r in rows if r.get('video_count')}
+    for hit in evidence:
+        key, _ = resolve(hit['raw_term'], lookup)
+        if key not in groups:
+            continue
+        v = hit['video']
+        bv = hit['bvid']
+        previous = groups[key].get(bv)
+        if previous is None or (v.get('observed_at') or 0) > (previous.get('observed_at') or 0):
+            groups[key][bv] = v
+    for row in rows:
+        videos = list(groups.get(row['meme_id'], {}).values())
+        if not videos or len(videos) != row.get('video_count') or any(v['pub_date'] > end for v in videos):
+            continue
+        authors = Counter(v['mid'] for v in videos if type(v.get('mid')) is int and v['mid'] > 0)
+        stats = submission_activity(videos, authors, start, end)
+        if sum(authors.values()) != len(videos):
+            # Unknown UIDs cannot be counted as zero participating creators.
+            stats['daily_creators'] = []
+        else:
+            stats['creator_count'] = len(authors)
+        measured = [v['views'] for v in videos
+                    if v.get('metrics_source') == 'bilibili_stat' and v.get('views') is not None]
+        row['submission_trend'] = dict(stats, window_start=start, data_as_of=end,
+                                       measured_count=len(measured),
+                                       median_views=median(measured) if measured else None)
+
+
 def fold(rows, groups, protected):
     """Only fold directly overlapping sets. Co-occurrence never changes identity."""
     result = []
@@ -123,24 +175,11 @@ def rank_tags(source, records, blocked, adjustments, now):
             if v['mid'] not in seen:
                 sample.append(v)
                 seen.add(v['mid'])
-        daily = [0] * 7
-        contributors = [set() for _ in daily]
-        author_names = {}
-        for video in videos:
-            day = (video['pub_date'] - start) // DAY
-            daily[day] += 1
-            mid = video.get('mid')
-            if (mid or 0) > 0:
-                contributors[day].add(mid)
-                if video.get('author'):
-                    author_names[mid] = video['author']
-        creators = [dict(mid=mid, name=author_names.get(mid, ''), video_count=n)
-                    for mid, n in authors.most_common()]
         row = dict(meme_id=key, keyword=names[key], aliases=sorted(aliases[key]-{names[key]}),
                    video_count=len(videos), creator_count=len(authors), effective_video_count=effective,
                    heat=len(authors), total_views=sum(views) if views else None, measured_count=len(views),
-                   median_views=median(views) if views else None, daily_series=daily,
-                   daily_creators=list(map(len, contributors)), creators=creators,
+                   median_views=median(views) if views else None,
+                   **submission_activity(videos, authors, start, end),
                    related_videos=sample[:5], latest_videos=sorted(videos,key=lambda v:-v['pub_date'])[:5],
                    recent_creators=r, previous_creators=p, joined_creators=joined, growth=growth)
         candidates.append(row)

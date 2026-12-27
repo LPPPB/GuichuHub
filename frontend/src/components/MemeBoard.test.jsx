@@ -57,11 +57,51 @@ it('keeps old snapshots usable with no invented timeline',()=>{
   expect(screen.queryByRole('slider')).toBeNull()
 })
 
+it('shows public posting and creator trends independently of private ranking data',()=>{
+  const start=Date.parse('2026-12-21T00:00:00+08:00')/1000
+  const submission_trend={window_start:start,data_as_of:start+6*86400+120,
+    daily_series:[0,1,0,1,0,0,0],daily_creators:[0,1,0,1,0,0,0],
+    creators:[{mid:35,name:'公开作者',video_count:2}],creator_count:1,measured_count:1,median_views:5000}
+  render(<MemeBoard rows={[{keyword:'哈利·波特',heat:900,trend_label:'爆发期',total_views:8100,
+    video_count:2,related_videos:row.related_videos,submission_trend}]}/>)
+  expect(screen.getByRole('img',{name:/0、1、0、1、0、0、0/})).toBeVisible()
+  expect(screen.queryByText('升温榜')).toBeNull()
+  expect(screen.getByText('1 位 UP 主')).toBeVisible()
+  fireEvent.click(screen.getByText('哈利·波特'))
+  expect(screen.getByRole('slider')).toHaveAttribute('aria-valuetext','12/27 0 部')
+  fireEvent.click(screen.getByText('UP 主数'))
+  fireEvent.keyDown(screen.getByRole('slider'),{key:'ArrowLeft'})
+  expect(screen.getByRole('slider')).toHaveAttribute('aria-valuetext','12/26 0 位')
+  expect(screen.getByRole('link',{name:/公开作者/})).toHaveAttribute('href','https://space.bilibili.com/35')
+  expect(screen.getByText(/（含估算） · 1 部实测/)).toBeVisible()
+})
+
 it('does not draw an unobserved day as zero after midnight',()=>{
   render(<MemeBoard rows={[row]} board={{...board,meta:{...board.meta,window_start:0}}}/>)
   fireEvent.click(screen.getByText('甲热梗'))
   expect(screen.queryByRole('slider')).toBeNull()
   expect(screen.getByText('等待更新七日趋势')).toBeVisible()
+})
+
+it('retains the six observed days across midnight and leaves today unplotted',()=>{
+  const start=Date.parse('2026-12-21T00:00:00+08:00') / 1000
+  const meta={...board.meta,window_start:start,data_as_of:start+6*86400-3600}
+  const hot={...row,daily_creators:[0,1,1,0,1,1,0]}
+  const {rerender}=render(<MemeBoard rows={[hot]} board={{...board,meta}}/>)
+  expect(screen.getByRole('img',{name:/0、1、2、0、1、1$/})).toBeVisible()
+  expect(screen.queryByText(/今日 0 部/)).toBeNull()
+  fireEvent.click(screen.getByText('甲热梗'))
+  const slider=screen.getByRole('slider')
+  expect(slider).toHaveAttribute('aria-valuemax','5')
+  expect(slider).toHaveAttribute('aria-valuetext','12/26 1 部')
+  expect(screen.getByText(/12\/27.*待采集/)).toBeVisible()
+  fireEvent.click(screen.getByText('UP 主数'))
+  fireEvent.keyDown(slider,{key:'ArrowRight'})
+  expect(slider).toHaveAttribute('aria-valuetext','12/26 1 位')
+  rerender(<MemeBoard rows={[hot]} board={{...board,meta:{...meta,data_as_of:start+6*86400+60}}}/>)
+  fireEvent.keyDown(slider,{key:'End'})
+  expect(slider).toHaveAttribute('aria-valuetext','12/27 0 位')
+  expect(screen.queryByText(/12\/27.*待采集/)).toBeNull()
 })
 
 it('requires explicit staging of an assistant suggestion',async()=>{

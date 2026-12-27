@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {Bookmark, ChevronDown, Flame, Search, TrendingUp} from 'lucide-react'
 import MemeDetails from './MemeDetails'
-import {MemeSpark, hasCurrentWeek} from './MemeTrend'
+import {MemeSpark, observedSeries} from './MemeTrend'
 import './MemeBoard.css'
 
 const stamp = ts => new Date(ts*1000).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})
@@ -24,12 +24,14 @@ function Coverage({meta}) {
 function Entry({row, material, rank, rising, meta, open, toggle, favorite, isFav, formatNumber, renderSong}) {
   const keyword = row.keyword || row.name
   const saved = isFav?.(row) || (material && isFav?.(material))
-  const plotted = hasCurrentWeek(row, meta)
+  const activity = row.submission_trend ?? row
+  const plotted = observedSeries(activity.daily_series, meta)
   const partial = row.measured_count != null && row.measured_count < row.video_count
+  const estimated = row.submission_trend?.measured_count < row.video_count
   const value = row.total_views
   const count = row.video_count ?? (!meta ? row.related_videos?.length : null)
   const badge = rising ? '+'+row.joined_creators+' 新 UP' :
-    row.creator_count != null ? row.creator_count+' 位 UP 主' : row.trend_label || (row.name?'素材':'')
+    activity.creator_count != null ? activity.creator_count+' 位 UP 主' : row.trend_label || (row.name?'素材':'')
   return <article className={'meme-entry'+(open?' is-open':'')}>
     <div className="meme-line">
       <button className="meme-quote" aria-expanded={open} onClick={toggle}>
@@ -38,13 +40,14 @@ function Entry({row, material, rank, rising, meta, open, toggle, favorite, isFav
           <strong>{keyword}</strong>
           <span>{row.manual?'人工收录 · ':row.manual_position?'人工调序 · ':''}
             {count!=null ? count+' 部视频' : '相关作品'}
-            {plotted && !meta.stale && <span className="meme-today"> · 今日 {row.daily_series[6]} 部</span>}
+            {row.submission_trend && row.trend_label && <span className="meme-phase"> · {row.trend_label}</span>}
+            {plotted?.length===7 && !meta.stale && <span className="meme-today"> · 今日 {plotted[6]} 部</span>}
             {partial && <span> · {row.measured_count} 部实测</span>}
           </span>
         </span>
-        {plotted && <MemeSpark values={row.daily_series}/>}
+        {plotted && <MemeSpark values={plotted}/>}
         <span className="meme-value">
-          {value!=null ? <strong><span className="sr-only">{partial?'实测播放小计':'总播放量'}</span>{formatNumber(value)}{partial && '*'}{!meta && <small> 播放</small>}</strong> :
+          {value!=null ? <strong><span className="sr-only">{partial?'实测播放小计':estimated?'总播放量（含估算）':'总播放量'}</span>{estimated && '≈'}{formatNumber(value)}{partial && '*'}{!meta && <small> 播放</small>}</strong> :
             <strong>{!meta && row.heat!=null ? '热度 '+formatNumber(row.heat) : '—'}</strong>}
           {badge && <span>{badge}</span>}
         </span>
@@ -64,6 +67,7 @@ export default function MemeBoard({rows=[], board, materials=[], favorite, isFav
   const meta = board?.meta
   const rising = !!meta && tab==='rising'
   const list = rising ? board.rising || [] : rows || []
+  const trend = !meta && list.find(row=>row.submission_trend)?.submission_trend
   const library = materials || []
   const q = query.toLowerCase().trim()
   const entries = list.map((row,i)=>({row,rank:i+1,material:findMaterial(row, library)}))
@@ -72,7 +76,7 @@ export default function MemeBoard({rows=[], board, materials=[], favorite, isFav
   const extra = rising ? [] : library.filter(m=>!linked.has(m) && matches(m,q))
   const renderEntry = ({row,rank,material})=>{
     const id = (rank?'hot:':'material:') + (row.meme_id || row.keyword || row.name)
-    return <Entry key={id} row={row} rank={rank} material={material} rising={rising} meta={rank?meta:null}
+    return <Entry key={id} row={row} rank={rank} material={material} rising={rising} meta={rank?(meta ?? row.submission_trend):null}
       open={opened===id} toggle={()=>setOpened(opened===id?null:id)}
       favorite={favorite} isFav={isFav} formatNumber={formatNumber} renderSong={renderSong}/>
   }
@@ -90,9 +94,13 @@ export default function MemeBoard({rows=[], board, materials=[], favorite, isFav
       <span>{rising?'比较相邻两个 48 小时，按新加入的 UP 主数排序':'近 7 天按参与 UP 主数排序'} · 折线为每日投稿量</span>
       <span>{meta.stale?'采集延迟 · ':''}截至 {stamp(meta.data_as_of)}（北京） · {meta.tagged} / {meta.observed} 部含标签</span>
     </div>}
+    {trend && <div className="meme-caption">
+      <span>近 14 天按热度排序 · 折线为近 7 天每日投稿量</span>
+      <span>截至 {stamp(trend.data_as_of)}（北京）{list.some(r=>r.submission_trend?.measured_count < r.video_count) && ' · ≈ 表示含估算播放量'}</span>
+    </div>}
     {rising && !meta.trend_available ? <Coverage meta={meta}/> :
       <div className="meme-sheet">
-        {!!shown.length && meta && <div className="meme-columns"><span>排名　关键词</span><span>7 日投稿趋势</span><span>总播放量</span></div>}
+        {!!shown.length && (meta || trend) && <div className="meme-columns"><span>排名　关键词</span><span>7 日投稿趋势</span><span>总播放量</span></div>}
         {shown.map(renderEntry)}
         {shown.some(({row})=>row.total_views!=null && row.measured_count!=null && row.measured_count<row.video_count) &&
           <p className="text-xs text-haze-300 p-3">* 部分视频缺少播放数据，仅合计已实测的作品。</p>}
