@@ -76,6 +76,22 @@ it('shows public posting and creator trends independently of private ranking dat
   expect(screen.getByText(/（含估算） · 1 部实测/)).toBeVisible()
 })
 
+it('keeps the tapped date on touch release and resets it when the mouse leaves',()=>{
+  render(<MemeBoard rows={[row]} board={board}/>)
+  fireEvent.click(screen.getByText('甲热梗'))
+  const chart=screen.getByRole('slider')
+  chart.getBoundingClientRect=()=>({left:20,width:300})
+  fireEvent.pointerDown(chart,{pointerType:'touch',clientX:120})
+  expect(chart).toHaveAttribute('aria-valuenow','2')
+  fireEvent.pointerUp(chart,{pointerType:'touch',clientX:120})
+  fireEvent.pointerOut(chart,{pointerType:'touch'})
+  expect(chart).toHaveAttribute('aria-valuenow','2')
+  fireEvent.pointerMove(chart,{pointerType:'mouse',clientX:170})
+  expect(chart).toHaveAttribute('aria-valuenow','3')
+  fireEvent.pointerOut(chart,{pointerType:'mouse'})
+  expect(chart).toHaveAttribute('aria-valuenow','6')
+})
+
 it('does not draw an unobserved day as zero after midnight',()=>{
   render(<MemeBoard rows={[row]} board={{...board,meta:{...board.meta,window_start:0}}}/>)
   fireEvent.click(screen.getByText('甲热梗'))

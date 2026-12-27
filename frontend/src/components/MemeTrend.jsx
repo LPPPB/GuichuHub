@@ -91,7 +91,8 @@ export default function MemeTrend({row, meta}) {
     </div>
     <div className="u096-ch" role="slider" aria-label={'七日'+metric+'趋势'} tabIndex={0}
       aria-valuemin={0} aria-valuemax={last} aria-valuenow={index} aria-valuetext={labels[index]+' '+values[index]+unit}
-      onPointerDown={scrub} onPointerMove={scrub} onPointerLeave={()=>setCursor(null)}
+      onPointerDown={scrub} onPointerMove={scrub}
+      onPointerLeave={e=>{if (e.pointerType!=='touch') setCursor(null)}}
       onPointerCancel={()=>setCursor(null)} onBlur={()=>setCursor(null)} onKeyDown={onKey}>
       <Plot values={values} selected={index}/>
       <div className="u096-ticks" aria-hidden="true">{labels.map((date,i)=>
