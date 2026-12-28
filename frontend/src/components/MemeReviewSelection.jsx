@@ -186,9 +186,9 @@ export default function MemeReviewSelection({selection, onChange, onInspect, onS
         <h3 className="font-semibold text-slate-900">备选区 <span className="ml-1 text-xs font-medium tabular-nums text-slate-600">{candidates.length} 词</span></h3>
         <input className="min-w-0 max-w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm" aria-label="搜索备选词" placeholder="搜索备选词" value={query} onChange={event=>setQuery(event.target.value)}/>
       </div>
+      <p className="text-xs text-slate-600">{filtered.length>100 ? '显示前 100 项，可搜索其余词条。' : '拖到选择区，或点按「＋」加入。'}</p>
       {filtered.length ? <ul className="grid max-h-[min(50vh,27rem)] grid-cols-1 gap-1.5 overflow-y-auto p-0.5 sm:grid-cols-2 lg:max-h-[min(61vh,44rem)]">{filtered.slice(0,100).map(entry=>showEntry(entry))}</ul>
         : <p className="rounded-lg bg-slate-50 px-3 py-6 text-center text-sm text-slate-600">{query.trim() ? '未找到匹配的备选词' : '本期暂无备选词'}</p>}
-      {filtered.length>100 && <p className="text-xs text-slate-600">显示前 100 项，可搜索其余词条。</p>}
     </section>
   </div>
 }

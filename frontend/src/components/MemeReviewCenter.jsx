@@ -1,4 +1,6 @@
-import {useEffect, useRef, useState} from 'react'
+// <!-- Lucian UX/UI Prompt #416 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#416 -->
+import {ChevronDown, Sparkles, History, RefreshCw, Tags} from 'lucide-react'
+import {useId, useEffect, useRef, useState} from 'react'
 import {api} from '../utils/api'
 import {byHeat, nameOf, reviewSelection, selectionAdjustments} from '../utils/memeReviewSelection'
 import MemeReviewSelection from './MemeReviewSelection'
@@ -88,37 +90,59 @@ export default function MemeReviewCenter({initialTab='today', onRules, models, o
     setUndo({...result,operation,board:scope})
   })
 
-  return <section className="space-y-4" aria-label="梗库审核中心">
-    <header className="bg-white border rounded-2xl p-5 space-y-2">
-      <h2 className="text-xl font-bold">梗库审核中心</h2>
-      <p className="text-sm text-slate-500">平时自动更新，每天集中审核。隐藏、补录和调序发布后生效 24 小时。</p>
-      <div className="flex flex-wrap gap-3 text-xs text-slate-500">
+  const tabId = useId()
+  const index = tabs.findIndex(([id]) => id === tab)
+  const previous = useRef(index)
+  const forward = index >= previous.current
+  useEffect(() => { previous.current = index }, [index])
+  function navigateTabs(event) {
+    const n = tabs.length
+    const to = {ArrowRight:(index+1)%n, ArrowLeft:(index+n-1)%n, Home:0, End:n-1}[event.key]
+    if (to === undefined) return
+    event.preventDefault()
+    setTab(tabs[to][0])
+    event.currentTarget.querySelectorAll('[role="tab"]')[to].focus()
+  }
+
+  return <section className="review-workspace space-y-3" aria-label="梗库审核中心">
+    <header className="review-meta">
+      <div className="review-status">
         <span>最新期次：{data?.last_run || '等待完整采集'}</span>
         <span>上次审核：{data?.reviewed_run || '尚未审核'}</span>
-        <span>{data?.needs_review?'有新一期待审核':'暂无新期次'}</span>
+        <span className={data?.needs_review ? 'pending' : 'current'}>{!data?'加载中':data.needs_review?'有新一期待审核':'暂无新期次'}</span>
         {data?.mode==='shadow' && <strong className="text-amber-700">影子验证：调整暂不影响公开榜单</strong>}
       </div>
-      {onRules && <button className={button} onClick={onRules}>打开词汇规则中心</button>}
+      {onRules && <button className="review-rules" onClick={onRules}><Tags size={15}/>打开词汇规则中心</button>}
+      <p>平时自动更新，每天集中审核。隐藏、补录和调序发布后生效 24 小时。</p>
     </header>
-    <nav className="flex flex-wrap gap-2" aria-label="审核管理">
-      {tabs.map(([id,title])=><button key={id} className={`${button} ${tab===id?'!bg-sky-100 !border-sky-400':''}`} onClick={()=>setTab(id)}>{title}</button>)}
-    </nav>
+    <div className="ux u416-tl" role="tablist" aria-label="审核管理" onKeyDown={navigateTabs}>
+      <span className="u416-th" aria-hidden="true" style={{
+        '--l': 'calc(4px + (100% - 8px) * ' + index / tabs.length + ')',
+        '--r': 'calc(4px + (100% - 8px) * ' + (tabs.length-index-1) / tabs.length + ')',
+        '--tl': forward ? '.62s' : '.38s', '--tr': forward ? '.38s' : '.62s',
+      }} />
+      {tabs.map(([id,title])=><button key={id} id={tabId+id} className="u416-tab" role="tab"
+        aria-controls={tabId} aria-selected={tab===id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)}>{title}</button>)}
+    </div>
     {error && <div role="alert" className="bg-red-50 text-red-800 rounded-lg p-3 break-words">{error}。修改已保留；如版本有变化，请刷新后重新预览。</div>}
     {message && <p role="status" className="bg-emerald-50 text-emerald-800 rounded-lg p-3">{message}</p>}
     {!data && <p>加载审核数据…</p>}
 
+    <div id={tabId} role="tabpanel" aria-labelledby={tabId+tab} tabIndex={0}>
     {tab==='today' && <div className="space-y-3">
-      {data && <MemeAssistant {...{data,preview,proposal,busy,stage,dictionaryEdit,models,onSettings}}/>}
-      {!!data?.suspected_aliases?.length && <details className="bg-amber-50 border border-amber-200 rounded-xl p-3"><summary className="cursor-pointer text-sm">{data.suspected_aliases.length} 组词条证据高度重叠，待人工确认</summary>{data.suspected_aliases.map((pair,i)=><p key={i} className="text-sm mt-2">{displayName(pair.source)} / {displayName(pair.target)} · 共用 {pair.shared} 个 BV <button className="text-sky-700 underline" onClick={()=>{setMergeSource(pair.source);setMergeTarget(pair.target);setTab('dictionary')}}>检查是否同义</button></p>)}</details>}
-      <div className="flex flex-wrap gap-2">
-        {Object.entries(labels).map(([id,label])=><button key={id} aria-pressed={board===id} className={`${button} ${board===id?'!bg-sky-100 !border-sky-400':''}`} onClick={()=>{setBoard(id);setEvidence(null)}}>{label}</button>)}
+      <div className="review-tools">
+        {data && <details><summary><Sparkles size={16}/>审核助手<ChevronDown size={14}/></summary><MemeAssistant {...{data,preview,proposal,busy,stage,dictionaryEdit,models,onSettings}}/></details>}
+        {!!data?.suspected_aliases?.length && <details className="review-warning"><summary className="cursor-pointer text-sm">{data.suspected_aliases.length} 组词条证据高度重叠，待人工确认<ChevronDown size={14}/></summary>{data.suspected_aliases.map((pair,i)=><p key={i} className="text-sm mt-2">{displayName(pair.source)} / {displayName(pair.target)} · 共用 {pair.shared} 个 BV <button className="text-sky-700 underline" onClick={()=>{setMergeSource(pair.source);setMergeTarget(pair.target);setTab('dictionary')}}>检查是否同义</button></p>)}</details>}
+        {!!data?.recent_runs?.length && <details><summary className="text-sm cursor-pointer"><History size={15}/>最近 {data.recent_runs.length} 期采集记录<ChevronDown size={14}/></summary>{data.recent_runs.map(run=><p key={run.id} className="text-xs mt-2">{run.id} · {date(run.finished_at)} · {Object.entries(run.boards).map(([b,status])=>`${labels[b]} ${status.count==null?'标签快照':status.count+'项'}${status.complete?'':'（保留上期）'}${status.evidence_complete?'':' · 证据不完整'}`).join('；')}</p>)}</details>}
+      </div>
+      <div className="review-board">
+        {Object.entries(labels).map(([id,label])=><button key={id} aria-pressed={board===id} className={button} onClick={()=>{setBoard(id);setEvidence(null)}}>{label}</button>)}
+        <p className="text-xs text-slate-500">数据时间：{date(data?.preview?.source_times?.[board])}</p>
         {preview
           ? <button className={`${button} ml-auto`} disabled={busy} onClick={()=>change(proposal)}>继续编辑</button>
-          : <button className={`${button} ml-auto`} disabled={busy} onClick={()=>run(load)}>刷新本期数据</button>}
+          : <button className={`${button} ml-auto`} disabled={busy} onClick={()=>run(load)}><RefreshCw size={14}/>刷新本期数据</button>}
       </div>
       {data?.source_status?.[board] && data.source_status[board]!=='complete' && <p className="text-amber-700 text-sm">本期来源不完整，继续使用上次有效结果。</p>}
-      <p className="text-xs text-slate-500">数据时间：{date(data?.preview?.source_times?.[board])}</p>
-      {!!data?.recent_runs?.length && <details className="bg-white border rounded-xl p-3"><summary className="text-sm cursor-pointer">最近 {data.recent_runs.length} 期采集记录</summary>{data.recent_runs.map(run=><p key={run.id} className="text-xs mt-2">{run.id} · {date(run.finished_at)} · {Object.entries(run.boards).map(([b,status])=>`${labels[b]} ${status.count==null?'标签快照':status.count+'项'}${status.complete?'':'（保留上期）'}${status.evidence_complete?'':' · 证据不完整'}`).join('；')}</p>)}</details>}
       {data && <MemeReviewSelection key={board} selection={visibleSelection} onChange={selectRows} disabled={busy || !!preview} onInspect={inspect}
         onSeed={entry=>{setSeedCandidate(entry.meme_id);setSeedSearch(nameOf(entry));setTab('seeds')}}/>}
       {evidence && <aside className="bg-white border rounded-xl p-4 space-y-2"><div className="flex justify-between"><h3>{evidence.name} · {evidence.total} 条证据</h3><button className={button} onClick={()=>setEvidence(null)}>关闭证据</button></div>
@@ -167,7 +191,8 @@ export default function MemeReviewCenter({initialTab='today', onRules, models, o
       <div className="flex gap-2 flex-wrap"><button className={`${button} !bg-emerald-600 !text-white`} disabled={busy||seedVersion===null} onClick={()=>run(async()=>{const links=Object.fromEntries(Object.entries(seedLinks).filter(([word,id])=>seeds.includes(word)&&id));const saved=check(await api.saveMemeSeedWords(seeds,seedVersion,links));setSeedVersion(saved.version);setMessage('已保存采集设置，下次全量抓取生效')})}>保存采集设置</button><button className={button} disabled={busy} onClick={()=>run(loadSeeds)}>重新读取采集设置</button></div>
     </div>}
 
-    {tab!=='seeds' && <footer className="sticky bottom-0 bg-white/95 border rounded-xl p-4 shadow-sm space-y-3">
+    </div>
+    {tab!=='seeds' && <footer className="review-publish">
       {count>0 ? <details>
         <summary className="cursor-pointer font-semibold text-sm">待发布 {count} 项{preview?' · 预览已生成':''}</summary>
         <div className="mt-2 max-h-40 space-y-1 overflow-y-auto">

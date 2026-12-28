@@ -75,3 +75,14 @@ it('shows the trial directly in 功能测试 and refreshes read-only snapshots',
   expect(screen.getByText(/样本不足/)).toBeVisible()
   expect(api.memeReview.mock.calls).toEqual([['overview'],['overview']])
 })
+
+it('keeps navigation accessible when collapsed', async () => {
+  api.memeReview.mockResolvedValue({success:true,data:{preview:{}}})
+  render(<DevConsole />)
+  fireEvent.click(await screen.findByRole('button', {name:'收起侧栏'}))
+  expect(screen.getByRole('button', {name:'展开侧栏'})).toHaveAttribute('aria-expanded','false')
+  const current = screen.getByRole('link', {name:'新版热梗试排'})
+  fireEvent.keyDown(current, {key:'ArrowUp'})
+  expect(screen.getByRole('link', {name:'数据体检'})).toHaveFocus()
+  expect(current).toHaveAttribute('aria-current','page')
+})

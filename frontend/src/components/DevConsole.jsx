@@ -1,6 +1,7 @@
-import {Activity, ArrowLeft, LineChart, ClipboardCheck, FlaskConical, KeyRound, Layers, LayoutDashboard, Menu, Moon, ShieldCheck, Sun, Tags} from 'lucide-react'
+// <!-- Lucian UX/UI Prompt #417 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#417 -->
+import {ChevronLeft, Activity, ArrowLeft, LineChart, ClipboardCheck, FlaskConical, KeyRound, Layers, LayoutDashboard, Menu, Moon, ShieldCheck, Sun, Tags} from 'lucide-react'
 import ContentHeading from './ContentHeading'
-import {lazy, Suspense, useEffect, useState} from 'react'
+import {lazy, Suspense, useLayoutEffect, useRef, useEffect, useState} from 'react'
 import {api} from '../utils/api'
 import {resolvePublicPath} from '../routing/publicRoutes'
 const AdminOverview = lazy(() => import('./AdminOverview'))
@@ -48,6 +49,8 @@ function returnPath() {
 export default function DevConsole() {
   const [access, setAccess] = useState('checking')
   const [message, setMessage] = useState('')
+  const [rail, setRail] = useState(false)
+  const navigation = useRef(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [path, setPath] = useState(location.pathname)
   const [reviewTab, setReviewTab] = useState('today')
@@ -78,6 +81,29 @@ export default function DevConsole() {
     localStorage.setItem('kb-theme', theme)
   }, [theme])
 
+  useLayoutEffect(() => {
+    const nav = navigation.current
+    const active = nav?.querySelector('[aria-current="page"]')
+    if (!active) return
+    const slide = () => nav.style.setProperty('--py', active.offsetTop + 'px')
+    slide()
+    if (!window.ResizeObserver) return
+    const observer = new ResizeObserver(slide)
+    observer.observe(nav)
+    return () => observer.disconnect()
+  }, [access, slug, menuOpen])
+
+  function focusLink(event) {
+    const step = {ArrowDown: 1, ArrowUp: -1}[event.key]
+    if (!step) return
+    const links = [...event.currentTarget.querySelectorAll('a')]
+    const next = links[links.indexOf(event.target) + step]
+    if (next) {
+      event.preventDefault()
+      next.focus()
+    }
+  }
+
   async function login() {
     setAccess('checking')
     const result = await api.adminLogin()
@@ -93,17 +119,17 @@ export default function DevConsole() {
   }
   function link(id, label) {
     const Icon = navIcons[id]
-    return <a className="admin-nav-link" key={id} href={id ? '/admin/' + id : '/admin'} aria-current={slug === id ? 'page' : undefined}
+    return <a className="admin-nav-link u417-it" title={label} key={id} href={id ? '/admin/' + id : '/admin'} aria-current={slug === id ? 'page' : undefined}
       onClick={event => {
         if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
           event.preventDefault()
           if (id === 'memes') setReviewTab('today')
           go(id)
         }
-      }}>{Icon && <Icon aria-hidden="true" size={18} />}{label}</a>
+      }}>{Icon && <Icon aria-hidden="true" size={18} />}<span className="u417-lb">{label}</span></a>
   }
   const brand = <span className="admin-brand"><img src="/favicon.svg" alt="" width="32" height="32" />
-    <span><strong>GuichuHub</strong><small>管理控制台</small></span></span>
+    <span className="u417-lb"><strong>GuichuHub</strong><small>管理控制台</small></span></span>
   if (access !== 'admin') return <main className="admin-gate">
     {brand}<ContentHeading title="管理控制台" />
     {access === 'checking' ? <p role="status">正在确认管理员身份…</p> : <>
@@ -113,20 +139,26 @@ export default function DevConsole() {
     <a className="admin-nav-link" href={returnPath()}><ArrowLeft size={18} aria-hidden="true" />返回主站</a>
   </main>
   const ThemeIcon = theme === 'dark' ? Sun : Moon
-  return <div className="admin-layout"><aside className="admin-sidebar">
+  return <div className={rail ? 'admin-layout u417 is-rail' : 'admin-layout u417'}>
+    <aside id="admin-sidebar" className="admin-sidebar ux u417-sb">
+    <button className="u417-tg" type="button" aria-controls="admin-sidebar" aria-expanded={!rail}
+      aria-label={rail ? '展开侧栏' : '收起侧栏'} onClick={() => setRail(value => !value)}>
+      <ChevronLeft aria-hidden="true" />
+    </button>
     <div className="admin-sidebar-top">{brand}<button type="button" className="admin-menu-toggle"
       aria-expanded={menuOpen} aria-controls="admin-navigation" onClick={() => setMenuOpen(value => !value)}>
       <Menu size={20} aria-hidden="true" />菜单</button></div>
-    <nav id="admin-navigation" className={menuOpen ? 'admin-navigation is-open' : 'admin-navigation'} aria-label="管理导航">
+    <nav ref={navigation} onKeyDown={focusLink} id="admin-navigation" className={menuOpen ? 'admin-navigation is-open' : 'admin-navigation'} aria-label="管理导航">
+      {(page || !slug) && <span aria-hidden="true" className="u417-pl" />}
       {link('', '控制台概览')}
       {Array.from(new Set(pages.map(([group]) => group))).map(group => <section key={group}>
-        <h2>{group}</h2>{pages.filter(([g]) => g === group).map(([, id, label]) => link(id, label))}
+        <h2 className="u417-lb">{group}</h2>{pages.filter(([g]) => g === group).map(([, id, label]) => link(id, label))}
       </section>)}
     </nav>
     <div className="admin-sidebar-actions">
-      <button type="button" className="admin-nav-link" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-        <ThemeIcon size={18} aria-hidden="true" />切换主题</button>
-      <a className="admin-nav-link" href={returnPath()}><ArrowLeft size={18} aria-hidden="true" />返回主站</a>
+      <button type="button" className="admin-nav-link u417-it" title="切换主题" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+        <ThemeIcon size={18} aria-hidden="true" /><span className="u417-lb">切换主题</span></button>
+      <a className="admin-nav-link u417-it" title="返回主站" href={returnPath()}><ArrowLeft size={18} aria-hidden="true" /><span className="u417-lb">返回主站</span></a>
     </div></aside>
     <main className="admin-main"><div className="admin-breadcrumb">
       <a href="/admin" onClick={event => {
