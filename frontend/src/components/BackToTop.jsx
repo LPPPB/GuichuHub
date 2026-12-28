@@ -1,65 +1,133 @@
-import { useEffect, useState } from 'react'
-import { ArrowUp } from 'lucide-react'
+// Lucian UX/UI Prompt #343 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#343
+import { useEffect, useRef, useState } from 'react'
+import { usePlayer } from '../utils/player'
+import './BackToTop.css'
 
+const circumference = 2 * Math.PI * 24
 const targetSelector = '[data-back-to-top-target]'
+const duration = 900
 
 function targetScrollTop(target) {
   const header = target.closest('.app-shell').querySelector('.site-header')
-  const clearance = (header?.offsetHeight ?? 0) + 16
-  return Math.max(0, window.scrollY + target.getBoundingClientRect().top - clearance)
+  return Math.max(0, window.scrollY + target.getBoundingClientRect().top - (header?.offsetHeight ?? 0) - 16)
 }
 
-export function useBackToTop(mainRef, activeTab) {
+export default function BackToTop({ mainRef }) {
+  const root = useRef(null)
+  const ring = useRef(null)
+  const rocket = useRef(null)
+  const flight = useRef(null)
   const [visible, setVisible] = useState(false)
+  const { isOpen, currentBvid } = usePlayer()
+
+  useEffect(() => {
+    const player = isOpen && mainRef.current.parentElement.querySelector('.mini-player')
+    const position = () => {
+      const bounds = player && player.getBoundingClientRect()
+      const headerBottom = mainRef.current.parentElement.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0
+      const beside = bounds && bounds.top < headerBottom + 60 && bounds.left >= 76
+      root.current.style.bottom = bounds && !beside ? window.innerHeight - bounds.top + 8 + 'px' : ''
+      root.current.style.right = beside ? window.innerWidth - bounds.left + 8 + 'px' : ''
+    }
+    position()
+    if (!player) return
+    if (typeof ResizeObserver !== 'function') return
+    const observer = new ResizeObserver(position)
+    observer.observe(player)
+    window.addEventListener('resize', position)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', position)
+    }
+  }, [mainRef, isOpen, currentBvid])
 
   useEffect(() => {
     const main = mainRef.current
-    const footer = main.querySelector('.site-footer')
     let frame = 0
-    const update = () => {
+    function draw() {
       frame = 0
       const target = main.querySelector(targetSelector)
-      if (!target) {
-        setVisible(false)
-        return
+      if (!target) return setVisible(false)
+      const start = targetScrollTop(target)
+      const distance = window.scrollY - start
+      const max = document.documentElement.scrollHeight - document.documentElement.clientHeight - start
+      const progress = max > 0 ? Math.min(1, Math.max(0, distance / max)) : 0
+      ring.current.style.strokeDashoffset = (circumference * (1 - progress)).toFixed(1)
+      if (!flight.current) {
+        const end = main.querySelector('.site-footer')?.getBoundingClientRect().top ?? main.getBoundingClientRect().bottom
+        setVisible(distance > 120 && end + distance > document.documentElement.clientHeight + 120)
       }
-      const screen = document.documentElement.clientHeight
-      const threshold = targetScrollTop(target) + screen
-      const contentEnd = (footer?.getBoundingClientRect().top ?? main.getBoundingClientRect().bottom) + window.scrollY
-      setVisible(window.scrollY > threshold && contentEnd > threshold + screen)
     }
-    const schedule = () => {
-      if (!frame) frame = window.requestAnimationFrame(update)
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(draw)
     }
-    const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null
-    resizeObserver?.observe(main)
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null
+    observer?.observe(main)
     window.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('resize', schedule)
-    update()
-
+    draw()
     return () => {
-      resizeObserver?.disconnect()
+      observer?.disconnect()
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)
-      if (frame) window.cancelAnimationFrame(frame)
+      cancelAnimationFrame(frame)
+      if (flight.current) {
+        cancelAnimationFrame(flight.current.frame)
+        clearTimeout(flight.current.timer)
+        flight.current.animation?.cancel()
+      }
     }
-  }, [activeTab, mainRef])
+  }, [mainRef])
 
-  if (!visible) return null
-
-  return () => {
+  function launch() {
     const target = mainRef.current.querySelector(targetSelector)
-    if (!target) return
+    if (!target || flight.current) return
+    const from = window.scrollY
     const top = targetScrollTop(target)
     target.focus({ preventScroll: true })
-    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    window.scrollTo({ top, behavior: reduceMotion ? 'instant' : 'smooth' })
-  }
-}
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      window.scrollTo({ top, behavior: 'instant' })
+      setVisible(false)
+      return
+    }
 
-export default function BackToTop({ onClick }) {
-  return <button type="button" className="back-to-top" aria-label="回到顶部" title="回到顶部" onClick={onClick}>
-    <ArrowUp size={17} aria-hidden="true" />
-    <span className="back-to-top__label">回到顶部</span>
-  </button>
+    const run = {}
+    flight.current = run
+    root.current.classList.add('fly')
+    run.animation = rocket.current.animate?.([
+      { transform: 'none' }, { transform: 'translateY(4px)', offset: 0.15 }, { transform: 'translateY(-260px)' },
+    ], { duration, easing: 'cubic-bezier(.6,0,.8,.4)' })
+    const start = performance.now()
+    function tick(now) {
+      const k = Math.min(1, Math.max(0, (now - start) / duration))
+      const eased = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2
+      window.scrollTo({ top: from + (top - from) * eased, behavior: 'instant' })
+      if (k < 1) {
+        run.frame = requestAnimationFrame(tick)
+        return
+      }
+      run.timer = setTimeout(() => {
+        flight.current = null
+        root.current.classList.remove('fly')
+        setVisible(window.scrollY - top > 120)
+      }, 200)
+    }
+    run.frame = requestAnimationFrame(tick)
+  }
+
+  return <div ref={root} className={visible ? 'u343 show' : 'u343'}>
+    <button type="button" className="u343-up" aria-label="回到顶部" title="回到顶部"
+      disabled={!visible} aria-hidden={!visible} onClick={launch}>
+      <svg viewBox="0 0 52 52" aria-hidden="true">
+        <circle ref={ring} className="u343-ring" cx="26" cy="26" r="24" strokeDasharray={circumference} />
+        <path className="u343-ar" d="M26 34V18M19 25l7-7 7 7" />
+        <g ref={rocket} className="u343-rk">
+          <path className="f" d="M23 33h6l-3 7z" />
+          <path className="b" d="M26 13c4 3 5 9 4 16h-8c-1-7 0-13 4-16z" />
+          <circle className="w" cx="26" cy="22" r="2.2" />
+          <path className="b" d="M22 26l-3 6h4zM30 26l3 6h-4z" />
+        </g>
+      </svg>
+    </button>
+  </div>
 }

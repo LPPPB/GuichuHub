@@ -17,7 +17,7 @@ import ContentHeading, { RankingHeadingIcon, DiscoveryHeadingIcon, TagHeadingIco
 import DanmakuCloud from './components/DanmakuCloud'
 import CommentList from './components/CommentList'
 import FavoritesPanel from './components/FavoritesPanel'
-import { useBackToTop } from './components/BackToTop'
+import BackToTop from './components/BackToTop'
 import MiniPlayer from './components/MiniPlayer'
 import './components/FloatingActions.css'
 import OnlineBreakerChart from './components/OnlineBreakerChart'
@@ -314,7 +314,6 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
   const devTab = { id: 'dev', label: '管理控制台', icon: Code2 }
 
   const mainRef = useRef(null)
-  const onBackToTop = useBackToTop(mainRef, activeTab)
   const d = (idx, step = 45) => idx * step
 
   return (
@@ -330,8 +329,8 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
         isAdmin={isAdmin} onAdminLogin={handleAdminLogin}
         onDevBlocked={() => flashNotice('需要管理员权限')}
         theme={theme} onToggleTheme={toggleTheme}
-        onBackToTop={showFavorites ? null : onBackToTop}
       />
+      {!showFavorites && <BackToTop key={activeTab} mainRef={mainRef} />}
 
       <main ref={mainRef} className="flex-1 min-w-0 relative z-10 flex flex-col">
         {notice && <div role="status" className="sticky top-4 z-30 mx-auto mt-4 rounded-xl border border-white/10 bg-void-900 px-4 py-3 text-sm text-haze-50">{notice}</div>}

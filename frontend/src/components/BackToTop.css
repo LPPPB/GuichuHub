@@ -1,0 +1,48 @@
+.u343 {
+  --ux-ink: rgb(var(--haze-50));
+  --ux-page: rgb(var(--void-950));
+  --ux-accent: rgb(var(--bili-default));
+  --ux-shadow-strong: rgba(var(--haze-50), .3);
+  --ux-spring: cubic-bezier(.34, 1.45, .64, 1);
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 34;
+  width: 52px;
+  height: 52px;
+  pointer-events: none;
+}
+html.dark .u343 { --ux-shadow-strong: rgba(var(--void-950), .72); }
+.u343 .u343-up {
+  position: absolute;
+  inset: 0;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ux-ink);
+  color: var(--ux-page);
+  box-shadow: 0 12px 24px -10px var(--ux-shadow-strong);
+  opacity: 0;
+  transform: translateY(20px) scale(.6);
+  pointer-events: none;
+  transition: opacity .3s, transform .5s var(--ux-spring);
+}
+.u343 .u343-up:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 3px; }
+.u343.show .u343-up { opacity: 1; transform: none; pointer-events: auto; }
+.u343 .u343-up svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.u343 .u343-ring { fill: none; stroke: var(--ux-accent); stroke-width: 3; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 26px 26px; }
+.u343 .u343-ar { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: opacity .2s; }
+.u343 .u343-rk { opacity: 0; }
+.u343 .u343-rk .b { fill: currentColor; }
+.u343 .u343-rk .w { fill: var(--ux-accent); }
+.u343 .u343-rk .f { fill: #ff922b; transform-box: fill-box; transform-origin: 50% 0; }
+.u343.fly .u343-ar { opacity: 0; }
+.u343.fly .u343-rk { opacity: 1; }
+.u343.fly .u343-rk .f { animation: u343-fl .12s linear infinite alternate; }
+@keyframes u343-fl { to { transform: scaleY(1.6); } }
+@media (prefers-reduced-motion: reduce) {
+  .u343 .u343-up, .u343 .u343-ar { transition: none; }
+  .u343.fly .u343-rk .f { animation: none; }
+}
