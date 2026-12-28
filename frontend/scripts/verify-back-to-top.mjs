@@ -96,6 +96,8 @@ try {
   for (const dark of [true, false]) {
     await desktop.evaluate(value => document.documentElement.classList.toggle('dark', value), dark)
     await desktop.waitForFunction(value => getComputedStyle(document.querySelector('.u343-up')).backgroundColor ===
+      (value ? 'rgb(12, 8, 16)' : 'rgb(255, 255, 255)') &&
+      getComputedStyle(document.querySelector('.u343-up')).color ===
       (value ? 'rgb(243, 238, 232)' : 'rgb(28, 25, 23)'), dark)
   }
   const before = await desktop.evaluate(() => scrollY)

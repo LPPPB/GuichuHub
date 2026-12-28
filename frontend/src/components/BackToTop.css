@@ -1,6 +1,6 @@
 .u343 {
   --ux-ink: rgb(var(--haze-50));
-  --ux-page: rgb(var(--void-950));
+  --ux-surface: rgb(var(--void-900));
   --ux-accent: rgb(var(--bili-default));
   --ux-shadow-strong: rgba(var(--haze-50), .3);
   --ux-spring: cubic-bezier(.34, 1.45, .64, 1);
@@ -21,9 +21,9 @@ html.dark .u343 { --ux-shadow-strong: rgba(var(--void-950), .72); }
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--ux-ink);
-  color: var(--ux-page);
-  box-shadow: 0 12px 24px -10px var(--ux-shadow-strong);
+  background: var(--ux-surface);
+  color: var(--ux-ink);
+  box-shadow: inset 0 0 0 1px rgba(var(--haze-50), .15), 0 12px 24px -10px var(--ux-shadow-strong);
   opacity: 0;
   transform: translateY(20px) scale(.6);
   pointer-events: none;
