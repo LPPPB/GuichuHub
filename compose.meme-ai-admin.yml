@@ -1,0 +1,13 @@
+# Optional write-only management at /admin/ai. Prepare a private host directory
+# (uid/gid 10001, mode 0700) outside the repository before enabling this overlay.
+# An existing provider configured via environment or Docker secret stays read-only.
+services:
+  api:
+    environment:
+      MEME_AI_KEY_DIR: /run/guichuhub/model-keys
+    volumes:
+      - type: bind
+        source: ${MEME_AI_KEY_HOST_DIR:-/srv/kichu/model-keys}
+        target: /run/guichuhub/model-keys
+        bind:
+          create_host_path: false

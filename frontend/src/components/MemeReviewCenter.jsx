@@ -13,7 +13,7 @@ const button = 'border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white ho
 const date = ts => ts ? new Date(ts*1000).toLocaleString('zh-CN') : '暂无'
 const wordsOf = text => [...new Set(text.split(/[\n,，]+/).map(w=>w.trim()).filter(Boolean))]
 
-export default function MemeReviewCenter({initialTab='today', onRules}) {
+export default function MemeReviewCenter({initialTab='today', onRules, models, onSettings, onModels}) {
   const [tab,setTab]=useState(initialTab), [board,setBoard]=useState('hot_memes')
   const [data,setData]=useState(null), [proposal,setProposal]=useState(empty)
   const [preview,setPreview]=useState(null), [message,setMessage]=useState(''), [error,setError]=useState('')
@@ -30,6 +30,7 @@ export default function MemeReviewCenter({initialTab='today', onRules}) {
   const load=async()=>{
     const next=check(await api.memeReview('overview'))
     setData(next)
+    if(next.assistant) onModels?.(next.assistant)
     if(!initialized.current){
       initialized.current=true
       if(next.draft){setProposal(next.draft.payload.proposal);setDraftRevision(next.draft.revision)}
@@ -107,7 +108,7 @@ export default function MemeReviewCenter({initialTab='today', onRules}) {
     {!data && <p>加载审核数据…</p>}
 
     {tab==='today' && <div className="space-y-3">
-      {data && <MemeAssistant {...{data,preview,proposal,busy,stage,dictionaryEdit}}/>}
+      {data && <MemeAssistant {...{data,preview,proposal,busy,stage,dictionaryEdit,models,onSettings}}/>}
       {!!data?.suspected_aliases?.length && <details className="bg-amber-50 border border-amber-200 rounded-xl p-3"><summary className="cursor-pointer text-sm">{data.suspected_aliases.length} 组词条证据高度重叠，待人工确认</summary>{data.suspected_aliases.map((pair,i)=><p key={i} className="text-sm mt-2">{displayName(pair.source)} / {displayName(pair.target)} · 共用 {pair.shared} 个 BV <button className="text-sky-700 underline" onClick={()=>{setMergeSource(pair.source);setMergeTarget(pair.target);setTab('dictionary')}}>检查是否同义</button></p>)}</details>}
       <div className="flex flex-wrap gap-2">
         {Object.entries(labels).map(([id,label])=><button key={id} aria-pressed={board===id} className={`${button} ${board===id?'!bg-sky-100 !border-sky-400':''}`} onClick={()=>{setBoard(id);setEvidence(null)}}>{label}</button>)}

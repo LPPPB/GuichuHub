@@ -11,6 +11,45 @@ beforeEach(()=>{
   api.memeReview.mockReset()
 })
 
+it('lets an admin configure a masked key, probe it and confirm removal',async()=>{
+  history.replaceState({},'', '/admin/ai')
+  const data=configured=>({success:true,data:{
+    deepseek:{model:'deepseek-flash',configured,editable:true},
+    mimo:{model:'mimo-v2.6-flash',configured:false,editable:true},
+  }})
+  api.memeReview.mockResolvedValueOnce(data(false)).mockResolvedValueOnce(data(true))
+    .mockResolvedValueOnce(data(true)).mockResolvedValueOnce(data(false))
+  render(<DevConsole/>)
+  const input=await screen.findByLabelText('DeepSeek API Key')
+  expect(screen.getByRole('link',{name:'AI 模型设置'})).toHaveAttribute('aria-current','page')
+  expect(input).toHaveAttribute('type','password')
+  expect(screen.getByLabelText('MiMo API Key')).toHaveValue('')
+  fireEvent.change(input,{target:{value:'sk-demo-never-returned'}})
+  fireEvent.click(screen.getAllByRole('button',{name:'保存密钥'})[0])
+  expect(await screen.findByText('更新密钥')).toBeVisible()
+  expect(input).toHaveValue('')
+  expect(document.body.innerHTML).not.toContain('sk-demo-never-returned')
+  fireEvent.click(screen.getAllByRole('button',{name:'测试连接'})[0])
+  expect(await screen.findByText(/连接成功/)).toBeVisible()
+  fireEvent.click(screen.getByText('移除密钥'))
+  expect(api.memeReview).toHaveBeenCalledTimes(3)
+  fireEvent.click(screen.getByText('确认移除'))
+  expect(await screen.findByText(/密钥已移除/)).toBeVisible()
+  expect(api.memeReview.mock.calls).toEqual([['model-keys'],['model-keys','PUT',{provider:'deepseek',key:'sk-demo-never-returned'}],
+    ['model-keys','POST',{provider:'deepseek'}],['model-keys','DELETE',{provider:'deepseek'}]])
+})
+
+it('unmounts sensitive inputs on leaving the settings page',async()=>{
+  history.replaceState({},'', '/admin/ai')
+  api.memeReview.mockResolvedValue({success:true,data:{deepseek:{configured:false,editable:true},mimo:{configured:false,editable:true}}})
+  render(<DevConsole/>)
+  const field=await screen.findByLabelText('MiMo API Key')
+  fireEvent.change(field,{target:{value:'sk-unsaved-secret'}})
+  fireEvent.click(screen.getByRole('link',{name:'新版热梗试排'}))
+  expect(field).not.toBeInTheDocument()
+  expect(field).toHaveValue('')
+})
+
 it('keeps the trial behind the administrator gate even via its direct link',async()=>{
   api.getAuthMe.mockResolvedValue({success:true,data:{admin:false}})
   render(<DevConsole/>)

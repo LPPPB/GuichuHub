@@ -34,7 +34,7 @@ try {
   const destinations = await nav.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')))
   assert.deepEqual(destinations.sort(), [
     '/admin', '/admin/topics', '/admin/memes', '/admin/creators', '/admin/rules',
-    '/admin/backtest', '/admin/health', '/admin/meme-trial', '/admin/administrators', '/admin/demo',
+    '/admin/backtest', '/admin/health', '/admin/meme-trial', '/admin/ai', '/admin/administrators', '/admin/demo',
   ].sort())
   await nav.getByRole('link',{name:'控制台概览'}).click()
   await page.goBack()
