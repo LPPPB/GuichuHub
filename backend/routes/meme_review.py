@@ -6,6 +6,46 @@ from services.meme_publication import get_meme_review_service, ReviewConflict, R
 
 
 def register_meme_review_routes(app, require_admin, request_actor):
+    @app.route('/api/admin/meme-review/model-keys', methods=['GET','PUT','POST','DELETE'])
+    def model_keys():
+        from services.model_keys import PROVIDERS, change_key, settings
+        from services.meme_assistant import probe
+
+        denied = require_admin()
+        if denied:
+            return denied
+
+        def reply(status, **fields):
+            response = jsonify(success=status==200, **fields)
+            response.headers['Cache-Control'] = 'no-store'
+            return response, status
+
+        try:
+            if request.method in ('PUT','POST','DELETE'):
+                body = request.get_json(silent=True)
+                expected = {'provider','key'} if request.method == 'PUT' else {'provider'}
+                if not isinstance(body,dict) or set(body) != expected:
+                    return reply(400, message='请检查请求字段')
+                provider = body['provider']
+                if not isinstance(provider,str) or provider not in PROVIDERS:
+                    return reply(400, message='请选择支持的模型')
+                if request.method == 'POST':
+                    probe(provider)
+                elif request.method == 'DELETE':
+                    change_key(provider, None)
+                else:
+                    key = body['key']
+                    if not isinstance(key,str) or key == request.headers.get('X-Write-Token'):
+                        return reply(400, message='请使用模型供应商提供的 API Key')
+                    change_key(provider, key)
+            return reply(200, data=settings())
+        except PermissionError:
+            return reply(409, message='该密钥由服务器管理或未启用写入')
+        except OSError:
+            return reply(503, message='密钥存储不可用，请检查服务器配置')
+        except ValueError as error:
+            return reply(400, message=str(error))
+
     @app.errorhandler(ReviewUnavailable)
     def unavailable(error):
         return jsonify(success=False, code='meme_publication_unavailable', message='梗库数据暂不可用，请稍后重试'), 503

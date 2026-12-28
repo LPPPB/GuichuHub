@@ -27,7 +27,11 @@ try {
   await page.reload()
   await page.getByRole('heading',{name:'示例演示',level:1}).waitFor()
   const nav = page.getByRole('navigation',{name:'管理导航'})
-  assert.equal(await nav.getByRole('link').count(),9)
+  const destinations = await nav.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')))
+  assert.deepEqual(destinations.sort(), [
+    '/admin', '/admin/topics', '/admin/memes', '/admin/creators', '/admin/rules',
+    '/admin/backtest', '/admin/health', '/admin/meme-trial', '/admin/ai', '/admin/administrators', '/admin/demo',
+  ].sort())
   await nav.getByRole('link',{name:'控制台概览'}).click()
   await page.goBack()
   await page.getByRole('heading',{name:'示例演示',level:1}).waitFor()
