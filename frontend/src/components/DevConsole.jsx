@@ -54,6 +54,7 @@ export default function DevConsole() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [path, setPath] = useState(location.pathname)
   const [reviewTab, setReviewTab] = useState('today')
+  const [destination, setDestination] = useState(0)
   const [models,setModels] = useState(null)
   const [theme, setTheme] = useState(() => localStorage.getItem('kb-theme') ||
     (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
@@ -112,6 +113,7 @@ export default function DevConsole() {
     setMessage(identity?.data?.admin ? '' : result.message || '请重新验证管理员身份')
   }
   function go(id) {
+    if (id === 'memes') setDestination(n => n + 1)
     const next = id ? '/admin/' + id : '/admin'
     if (next !== location.pathname) history.pushState({}, '', next)
     setPath(next)
@@ -171,7 +173,7 @@ export default function DevConsole() {
       {pages.filter(([, id]) => id === slug || (!['ai','meme-trial'].includes(id) && visited.includes(id))).map(([, id, , Panel]) =>
         <div key={id} hidden={slug !== id}>
           <Suspense fallback={<p role="status">模块加载中…</p>}>
-            <Panel initialTab={reviewTab} onRules={() => go('rules')}
+            <Panel destination={destination} initialTab={reviewTab} onRules={() => go('rules')}
               models={models} onModels={setModels} onSettings={() => go('ai')}
               onAssistant={() => { setReviewTab('today'); go('memes') }}
               onOpenReview={() => { setReviewTab('seeds'); go('memes') }} />

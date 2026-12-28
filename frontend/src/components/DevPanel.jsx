@@ -505,7 +505,7 @@ export default function DevPanel({onOpenReview}) {
             <InfoBar
               icon={FlaskConical}
               title="规则测试台"
-              items={['使用生产环境同一判定入口', '支持空格/逗号一次测试多个词', '不会修改任何配置或榜单数据']}
+              items={['仅测试已保存规则，未保存的修改不参与，放行不代表上榜', '支持空格/逗号一次测试多个词', '不会修改任何配置或榜单数据']}
             />
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="flex gap-2">

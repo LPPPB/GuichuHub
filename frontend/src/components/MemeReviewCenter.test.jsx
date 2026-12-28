@@ -159,3 +159,26 @@ it('moves between review tabs with the keyboard and keeps the assistant optional
   await user.keyboard('{Home}')
   expect(today).toHaveFocus()
 })
+
+it('preserves manually linked evidence and position when extending an adjustment', async()=>{
+  const overview=(await api.memeReview('overview')).data
+  const edit={board:'hot_memes',meme_id:'a',action:'add',position:1,bvids:['BV1234567890']}
+  overview.adjustments=[{...edit,expires_at:Date.now()/1000+3600}]
+  api.memeReview.mockResolvedValueOnce({success:true,data:overview})
+  const user=userEvent.setup()
+  render(<MemeReviewCenter initialTab="adjustments" />)
+  await user.click(await screen.findByRole('button',{name:'续期 24 小时'}))
+  await user.click(screen.getByRole('button',{name:'预览调整'}))
+  expect(api.memeReview.mock.lastCall[2].proposal.adjustments).toEqual([edit])
+})
+
+it('reports the scope of a pending hide even in the dictionary and allows returning from preview', async()=>{
+  const user=userEvent.setup()
+  render(<MemeReviewCenter />)
+  await user.click(await screen.findByRole('button',{name:'移回备选 哈基米'}))
+  await user.click(screen.getByRole('button',{name:'梗素材库'}))
+  expect(screen.getByText(/热梗库 1 项/)).toBeVisible()
+  await user.click(screen.getByRole('button',{name:'预览调整'}))
+  await user.click(await screen.findByRole('button',{name:'继续编辑'}))
+  expect(screen.getByText(/热梗库 1 项/)).toBeVisible()
+})

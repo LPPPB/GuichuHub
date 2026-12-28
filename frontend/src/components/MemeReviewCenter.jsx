@@ -15,7 +15,7 @@ const button = 'border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white ho
 const date = ts => ts ? new Date(ts*1000).toLocaleString('zh-CN') : '暂无'
 const wordsOf = text => [...new Set(text.split(/[\n,，]+/).map(w=>w.trim()).filter(Boolean))]
 
-export default function MemeReviewCenter({initialTab='today', onRules, models, onSettings, onModels}) {
+export default function MemeReviewCenter({initialTab='today', destination, onRules, models, onSettings, onModels}) {
   const [tab,setTab]=useState(initialTab), [board,setBoard]=useState('hot_memes')
   const [data,setData]=useState(null), [proposal,setProposal]=useState(empty)
   const [preview,setPreview]=useState(null), [message,setMessage]=useState(''), [error,setError]=useState('')
@@ -27,7 +27,7 @@ export default function MemeReviewCenter({initialTab='today', onRules, models, o
   const [blockedSeeds,setBlockedSeeds]=useState([]), [manualBvids,setManualBvids]=useState({})
   const [cleanup,setCleanup]=useState(null), [undo,setUndo]=useState(null), [evidence,setEvidence]=useState(null)
   const initialized=useRef(false), requestId=useRef(null)
-  useEffect(()=>setTab(initialTab),[initialTab])
+  useEffect(()=>setTab(initialTab),[initialTab,destination])
   const check=res=>{if(!res.success)throw Error(res.message || '操作失败'); return res.data}
   const load=async()=>{
     const next=check(await api.memeReview('overview'))
@@ -78,7 +78,7 @@ export default function MemeReviewCenter({initialTab='today', onRules, models, o
   const publish=()=>run(async()=>{
     requestId.current ||= crypto.randomUUID()
     check(await api.memeReview('publish','POST',{proposal,token:preview.token,request_id:requestId.current}))
-    change(empty());const next=await load();setDraftRevision(next.draft_revision || 0);setMessage('榜单调整已发布，人工调整有效期为 24 小时')
+    change(empty());const next=await load();setDraftRevision(next.draft_revision || 0);setMessage('本期已审核。榜单调整有效 24 小时，词典修改长期保留。')
     window.dispatchEvent(new Event('kichu:word-rules-changed'))
   })
   const inspect=entry=>run(async()=>{
@@ -156,7 +156,7 @@ export default function MemeReviewCenter({initialTab='today', onRules, models, o
         <strong>{displayName(a.meme_id)}</strong><span>{labels[a.board]} · {actions[a.action]}{a.position?` · 第 ${a.position} 位`:''}</span>
         <span className="text-xs text-slate-500">{a.expires_at*1000<=Date.now()?'已到期':'到期'}：{date(a.expires_at)}</span>
         <button className={button} onClick={()=>stage({board:a.board,meme_id:a.meme_id,action:'revoke'})}>撤销调整</button>
-        <button className={button} onClick={()=>stage({board:a.board,meme_id:a.meme_id,action:a.action,position:a.position})}>续期 24 小时</button>
+        <button className={button} onClick={()=>stage({board:a.board,meme_id:a.meme_id,action:a.action,position:a.position,bvids:a.bvids})}>续期 24 小时</button>
       </div>)}
       {!data?.adjustments?.length && <p>暂无人工调整，榜单随采集自动更新。</p>}
       {data?.last_manual && <button className={button} disabled={busy} onClick={()=>previewUndo(data.last_manual)}>预览撤销最近一次发布</button>}
@@ -193,6 +193,8 @@ export default function MemeReviewCenter({initialTab='today', onRules, models, o
 
     </div>
     {tab!=='seeds' && <footer className="review-publish">
+      <small>{Object.entries(labels).map(([key,name])=>name+' '+proposal.adjustments.filter(a=>a.board===key).length+' 项').join(' · ')} · 词典 {proposal.dictionary.length} 项（长期）</small>
+      {preview && tab!=='today' && <button className={button} onClick={()=>change(proposal)}>继续编辑</button>}
       {count>0 ? <details>
         <summary className="cursor-pointer font-semibold text-sm">待发布 {count} 项{preview?' · 预览已生成':''}</summary>
         <div className="mt-2 max-h-40 space-y-1 overflow-y-auto">
