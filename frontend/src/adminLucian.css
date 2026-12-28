@@ -69,7 +69,13 @@ html.dark .admin-layout {
   .admin-sidebar-actions { grid-template-columns:minmax(0,1fr); }
 }
 @media (max-width:760px) {
-  .u417-tg, .admin-navigation:not(.is-open) + .admin-sidebar-actions { display:none; }
+  .u417-tg { display:none; }
+  .admin-sidebar { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; padding-inline:10px; }
+  .admin-navigation { grid-column:1 / -1; grid-row:2; }
+  .admin-sidebar-actions { grid-column:2; grid-row:1; border:0; }
+  .admin-sidebar-actions .u417-it { width:40px; padding:0; justify-content:center; }
+  .admin-sidebar-actions .u417-lb { position:absolute; width:1px; height:1px; clip-path:inset(50%); }
+  .admin-menu-toggle { padding-inline:6px; gap:4px; }
 }
 @media (prefers-reduced-motion:reduce) {
   .ux,.ux *,.ux *::before,.ux *::after {
