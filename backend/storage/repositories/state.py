@@ -487,3 +487,18 @@ class StateRepository:
                 index_elements=[tracked_up_settings.c.name],
                 set_={"payload": {"config": config}, "updated_at": updated_at},
             ))
+
+    def save_rule_version(self, name, value, expected, now, changes):
+        """Check the version and record a short, non-sensitive change log atomically."""
+        with self._sessions.begin() as session:
+            col = dashboard_state.c
+            session.execute(insert(dashboard_state).values(name=name, payload={}, version=0,
+                updated_at=now).on_conflict_do_nothing(index_elements=[col.name]))
+            version = session.execute(select(col.version).where(col.name == name).with_for_update()).scalar_one()
+            if version != expected:
+                raise ValueError('规则已由其他窗口修改，请重新加载后核对')
+            self.save_setting_on(session, name, value, now)
+            key = 'rule_history.' + name
+            log = session.execute(select(col.payload).where(col.name == key)).scalar_one_or_none() or []
+            self.save_setting_on(session, key, [dict(version=version+1, at=now, changes=changes), *log[:19]], now)
+            return version + 1

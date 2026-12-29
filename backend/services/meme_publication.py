@@ -318,6 +318,9 @@ class MemePublicationService:
             updated = self._proposal(state, proposal, now)
             result = self._write_publication(session, updated, self._render(session, updated, now, blocked), now)
             updated['reviewed'][owner] = state.get('last_run')
+            updated.setdefault('review_baselines', {})[owner] = {
+                key: [{'meme_id': item['meme_id'], 'name': item.get('keyword') or item.get('name')}
+                      for item in items] for key, items in result['boards'].items()}
             if proposal.get('dictionary') or proposal.get('adjustments'):
                 updated['last_manual'] = request_id
             if proposal.get('dictionary'):
@@ -366,6 +369,34 @@ class MemePublicationService:
             session.execute(states.update().where(states.c.id == 1).values(payload=state))
             return value
 
+    def classify_pair(self, owner, source, target, decision, run_id, now):
+        """Keep operator decisions separate from public publication revisions."""
+        with self.repo.locked(now) as (session, row):
+            state = self._state(row)
+            if not run_id or run_id != state.get('last_run'):
+                raise ReviewConflict('期次已更新，请刷新后再判断')
+            valid = {r['id'] for r in state['dictionary']}
+            if (not isinstance(source, str) or not isinstance(target, str)
+                    or source == target or source not in valid or target not in valid
+                    or decision not in ('different', 'later', 'reset')):
+                raise ValueError('无效的词条判断')
+            choices = state.setdefault('alias_decisions', {}).setdefault(owner, {})
+            key = digest(sorted([source, target]))
+            choices.pop(key, None)
+            if decision != 'reset':
+                choices[key] = dict(source=source, target=target, decision=decision,
+                                    run_id=run_id, updated_at=now)
+            session.execute(states.update().where(states.c.id == 1).values(payload=state))
+            return dict(decision=decision)
+
+    def history(self):
+        with self.repo.sessions() as session:
+            cols = operations.c
+            query = select(cols.created_at, cols.payload['proposal'], cols.payload['undo'],
+                           cols.payload['board']).order_by(cols.created_at.desc(), cols.id.desc()).limit(30)
+            return [dict(created_at=ts, proposal=proposal, undo=bool(undo), board=board)
+                    for ts, proposal, undo, board in session.execute(query)]
+
     def overview(self, owner, now):
         current = self.read_current(now)
         with self.repo.locked(now) as (session, row):
@@ -392,7 +423,13 @@ class MemePublicationService:
                          for i, a in enumerate(pool) for b in pool[i+1:]
                          if len(overlap[a] & overlap[b]) >= 2
                          and len(overlap[a] & overlap[b])/min(len(overlap[a]),len(overlap[b])) >= .8][:20]
+            decisions = state.get('alias_decisions', {}).get(owner, {})
+            for pair in suspected:
+                choice = decisions.get(digest(sorted([pair['source'], pair['target']])))
+                if choice and (choice['decision'] == 'different' or choice['run_id'] == state['last_run']):
+                    pair['decision'] = choice['decision']
             return dict(current=current, preview=result, revision=row['revision'],
+                baseline=state.get('review_baselines', {}).get(owner),
                 draft_revision=state['draft_revisions'].get(owner, draft['revision'] if draft else 0),
                 suspected_aliases=suspected,
                 dictionary=state['dictionary'], redirects=state['redirects'],
@@ -444,6 +481,7 @@ class MemePublicationService:
             updated = self._undo_state(session, state, operation, board)
             blocked = self._blocked(session)
             return dict(self._render(session, updated, now, blocked),
+                        dictionary=updated['dictionary'],
                         token=self._token(row, {'undo': operation, 'board': board}, blocked, now))
 
     def undo(self, owner, request_id, operation, token, now, board=None):
@@ -554,7 +592,13 @@ class MemePublicationService:
             lookup = dictionary_index(state['dictionary'])
             matches = [hit for hit in (run['boards'][board].get('evidence', []) if run else [])
                        if resolve(hit['raw_term'], lookup)[0] == identifier]
-            return dict(items=matches[offset:offset+100], total=len(matches), offset=offset,
+            import time
+            now = int(time.time())
+            eligible = {hit['bvid'] for hit in matches if video_expiry(board, hit['video'], now)}
+            return dict(items=[dict(hit, in_window=bool(video_expiry(board, hit['video'], now)))
+                               for hit in matches[offset:offset+100]],
+                        distinct=len({hit['bvid'] for hit in matches}), eligible=len(eligible),
+                        total=len(matches), offset=offset,
                         next_offset=offset+100 if len(matches)>offset+100 else None)
 
     def save_seeds(self, words, links, expected_version, now):

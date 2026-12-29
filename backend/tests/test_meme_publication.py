@@ -266,3 +266,24 @@ def test_legacy_cards_are_visible_but_cannot_be_recomputed_from_truncated_eviden
         svc.preview(proposal,102)
     svc.ingest('failed',{'hot_memes':dict(complete=False)},103)
     assert svc.read_current(103)['boards']['hot_memes'][0]['keyword'] == '旧梗'
+
+
+def test_alias_decision_is_personal_and_does_not_invalidate_preview(postgres_runtime):
+    svc = service(postgres_runtime)
+    src = board()
+    src['evidence'] = [
+        dict(raw_term=term, source='tag', bvid=bvid, video={'pub_date': 20, 'bvid': bvid})
+        for term in ('测试甲词', '测试乙词') for bvid in ('BV1', 'BV2')
+    ]
+    svc.ingest('r1', {'hot_memes': src}, 100)
+    row = svc.overview('me', 101)
+    pair = row['suspected_aliases'][0]
+    token = svc.preview({}, 101)['token']
+    svc.classify_pair('me', pair['source'], pair['target'], 'later', 'r1', 102)
+    assert svc.overview('me', 103)['suspected_aliases'][0]['decision'] == 'later'
+    assert 'decision' not in svc.overview('peer', 103)['suspected_aliases'][0]
+    assert token == svc.preview({}, 103)['token']
+    svc.ingest('r2', {'hot_memes': src}, 104)
+    assert 'decision' not in svc.overview('me', 105)['suspected_aliases'][0]
+    with pytest.raises(ReviewConflict):
+        svc.classify_pair('me', pair['source'], pair['target'], 'different', 'r1', 106)

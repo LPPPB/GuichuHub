@@ -230,6 +230,7 @@ export const api = {
     ...(body ? {body: JSON.stringify(body)} : {}),
   }),
   // 开发者模式：梗素材库停用词表
+  vocabulary: (method = 'GET', body) => request('/admin/vocabulary', {method, body:JSON.stringify(body)}),
   getMemeStopwords: () => request('/config/meme-stopwords'),
   saveMemeStopwords: (categories) =>
     request('/config/meme-stopwords', { method: 'PUT', body: JSON.stringify({ categories }) }),

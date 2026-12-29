@@ -44,3 +44,9 @@ def save_runtime_setting(name: str, payload) -> None:
     if _state_repository is None:
         raise RuntimeError("PostgreSQL state repository is not configured")
     _state_repository.save_setting(name, payload, int(time.time()))
+
+
+def save_rule_version(name, value, expected, changes):
+    if _state_repository is None:
+        raise RuntimeError("PostgreSQL state repository is not configured")
+    return _state_repository.save_rule_version(name, value, expected, int(time.time()), changes)

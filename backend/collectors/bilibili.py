@@ -1304,7 +1304,7 @@ def _invalidate_tag_filters():
     _TAG_FILTERS_CACHE_CHECKED_AT = None
 
 
-def explain_tag_rule(kw):
+def explain_tag_rule(kw, *, filters=None):
     """解释标签/标题候选词为何保留或过滤，作为标签场景的唯一判定入口。"""
     from utils.stopwords import STOPWORDS
 
@@ -1312,7 +1312,7 @@ def explain_tag_rule(kw):
         return {'accepted': False, 'layer': 'format', 'category': '长度需为 2–10 个字符', 'match': 'format'}
 
     kw_lower = kw.lower().strip()
-    filters = _get_tag_filters()
+    filters = _get_tag_filters() if filters is None else filters
 
     # 场景白名单优先于公共/分类停用词，解决“阳光”等词同时存在于通用词典时的误伤。
     if len(kw) == 2 and kw in filters['allowed_two_char']:
@@ -1379,7 +1379,7 @@ def is_useless_tag(kw):
     return not explain_tag_rule(kw)['accepted']
 
 
-def explain_meme_rule(kw, *, stopwords=None, seed_words=None, apply_tag_rules=True):
+def explain_meme_rule(kw, *, stopwords=None, seed_words=None, apply_tag_rules=True, tag_filters=None):
     """Share conservative noise checks; hot memes retain their legacy tag gate."""
     from utils.meme_filters import is_meme_noise
 
@@ -1388,11 +1388,13 @@ def explain_meme_rule(kw, *, stopwords=None, seed_words=None, apply_tag_rules=Tr
         seed_words = set(load_meme_seed_words())
     if raw in seed_words:
         return {'accepted': True, 'layer': 'meme_allow', 'category': '种子热梗词', 'match': 'exact'}
+    if tag_filters is None:
+        tag_filters = _get_tag_filters()
     if apply_tag_rules:
-        tag_result = explain_tag_rule(raw)
+        tag_result = explain_tag_rule(raw, filters=tag_filters)
         if not tag_result['accepted']:
             return tag_result
-    if is_meme_noise(raw, allowed_words=_get_tag_filters()['allowed_two_char']):
+    if is_meme_noise(raw, allowed_words=tag_filters['allowed_two_char']):
         return {'accepted': False, 'layer': 'meme', 'category': '公共噪声词或不完整词', 'match': 'format_or_exact'}
     if stopwords is None:
         stopwords = load_meme_stopwords()
@@ -1404,13 +1406,15 @@ def explain_meme_rule(kw, *, stopwords=None, seed_words=None, apply_tag_rules=Tr
 # ==================== 以上为共享关键词过滤 ====================
 
 
-def _hot_meme_rule_context(*, review=False):
+def _hot_meme_rule_context(*, review=False, tags=None, stopwords=None, aliases=None):
     """Read and normalize one rule snapshot for collection or operator preview."""
     from utils.meme_aliases import load_meme_aliases
 
-    aliases = frozen_aliases() if review else load_meme_aliases()
+    if aliases is None:
+        aliases = frozen_aliases() if review else load_meme_aliases()
     seeds = set(load_meme_seed_words())
-    tags = _get_tag_filters()
+    tags = _get_tag_filters() if tags is None else tags
+    stopwords = load_meme_stopwords() if stopwords is None else stopwords
     allowed = {aliases.resolve(word)[0] for word in tags['allowed_two_char']}
     blocked = {aliases.resolve(word)[0] for word in tags['stop_set']} - allowed
     return {
@@ -1418,7 +1422,8 @@ def _hot_meme_rule_context(*, review=False):
         'seed_words': seeds,
         'seed_ids': {aliases.resolve(word)[0] for word in seeds},
         'stopwords': {category: [aliases.resolve(word)[1] for word in words]
-                      for category, words in load_meme_stopwords().items()},
+                      for category, words in stopwords.items()},
+        'tags': tags,
         'blocked_tag_ids': blocked,
     }
 
@@ -1436,7 +1441,7 @@ def explain_hot_meme_rule(word, *, context=None):
         decision = {'accepted': False, 'layer': 'tag', 'category': '标签别名停用词', 'match': 'exact'}
     else:
         decision = explain_meme_rule(name, stopwords=context['stopwords'],
-                                     seed_words={name} if seeded else set())
+                                     seed_words={name} if seeded else set(), tag_filters=context.get('tags'))
     return {**decision, 'meme_id': identifier, 'canonical_keyword': name}
 
 
