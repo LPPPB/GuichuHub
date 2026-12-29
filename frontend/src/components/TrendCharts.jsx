@@ -597,17 +597,17 @@ export function PublishCalendarCard({ batches = [], isAdmin = false, onCalendarU
               <button
                 onClick={() => setSelectedYear(y => y - 1)}
                 disabled={selectedYear <= 2009}
-                className="w-6 h-6 flex items-center justify-center rounded text-slate-400 hover:text-slate-600 hover:bg-slate-100 text-xs"
+                className="w-6 h-6 flex items-center justify-center rounded-sm text-slate-400 hover:text-slate-600 hover:bg-slate-100 text-xs"
               >
                 ‹
               </button>
-              <span className="text-sm font-bold text-slate-700 min-w-[3rem] text-center select-none">
+              <span className="text-sm font-bold text-slate-700 min-w-12 text-center select-none">
                 {selectedYear}
               </span>
               <button
                 onClick={() => setSelectedYear(y => y + 1)}
                 disabled={selectedYear >= (!mounted && initialYear ? initialYear : renderNow.getFullYear())}
-                className="w-6 h-6 flex items-center justify-center rounded text-slate-400 hover:text-slate-600 hover:bg-slate-100 text-xs disabled:opacity-30 disabled:cursor-not-allowed"
+                className="w-6 h-6 flex items-center justify-center rounded-sm text-slate-400 hover:text-slate-600 hover:bg-slate-100 text-xs disabled:opacity-30 disabled:cursor-not-allowed"
               >
                 ›
               </button>
@@ -642,7 +642,7 @@ export function PublishCalendarCard({ batches = [], isAdmin = false, onCalendarU
                 <>
                   {/* 透明遮罩：点击外部关闭菜单 */}
                   <div className="fixed inset-0 z-40" onClick={() => setBackfillMenuOpen(false)} />
-                  <div className="absolute right-0 top-full mt-1 z-50 bg-white border border-slate-200 rounded-lg shadow-lg py-1 min-w-[9rem]">
+                  <div className="absolute right-0 top-full mt-1 z-50 bg-white border border-slate-200 rounded-lg shadow-lg py-1 min-w-36">
                     {[
                       { label: '最近 7 天', mode: 'recent', days: 7, tip: '快速刷新' },
                       { label: '最近 30 天', mode: 'recent', days: 30, tip: '刷新近期播放量' },
@@ -690,7 +690,7 @@ export function PublishCalendarCard({ batches = [], isAdmin = false, onCalendarU
             {/* GitHub-style contribution heatmap */}
             <div className="flex min-w-0">
               {/* Day-of-week labels on the left */}
-              <div className="flex flex-col justify-center gap-[3px] pt-[22px] pr-2 flex-shrink-0">
+              <div className="flex flex-col justify-center gap-[3px] pt-[22px] pr-2 shrink-0">
                 {['一', '二', '三', '四', '五', '六', '日'].map((day, i) => (
                   <div key={i} className="h-3 flex items-center">
                     <span className="text-[10px] text-slate-400 w-4 text-right">{i % 2 === 0 ? day : ''}</span>
@@ -710,7 +710,7 @@ export function PublishCalendarCard({ batches = [], isAdmin = false, onCalendarU
                       const prevMonth = prevWeek ? prevWeek[0].date.getMonth() : -1
                       const showMonth = firstDay.isInRange && firstDay.date.getMonth() !== prevMonth
                       return (
-                        <div key={wi} className="w-3 flex-shrink-0">
+                        <div key={wi} className="w-3 shrink-0">
                           {showMonth && (
                             <span className="text-[10px] text-slate-400 whitespace-nowrap">
                               {firstDay.date.getMonth() + 1}月
@@ -736,7 +736,7 @@ export function PublishCalendarCard({ batches = [], isAdmin = false, onCalendarU
                             <div
                               key={ci}
                               // transition 只监听 transform/box-shadow：578 个格子快速掠过时动画排队少、开销低
-                              className={`w-3 h-3 rounded-sm flex-shrink-0 transition-[transform,box-shadow] cursor-pointer ${hoverClass}`}
+                              className={`w-3 h-3 rounded-xs shrink-0 transition-[transform,box-shadow] cursor-pointer ${hoverClass}`}
                               onClick={() => handleCellClick(cell)}
                               onMouseEnter={(e) => handleCellMove(e, cell)}
                               onMouseMove={(e) => handleCellMove(e, cell)}
@@ -755,19 +755,19 @@ export function PublishCalendarCard({ batches = [], isAdmin = false, onCalendarU
               <span>少</span>
               {heatmapMode === 'views' ? (
                 <>
-                  <div className="w-3 h-3 rounded-sm bg-slate-100" />
-                  <div className="w-3 h-3 rounded-sm bg-blue-200" />
-                  <div className="w-3 h-3 rounded-sm bg-blue-400" />
-                  <div className="w-3 h-3 rounded-sm bg-orange-300" />
-                  <div className="w-3 h-3 rounded-sm bg-orange-500" />
+                  <div className="w-3 h-3 rounded-xs bg-slate-100" />
+                  <div className="w-3 h-3 rounded-xs bg-blue-200" />
+                  <div className="w-3 h-3 rounded-xs bg-blue-400" />
+                  <div className="w-3 h-3 rounded-xs bg-orange-300" />
+                  <div className="w-3 h-3 rounded-xs bg-orange-500" />
                 </>
               ) : (
                 <>
-                  <div className="w-3 h-3 rounded-sm bg-slate-100" />
-                  <div className="w-3 h-3 rounded-sm bg-green-200" />
-                  <div className="w-3 h-3 rounded-sm bg-green-300" />
-                  <div className="w-3 h-3 rounded-sm bg-green-500" />
-                  <div className="w-3 h-3 rounded-sm bg-green-600" />
+                  <div className="w-3 h-3 rounded-xs bg-slate-100" />
+                  <div className="w-3 h-3 rounded-xs bg-green-200" />
+                  <div className="w-3 h-3 rounded-xs bg-green-300" />
+                  <div className="w-3 h-3 rounded-xs bg-green-500" />
+                  <div className="w-3 h-3 rounded-xs bg-green-600" />
                 </>
               )}
               <span>多</span>
@@ -822,7 +822,7 @@ export function PublishCalendarCard({ batches = [], isAdmin = false, onCalendarU
                         href={`https://www.bilibili.com/video/${v.bvid}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white transition-colors group"
+                        className="flex items-center gap-2 px-2 py-1.5 rounded-sm hover:bg-white transition-colors group"
                       >
                         <span className="w-5 text-xs text-slate-400 text-right tabular-nums shrink-0">{i + 1}</span>
                         <span className="flex-1 min-w-0 text-sm text-slate-700 truncate group-hover:text-primary-600">{v.title}</span>
@@ -917,7 +917,7 @@ export function ActiveUpCard({ batches = [] }) {
         <div className="relative">
           <div className="flex items-center justify-end mb-1 pr-1">
             <span className="text-[10px] text-slate-400 flex items-center gap-1">
-              <span className="w-2.5 h-2.5 rounded-sm inline-block" style={{ background: '#22c55e' }} />
+              <span className="w-2.5 h-2.5 rounded-xs inline-block" style={{ background: '#22c55e' }} />
               活跃UP主（近7天有发布）
             </span>
           </div>
@@ -977,7 +977,7 @@ export function KichuRatioCard({ batches = [] }) {
             </div>
             <div className="w-full h-4 bg-slate-100 rounded-full overflow-hidden flex">
               <div
-                className="h-full bg-gradient-to-r from-primary-400 to-primary-500 transition-all duration-500"
+                className="h-full bg-linear-to-r from-primary-400 to-primary-500 transition-all duration-500"
                 style={{ width: `${latestKichu.ratio * 100}%` }}
               />
               {latestKichu.ratio < 1 && (
@@ -1004,7 +1004,7 @@ export function KichuRatioCard({ batches = [] }) {
           <div>
             <div className="flex items-center justify-end mb-1 pr-1">
               <span className="text-[10px] text-slate-400 flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-sm inline-block" style={{ background: '#00AEEC' }} />
+                <span className="w-2.5 h-2.5 rounded-xs inline-block" style={{ background: '#00AEEC' }} />
                 每日最后一次有效观测（北京时间）
               </span>
             </div>
@@ -1404,7 +1404,7 @@ function FrequencyLineChart({ weeks, heatmapMode, selectedYear, formatNumber, no
               onClick={() => setRangeKey(item.key)}
               className={`rounded-md px-2.5 py-1 text-[10px] font-medium transition-colors ${
                 rangeKey === item.key
-                  ? 'bg-primary-500 text-white shadow-sm'
+                  ? 'bg-primary-500 text-white shadow-xs'
                   : 'text-slate-500 hover:bg-primary-50 hover:text-primary-600'
               }`}
             >

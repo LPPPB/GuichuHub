@@ -511,7 +511,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
                                     }`} style={{ width: `${Math.max(barPct, 3)}%` }} />
                                   </div>
                                   {/* 右侧指标使用固定三列；无星标时也保留占位，避免各行轨道和数字错位。 */}
-                                  <div className="grid grid-cols-[3.5rem_5rem_1rem] items-center gap-2 flex-shrink-0">
+                                  <div className="grid grid-cols-[3.5rem_5rem_1rem] items-center gap-2 shrink-0">
                                     <span className="text-xs text-haze-400 text-right tabular-nums">{t.count}部</span>
                                     <span className={`text-xs text-right tabular-nums ${t.is_hot ? 'font-semibold text-neon-amber' : 'text-haze-300'}`}>
                                       {formatNumber(t.avg_views)}均播
@@ -647,7 +647,7 @@ function EmptyHint({ text, colSpan = 1 }) {
     <div className="kb-card p-10 flex flex-col items-center gap-3 text-center"
          style={{ gridColumn: colSpan > 1 ? `span ${colSpan}` : undefined }}>
       <div className="inner flex flex-col items-center gap-3">
-        <div className="w-14 h-14 rounded-2xl flex items-center justify-center bg-gradient-to-br from-white/5 to-primary-500/5">
+        <div className="w-14 h-14 rounded-2xl flex items-center justify-center bg-linear-to-br from-white/5 to-primary-500/5">
           <Sparkles size={22} className="text-haze-500" />
         </div>
         <p className="text-xs text-haze-400">{text}</p>

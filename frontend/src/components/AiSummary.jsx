@@ -63,7 +63,7 @@ export default function AiSummary({ bvid }) {
     <div className="text-sm text-slate-700">
       {/* 摘要文本 */}
       <div className="flex items-start gap-2">
-        <Sparkles size={16} className="text-purple-500 mt-0.5 flex-shrink-0" />
+        <Sparkles size={16} className="text-purple-500 mt-0.5 shrink-0" />
         <p className="leading-relaxed">{data.summary}</p>
       </div>
 
@@ -102,14 +102,14 @@ export default function AiSummary({ bvid }) {
                     <div className="mt-1 space-y-0.5">
                       {section.part_outline.map((part, j) => (
                         <div key={j} className="flex items-baseline gap-2 text-slate-500">
-                          <span className="w-1 h-1 rounded-full bg-slate-300 flex-shrink-0 mt-1.5" />
+                          <span className="w-1 h-1 rounded-full bg-slate-300 shrink-0 mt-1.5" />
                           <span>{part.content}</span>
                           {part.timestamp != null && (
                             <a
                               href={`https://www.bilibili.com/video/${bvid}?t=${part.timestamp}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-slate-400 hover:text-purple-500 transition-colors flex-shrink-0"
+                              className="text-slate-400 hover:text-purple-500 transition-colors shrink-0"
                               title="跳转到该时间点"
                             >
                               <Clock size={10} />

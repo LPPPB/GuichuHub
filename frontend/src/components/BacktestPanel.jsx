@@ -185,7 +185,7 @@ export default function BacktestPanel() {
               value={ts}
               onChange={(e) => { setResult(null); setTs(e.target.value) }}
               disabled={loading || running}
-              className="bg-slate-50 border border-slate-300 rounded px-2 py-1.5 text-xs text-slate-800 focus:outline-none disabled:opacity-50 min-w-[150px]"
+              className="bg-slate-50 border border-slate-300 rounded-sm px-2 py-1.5 text-xs text-slate-800 focus:outline-hidden disabled:opacity-50 min-w-[150px]"
             >
               {loading && <option value="">加载中...</option>}
               {!loading && batches.length === 0 && <option value="">（无可用批次）</option>}
@@ -302,7 +302,7 @@ export default function BacktestPanel() {
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
-                  className="bg-slate-50 border border-slate-300 rounded px-2 py-1 text-[11px] text-slate-700 focus:outline-none"
+                  className="bg-slate-50 border border-slate-300 rounded-sm px-2 py-1 text-[11px] text-slate-700 focus:outline-hidden"
                 >
                   {SORTS.map((s) => (
                     <option key={s.id} value={s.id}>{s.label}</option>
@@ -432,7 +432,7 @@ function Summary({ result }) {
   return (
     <section className="bg-white border border-slate-200 rounded-xl p-4 text-xs text-slate-600 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <strong className="rounded bg-sky-50 text-sky-800 px-2 py-1">{title}</strong>
+        <strong className="rounded-sm bg-sky-50 text-sky-800 px-2 py-1">{title}</strong>
         <strong>{meta.time} · {meta.window_hours}h ± {meta.tolerance_hours}h</strong>
         <span>有后续观测 {meta.n_with_followup}/{meta.n_eligible}</span>
         <span>有效终点 {meta.n_in_target_window}/{meta.n_eligible}</span>

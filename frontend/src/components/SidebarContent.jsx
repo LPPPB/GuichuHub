@@ -20,12 +20,12 @@ export default function SidebarContent({
   const BrandHeader = () => (
     <div className={`flex min-h-10 items-center ${collapsed ? 'justify-center px-0' : 'gap-3 px-1'}`}>
       <PublicLink tabId="dashboard" onNavigate={onTabChange} aria-label="品牌标志" className="relative shrink-0 w-10 h-10 rounded-2xl
-                      bg-gradient-to-br from-bili-default via-neon-violet to-neon-cyan
+                      bg-linear-to-br from-bili-default via-neon-violet to-neon-cyan
                       shadow-glow-pink animate-glow-breath
                       flex items-center justify-center" onClick={onLogoClick}>
         <div className="flex items-end gap-[3px] h-[18px]">
           <span className="w-[3px] h-[55%] rounded-full bg-white/95" />
-          <span className="w-[3px] h-[100%] rounded-full bg-white" />
+          <span className="w-[3px] h-full rounded-full bg-white" />
           <span className="w-[3px] h-[75%] rounded-full bg-white/95" />
         </div>
       </PublicLink>
@@ -87,7 +87,7 @@ export default function SidebarContent({
           }>
           {isActive && (
             <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-r
-                             bg-gradient-to-b from-bili-default to-bili-dark" />
+                             bg-linear-to-b from-bili-default to-bili-dark" />
           )}
           <Icon aria-hidden="true" size={18} className={isActive ? 'text-bili-default' : 'text-haze-400 group-hover:text-haze-100'} />
         </PublicLink>
@@ -108,7 +108,7 @@ export default function SidebarContent({
           }>
           {isActive && (
             <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-r
-                             bg-gradient-to-b from-bili-default to-bili-dark" />
+                             bg-linear-to-b from-bili-default to-bili-dark" />
           )}
           <group.icon aria-hidden="true" size={17}
             className={'shrink-0 transition-colors ' +
@@ -144,7 +144,7 @@ export default function SidebarContent({
         }>
           <div className="pt-1 pb-0.5 pl-3 pr-0 space-y-0.5 relative">
             {/* 缩进引导竖线 */}
-            <span className="absolute left-[22px] top-0 bottom-1 w-px bg-gradient-to-b from-bili-default/30 via-bili-dark/20 to-transparent rounded-full pointer-events-none" />
+            <span className="absolute left-[22px] top-0 bottom-1 w-px bg-linear-to-b from-bili-default/30 via-bili-dark/20 to-transparent rounded-full pointer-events-none" />
             {group.tabs.map(tab => {
               const isActive = activeTab === tab.id
               return (
@@ -160,7 +160,7 @@ export default function SidebarContent({
                   }>
                   {isActive && (
                     <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-4 rounded-r
-                                     bg-gradient-to-b from-bili-default to-bili-dark" />
+                                     bg-linear-to-b from-bili-default to-bili-dark" />
                   )}
                   <tab.icon aria-hidden="true" size={15} className={
                     'shrink-0 ' +
@@ -214,7 +214,7 @@ export default function SidebarContent({
         }>
         {isActive && (
           <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-r
-                           bg-gradient-to-b from-bili-default to-bili-dark" />
+                           bg-linear-to-b from-bili-default to-bili-dark" />
         )}
         <Code2 aria-hidden="true" size={17} className={isActive ? 'text-bili-default' : 'text-haze-400'} />
         <span className="truncate">{devTab.label}</span>
@@ -267,11 +267,11 @@ export default function SidebarContent({
       ) : (
         <>
           <button onClick={onToggleTheme} title={theme === 'dark' ? '切换到日间模式' : '切换到夜间模式'}
-            className="kb-icon-btn w-full !h-10 !rounded-xl text-haze-300 hover:!text-haze-50">
+            className="kb-icon-btn w-full h-10! rounded-xl! text-haze-300 hover:text-haze-50!">
             {theme === 'dark' ? <Sun aria-hidden="true" size={17} /> : <Moon aria-hidden="true" size={17} />}
           </button>
           <button onClick={onToggleFavorites} title="我的收藏"
-            className="kb-icon-btn w-full !h-10 !rounded-xl text-bili-default hover:!bg-bili-default/10">
+            className="kb-icon-btn w-full h-10! rounded-xl! text-bili-default hover:bg-bili-default/10!">
             <Star aria-hidden="true" size={17} />
           </button>
           {isAdmin && (

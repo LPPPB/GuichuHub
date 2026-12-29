@@ -219,32 +219,32 @@ export default function DanmakuCloud({ words = [], large = false }) {
     <div ref={containerRef} className={`bg-white rounded-xl border border-slate-200 overflow-hidden ${large ? 'min-h-[420px]' : ''} relative`}>
       {/* Toolbar */}
       <div className="flex items-center justify-between px-3 py-1.5 border-b border-slate-100 gap-2">
-        <span className="text-xs text-slate-400 flex-shrink-0">
+        <span className="text-xs text-slate-400 shrink-0">
           {visible.length} 词{blocked.length > 0 && ` · 屏蔽${blocked.length}`}
         </span>
 
         {/* Zoom controls */}
-        <div className="flex items-center gap-0.5 flex-shrink-0">
+        <div className="flex items-center gap-0.5 shrink-0">
           <button
             onClick={zoomOut} title="缩小"
-            className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+            className="p-1 rounded-sm text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
           ><ZoomOut size={14} /></button>
           <span className="text-[10px] text-slate-400 w-10 text-center tabular-nums select-none">
             {Math.round(scale * 100)}%
           </span>
           <button
             onClick={zoomIn} title="放大"
-            className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+            className="p-1 rounded-sm text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
           ><ZoomIn size={14} /></button>
           <button
             onClick={zoomReset} title="重置"
-            className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors ml-0.5"
+            className="p-1 rounded-sm text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors ml-0.5"
           ><RotateCcw size={13} /></button>
         </div>
 
         <button
           onClick={() => setShowManager(!showManager)}
-          className={`flex items-center gap-1 px-2 py-1 text-xs rounded transition-colors flex-shrink-0 ${
+          className={`flex items-center gap-1 px-2 py-1 text-xs rounded transition-colors shrink-0 ${
             showManager || blocked.length > 0
               ? 'bg-amber-100 text-amber-700'
               : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'
@@ -273,12 +273,12 @@ export default function DanmakuCloud({ words = [], large = false }) {
           ) : (
             <div className="flex flex-wrap gap-1.5">
               {blocked.map(word => (
-                <span key={word} className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-slate-200 rounded text-xs text-slate-500 group">
+                <span key={word} className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-slate-200 rounded-sm text-xs text-slate-500 group">
                   <EyeOff size={10} className="text-slate-300" />
                   {word}
                   <button
                     onClick={() => unblockWord(word)}
-                    className="ml-0.5 p-0.5 rounded hover:bg-red-50 hover:text-red-500 transition-colors"
+                    className="ml-0.5 p-0.5 rounded-sm hover:bg-red-50 hover:text-red-500 transition-colors"
                     title="取消屏蔽"
                   ><X size={10} /></button>
                 </span>
@@ -343,7 +343,7 @@ export default function DanmakuCloud({ words = [], large = false }) {
                     onMouseLeave={scheduleHide}
                   >
                     <span
-                      className="inline-block font-bold select-none cursor-pointer rounded px-1.5 py-0.5"
+                      className="inline-block font-bold select-none cursor-pointer rounded-sm px-1.5 py-0.5"
                       style={{
                         fontSize: `${pos.fontSize}px`,
                         color,
@@ -388,7 +388,7 @@ export default function DanmakuCloud({ words = [], large = false }) {
                 <span>出现 {item.count} 次</span>
                 <button
                   onClick={(e) => { e.stopPropagation(); blockWord(item.word) }}
-                  className="flex items-center gap-1 px-1.5 py-0.5 bg-white/20 rounded hover:bg-white/30 transition-colors"
+                  className="flex items-center gap-1 px-1.5 py-0.5 bg-white/20 rounded-sm hover:bg-white/30 transition-colors"
                 >
                   <EyeOff size={10} />
                   屏蔽

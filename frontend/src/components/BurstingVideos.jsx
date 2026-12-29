@@ -189,7 +189,7 @@ export default function BurstingVideos() {
                       data-col="rank"
                       className={`w-10 h-8 rounded-lg inline-flex items-center justify-center text-[13px] font-bold shrink-0 ${
                         i < 3
-                          ? 'bg-gradient-to-br from-neon-rose via-neon-pink to-neon-amber text-[rgb(var(--void-900))] shadow-[0_0_10px_-2px_rgba(var(--neon-rose),0.35)]'
+                          ? 'bg-linear-to-br from-neon-rose via-neon-pink to-neon-amber text-[rgb(var(--void-900))] shadow-[0_0_10px_-2px_rgba(var(--neon-rose),0.35)]'
                           : 'bg-[rgba(var(--void-700),1)] text-haze-300'
                       }`}
                     >{i + 1}</div>
@@ -209,7 +209,7 @@ export default function BurstingVideos() {
                       {/* 文字列：Zap⚡ + 标题（大粗字） + UP 主小字 */}
                       <div className="min-w-0 flex flex-col justify-center flex-1">
                         <div className="flex items-center gap-1 min-w-0">
-                          {v.is_bursting && <Zap size={14} className="text-neon-rose shrink-0 -mt-[1px]" />}
+                          {v.is_bursting && <Zap size={14} className="text-neon-rose shrink-0 -mt-px" />}
                           <span className="text-[15px] font-bold text-haze-50 truncate leading-snug group-hover:text-primary-500 transition-colors">
                             {v.title}
                           </span>
@@ -243,7 +243,7 @@ export default function BurstingVideos() {
 
           {/* 折叠遮罩：走 void-900 语义变量 避免写死 from-white */}
           {videos.length > 8 && (
-            <div className={`pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[rgb(var(--void-900))] via-[rgba(var(--void-900),0.6)] to-transparent transition-opacity duration-500 ${expanded ? 'opacity-0' : 'opacity-100'}`} />
+            <div className={`pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-[rgb(var(--void-900))] via-[rgba(var(--void-900),0.6)] to-transparent transition-opacity duration-500 ${expanded ? 'opacity-0' : 'opacity-100'}`} />
           )}
         </div>
 

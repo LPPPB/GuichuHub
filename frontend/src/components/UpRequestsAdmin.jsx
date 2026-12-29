@@ -166,7 +166,7 @@ export default function UpRequestsAdmin({ onClose, embedded = false }) {
                     return (
                       <div key={r.id} className="border border-slate-200 rounded-xl p-3.5">
                         <div className="flex items-center gap-3">
-                          <img src={proxyImage(up.face)} alt={up.name} className="w-11 h-11 rounded-full bg-slate-100 object-cover flex-shrink-0" />
+                          <img src={proxyImage(up.face)} alt={up.name} className="w-11 h-11 rounded-full bg-slate-100 object-cover shrink-0" />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2">
                               <p className="text-sm font-semibold text-slate-800 truncate">{r.request_type === 'remove' ? '停止观测' : '添加观测'} · {up.name || `UP ${r.mid}`}</p>
@@ -174,7 +174,7 @@ export default function UpRequestsAdmin({ onClose, embedded = false }) {
                                 href={`https://space.bilibili.com/${r.mid}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-slate-300 hover:text-blue-500 transition-colors flex-shrink-0"
+                                className="text-slate-300 hover:text-blue-500 transition-colors shrink-0"
                                 title="打开UP主页核实"
                               >
                                 <ExternalLink size={13} />
@@ -185,7 +185,7 @@ export default function UpRequestsAdmin({ onClose, embedded = false }) {
                             </p>
                           </div>
                           {/* 审核操作 */}
-                          <div className="flex items-center gap-2 flex-shrink-0">
+                          <div className="flex items-center gap-2 shrink-0">
                             <button
                               onClick={() => doReview(r, 'approve')}
                               disabled={reviewingId === r.id}
@@ -208,7 +208,7 @@ export default function UpRequestsAdmin({ onClose, embedded = false }) {
 
                         {/* 申请理由 + 访客 + 时间 */}
                         {(r.reason || r.visitor_id || r.submitted_at) && (
-                          <p className="mt-2 text-xs text-slate-500 break-words whitespace-pre-wrap">
+                          <p className="mt-2 text-xs text-slate-500 wrap-break-word whitespace-pre-wrap">
                             {r.reason && <span className="text-slate-600">理由：{r.reason} · </span>}
             访客 {vidShort(r.visitor_id)} · {fmtTime(r.submitted_at)} 提交
                           </p>
@@ -223,7 +223,7 @@ export default function UpRequestsAdmin({ onClose, embedded = false }) {
                               onChange={(e) => setRejectReason(e.target.value)}
                               onKeyDown={(e) => { if (e.key === 'Enter') doReview(r, 'reject') }}
                               placeholder="拒绝理由（必填，访客可见）"
-                              className="flex-1 px-3 py-1.5 border border-red-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-red-500/20"
+                              className="flex-1 px-3 py-1.5 border border-red-200 rounded-lg text-xs focus:outline-hidden focus:ring-2 focus:ring-red-500/20"
                             />
                             <button
                               onClick={() => doReview(r, 'reject')}
@@ -257,7 +257,7 @@ export default function UpRequestsAdmin({ onClose, embedded = false }) {
                       const meta = STATUS_META[r.status] || STATUS_META.withdrawn
                       return (
                         <div key={r.id} className="flex items-center gap-3 border border-slate-100 rounded-lg p-2.5">
-                          <img src={proxyImage(up.face)} alt="" className="w-8 h-8 rounded-full bg-slate-100 object-cover flex-shrink-0" />
+                          <img src={proxyImage(up.face)} alt="" className="w-8 h-8 rounded-full bg-slate-100 object-cover shrink-0" />
                           <div className="flex-1 min-w-0">
                             <p className="text-sm text-slate-700 truncate">{r.request_type === 'remove' ? '停止观测' : '添加观测'} · {up.name || `UP ${r.mid}`}</p>
                             <p className="text-xs text-slate-400 truncate">
@@ -265,7 +265,7 @@ export default function UpRequestsAdmin({ onClose, embedded = false }) {
                               {r.status === 'rejected' && r.reject_reason ? ` · 理由：${r.reject_reason}` : ''}
                             </p>
                           </div>
-                          <span className={`px-2 py-0.5 text-xs rounded-full border flex-shrink-0 ${meta.cls}`}>{meta.label}</span>
+                          <span className={`px-2 py-0.5 text-xs rounded-full border shrink-0 ${meta.cls}`}>{meta.label}</span>
                         </div>
                       )
                     })}

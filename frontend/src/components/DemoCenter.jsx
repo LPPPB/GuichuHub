@@ -170,7 +170,7 @@ export default function DemoCenter() {
               <p className="text-xs text-slate-600">空心圆 = 近似（k_plus/w），"1000+（约）"/"1.1万（约）"如实表达取整</p>
             </div>
             <div className="flex items-start gap-2 bg-slate-50 rounded-lg p-3">
-              <span className="w-1.5 h-6 bg-slate-400 rounded mt-0.5 inline-block shrink-0" />
+              <span className="w-1.5 h-6 bg-slate-400 rounded-sm mt-0.5 inline-block shrink-0" />
               <p className="text-xs text-slate-600">断点 = 抓取失败（NULL），不跨空连线</p>
             </div>
           </div>
@@ -221,7 +221,7 @@ export default function DemoCenter() {
               <f.icon size={15} className="text-slate-500" />
               <p className="text-xs text-slate-600 font-medium mt-2">{f.title}</p>
               <p className="text-[11px] text-slate-500 mt-1">{f.desc}</p>
-              <span className="inline-block mt-2 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">规划中</span>
+              <span className="inline-block mt-2 text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 text-slate-500">规划中</span>
             </div>
           ))}
         </div>

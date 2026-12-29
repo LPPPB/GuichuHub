@@ -76,10 +76,10 @@ export default function TopicAdmin() {
     </div>
     <TopicArt topic={{...form,name:form.name || '专题封面预览',cover:form.cover ? 'data:image/jpeg;base64,'+form.cover : ''}} />
     <div className="flex flex-wrap gap-2">
-      <button className="rounded bg-sky-700 text-white px-4 py-2" disabled={busy || !form.name.trim()} onClick={()=>run('save')}>保存并采集</button>
+      <button className="rounded-sm bg-sky-700 text-white px-4 py-2" disabled={busy || !form.name.trim()} onClick={()=>run('save')}>保存并采集</button>
       {form.id && [['reload','刷新预览'],['publish','发布当前排名'],['refresh','重新采集'],
         [form.paused?'resume':'pause',form.paused?'恢复更新':'暂停更新'],['archive','归档下架']].map(([op,label])=>
-        <button className="rounded border px-3" disabled={busy || dirty} key={op} onClick={()=>run(op)}>{label}</button>)}
+        <button className="rounded-sm border px-3" disabled={busy || dirty} key={op} onClick={()=>run(op)}>{label}</button>)}
     </div>
     <p role="status">{notice}</p>
     {form.id && <><p>{form.published?'已公开':'未公开'} · {state}</p>

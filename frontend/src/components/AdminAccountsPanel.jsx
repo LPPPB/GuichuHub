@@ -132,7 +132,7 @@ export default function AdminAccountsPanel() {
             onKeyDown={(e) => { if (e.key === 'Enter' && !submitting) handleAdd() }}
             placeholder="输入 B站 UID（数字），如 3494368446315382"
             inputMode="numeric"
-            className="flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-primary-400"
+            className="flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-primary-400 focus:border-primary-400"
           />
           <button onClick={handleAdd} disabled={submitting || !newMid.trim()}
                   className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white
@@ -190,7 +190,7 @@ export default function AdminAccountsPanel() {
                   <p className="text-sm text-slate-700 truncate">
                     {r.name || `UID ${r.mid}`}
                     {r.is_admin && (
-                      <span className="ml-1.5 inline-flex items-center gap-0.5 px-1.5 py-[1px] rounded-full
+                      <span className="ml-1.5 inline-flex items-center gap-0.5 px-1.5 py-px rounded-full
                                        text-[10px] font-semibold bg-primary-50 text-primary-600">
                         <ShieldCheck size={9} />管理员
                       </span>

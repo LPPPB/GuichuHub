@@ -3,7 +3,7 @@ import {Pager,actions, date,keyOf} from './ReviewControls'
 import {ArrowDown, ArrowUp, GripVertical, Minus, MoreHorizontal, Plus} from 'lucide-react'
 import {byHeat, nameOf, reviewLimits} from '../utils/memeReviewSelection'
 
-const control = 'inline-flex min-h-8 min-w-8 items-center justify-center rounded-md text-slate-600 hover:bg-sky-100 hover:text-sky-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600 disabled:opacity-30'
+const control = 'inline-flex min-h-8 min-w-8 items-center justify-center rounded-md text-slate-600 hover:bg-sky-100 hover:text-sky-800 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-sky-600 disabled:opacity-30'
 const utility = 'rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40'
 
 export default function MemeReviewSelection({selection, onChange, onInspect, onSeed, disabled, onManage, newIds, focused}) {
@@ -163,7 +163,7 @@ export default function MemeReviewSelection({selection, onChange, onInspect, onS
         {dragHandle(entry,chosen ? 'selected' : 'candidates')}
         {chosen && <span className="w-5 shrink-0 text-center text-xs tabular-nums text-slate-500">{index+1}</span>}
         <div className="min-w-0 flex-1">
-          <h4 className="break-words text-sm font-semibold leading-snug text-slate-900"><button onClick={()=>onInspect(entry)}>{name}</button></h4>
+          <h4 className="wrap-break-word text-sm font-semibold leading-snug text-slate-900"><button onClick={()=>onInspect(entry)}>{name}</button></h4>
           {pending?<small className="rv-status">待{actions[pending.action]} {pending.position||''}</small>
             :active?<small className="rv-status">{actions[active.action]}至 {date(active.expires_at)}</small>
             :newIds?.has(entry.meme_id)?<small className="rv-status">新上榜</small>:null}

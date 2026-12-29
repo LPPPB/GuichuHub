@@ -397,7 +397,7 @@ export default function UpTrendsSetup({ onComplete, onCancel, localOnly = false 
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="搜索UP主名称..."
-            className="pl-9 pr-4 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent w-56 transition-colors"
+            className="pl-9 pr-4 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent w-56 transition-colors"
           />
         </div>
       </div>
@@ -410,13 +410,13 @@ export default function UpTrendsSetup({ onComplete, onCancel, localOnly = false 
             : 'bg-red-50 border-red-200 text-red-600'
         }`}>
           {bannerItem.type === 'success'
-            ? <CheckCircle size={16} className="flex-shrink-0" />
-            : <AlertTriangle size={16} className="flex-shrink-0" />}
-          <span className="flex-1 break-words">{bannerItem.text}</span>
+            ? <CheckCircle size={16} className="shrink-0" />
+            : <AlertTriangle size={16} className="shrink-0" />}
+          <span className="flex-1 wrap-break-word">{bannerItem.text}</span>
           {bannerItem.type === 'error' && bannerItem.detail && (
             <button
               onClick={copyErrorDetail}
-              className="flex-shrink-0 px-2 py-0.5 text-xs rounded border border-red-300 hover:bg-red-100 transition-colors whitespace-nowrap"
+              className="shrink-0 px-2 py-0.5 text-xs rounded-sm border border-red-300 hover:bg-red-100 transition-colors whitespace-nowrap"
               title="复制错误信息发送给开发者"
             >
               {copied ? '已复制✓' : '复制错误'}
@@ -424,7 +424,7 @@ export default function UpTrendsSetup({ onComplete, onCancel, localOnly = false 
           )}
           <button
             onClick={closeBanner}
-            className={`p-0.5 rounded transition-colors flex-shrink-0 ${
+            className={`p-0.5 rounded transition-colors shrink-0 ${
               bannerItem.type === 'success' ? 'hover:bg-green-100' : 'hover:bg-red-100'
             }`}
             title="关闭"
@@ -463,14 +463,14 @@ export default function UpTrendsSetup({ onComplete, onCancel, localOnly = false 
                   {/* 左侧小蓝条：选中/新增态 → B 站蓝 浅→深 纵向渐变色（替代原单色显扁平） */}
                   {(isSelected || isAdded) && (
                     <span className="absolute left-0 top-0 bottom-0 w-[3px] shrink-0
-                                     bg-gradient-to-b from-bili-default to-bili-dark" />
+                                     bg-linear-to-b from-bili-default to-bili-dark" />
                   )}
 
                   {/* Checkbox — 小细节改 B 站蓝色（品牌色 text-bili-default / hover 更亮 bili-dark）*/}
                   <button
                     onClick={() => toggle(up.mid)}
                     disabled={disabled}
-                    className={`flex-shrink-0 p-0.5 rounded transition-colors ${
+                    className={`shrink-0 p-0.5 rounded transition-colors ${
                       disabled
                         ? 'text-slate-300 cursor-not-allowed'
                         : isSelected
@@ -485,7 +485,7 @@ export default function UpTrendsSetup({ onComplete, onCancel, localOnly = false 
                   <img
                     src={proxyImage(up.face)}
                     alt={up.name}
-                    className="w-10 h-10 rounded-full object-cover bg-slate-100 flex-shrink-0"
+                    className="w-10 h-10 rounded-full object-cover bg-slate-100 shrink-0"
                     onError={(e) => {
                       e.target.style.display = 'none'
                     }}
@@ -504,14 +504,14 @@ export default function UpTrendsSetup({ onComplete, onCancel, localOnly = false 
                   </div>
 
                   {/* Status badges + link */}
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     {isAdded && (
-                      <span className="text-xs px-1.5 py-0.5 rounded font-medium bg-green-100 text-green-700 border border-green-200">
+                      <span className="text-xs px-1.5 py-0.5 rounded-sm font-medium bg-green-100 text-green-700 border border-green-200">
                         🆕 新增
                       </span>
                     )}
                     {isRemoved && (
-                      <span className="text-xs px-1.5 py-0.5 rounded font-medium bg-red-100 text-red-600 border border-red-200">
+                      <span className="text-xs px-1.5 py-0.5 rounded-sm font-medium bg-red-100 text-red-600 border border-red-200">
                         ⚠️ 已取关
                       </span>
                     )}

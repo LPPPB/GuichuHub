@@ -15,7 +15,7 @@ export default function SiteFooter({ tabGroups, activeTab, onNavigate, renderYea
         <div className="site-footer__top">
           <div className="site-footer__brand">
             <div className="flex items-center gap-3">
-              <span aria-hidden="true" className="site-footer__mark flex items-center justify-center gap-[2px] rounded-xl bg-gradient-to-br from-bili-default via-neon-violet to-neon-cyan">
+              <span aria-hidden="true" className="site-footer__mark flex items-center justify-center gap-[2px] rounded-xl bg-linear-to-br from-bili-default via-neon-violet to-neon-cyan">
                 <span className="h-2 w-[3px] rounded-full bg-white/95" />
                 <span className="h-4 w-[3px] rounded-full bg-white" />
                 <span className="h-3 w-[3px] rounded-full bg-white/95" />

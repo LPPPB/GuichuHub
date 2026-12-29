@@ -38,7 +38,7 @@ export default function MemeCard({
           </div>
           <button onClick={onFavorite} title="收藏热梗"
                   className={'kb-icon-btn shrink-0 ' +
-                    (isFavorited ? '!text-primary-500 !bg-primary-50 opacity-100'
+                    (isFavorited ? 'text-primary-500! bg-primary-50! opacity-100'
                                  : 'opacity-0 group-hover:opacity-100')}>
             {isFavorited ? <Bookmark size={17} fill="currentColor" /> : <BookmarkPlus size={17} />}
           </button>
@@ -55,7 +55,7 @@ export default function MemeCard({
           </div>
           <div className="relative w-full h-2 rounded-full bg-white/5 overflow-hidden">
             <div className="h-full rounded-full transition-all duration-700 ease-out
-                            bg-gradient-to-r from-neon-pink via-neon-rose to-neon-amber
+                            bg-linear-to-r from-neon-pink via-neon-rose to-neon-amber
                             shadow-glow-pink"
                  style={{ width: `${heatPct}%` }} />
           </div>

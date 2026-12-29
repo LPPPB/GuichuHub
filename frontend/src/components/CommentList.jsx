@@ -79,7 +79,7 @@ export default function CommentList({ comments = [], formatNumber, compact = fal
 
                   {/* Right: Video cover + title */}
                   {comment.source_cover && (
-                    <div className="flex-shrink-0 w-40 p-4 border-l border-white/5 bg-white/[0.02] flex flex-col items-center gap-1.5">
+                    <div className="shrink-0 w-40 p-4 border-l border-white/5 bg-white/2 flex flex-col items-center gap-1.5">
                       <img
                         src={proxyImage(comment.source_cover)}
                         alt={comment.source_video || ''}
@@ -116,7 +116,7 @@ export default function CommentList({ comments = [], formatNumber, compact = fal
 function CommentContent({ comment, formatNumber, link, compact = false }) {
   return (
     <div className="flex gap-3">
-      <Quote className="text-neon-amber flex-shrink-0 mt-1" size={18} />
+      <Quote className="text-neon-amber shrink-0 mt-1" size={18} />
       <div className="flex-1 min-w-0">
         {/* 来源与认可：图标配文字 */}
         {(comment.is_hot || comment.up_liked) && (
@@ -149,7 +149,7 @@ function CommentContent({ comment, formatNumber, link, compact = false }) {
                 <img
                   src={proxyImage(comment.author_avatar)}
                   alt={comment.author || '用户'}
-                  className="w-5 h-5 rounded-full bg-white/10 flex-shrink-0"
+                  className="w-5 h-5 rounded-full bg-white/10 shrink-0"
                   onError={(e) => { e.target.style.display = 'none' }}
                 />
               )}
@@ -157,31 +157,31 @@ function CommentContent({ comment, formatNumber, link, compact = false }) {
                 {comment.author}
               </span>
               {comment.author_level > 0 && !compact && (
-                <span className="inline-flex items-center text-[9px] px-1.5 py-px rounded bg-white/5 text-neon-cyan border border-white/10 flex-shrink-0">
+                <span className="inline-flex items-center text-[9px] px-1.5 py-px rounded-sm bg-white/5 text-neon-cyan border border-white/10 shrink-0">
                   LV{comment.author_level}
                 </span>
               )}
             </span>
           )}
           {comment.location && (
-            <span className="flex items-center gap-0.5 text-haze-500 flex-shrink-0">
+            <span className="flex items-center gap-0.5 text-haze-500 shrink-0">
               <MapPin size={10} />
               {comment.location.replace('IP属地：', '')}
             </span>
           )}
           {comment.time > 0 && (
-            <span className="flex-shrink-0 text-haze-500">{formatRelativeTime(comment.time)}</span>
+            <span className="shrink-0 text-haze-500">{formatRelativeTime(comment.time)}</span>
           )}
         </div>
 
         {/* 互动数据 + 来源 */}
         <div className="flex items-center gap-3 mt-1.5 text-xs text-haze-400">
-          <span className="flex items-center gap-1 flex-shrink-0">
+          <span className="flex items-center gap-1 shrink-0">
             <ThumbsUp size={12} />
             {formatNumber(comment.likes)}
           </span>
           {comment.replies > 0 && (
-            <span className="flex items-center gap-1 flex-shrink-0">
+            <span className="flex items-center gap-1 shrink-0">
               <MessageSquare size={12} />
               {formatNumber(comment.replies)} 回复
             </span>
@@ -189,7 +189,7 @@ function CommentContent({ comment, formatNumber, link, compact = false }) {
           {link && comment.source_video && (
             <span className="text-neon-cyan group-hover:text-primary-500 truncate flex items-center gap-1 min-w-0">
               {comment.source_video}
-              <ExternalLink size={10} className="opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
+              <ExternalLink size={10} className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
             </span>
           )}
         </div>

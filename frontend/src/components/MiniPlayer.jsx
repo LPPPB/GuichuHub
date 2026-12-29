@@ -72,7 +72,7 @@ export default function MiniPlayer() {
             href={`https://www.bilibili.com/video/${player.currentBvid}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="p-2 text-slate-400 hover:text-primary-500 hover:bg-primary-50 rounded-lg transition-colors flex-shrink-0"
+            className="p-2 text-slate-400 hover:text-primary-500 hover:bg-primary-50 rounded-lg transition-colors shrink-0"
             title="在B站打开"
           >
             <ExternalLink size={16} />

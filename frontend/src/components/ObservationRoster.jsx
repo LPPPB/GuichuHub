@@ -54,7 +54,7 @@ export default function ObservationRoster({ onRequestStop }) {
             aria-haspopup="menu"
             aria-expanded={menuMid === up.mid}
             onClick={() => setMenuMid(current => current === up.mid ? null : up.mid)}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary-500/25"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white hover:text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-primary-500/25"
           >
             <MoreHorizontal size={18} />
           </button>

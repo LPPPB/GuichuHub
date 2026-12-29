@@ -51,28 +51,28 @@ export default function SongCard({
       {/* 封面 */}
       <div className={
         'relative shrink-0 w-14 h-14 rounded-xl overflow-hidden ' +
-        'bg-gradient-to-br from-bili-default via-neon-violet to-neon-cyan ' +
+        'bg-linear-to-br from-bili-default via-neon-violet to-neon-cyan ' +
         'shadow-glow-pink flex items-center justify-center cursor-pointer group/cover'
       } onClick={handlePlay}>
         {song.cover ? (
           <img src={proxyImage(song.cover)} alt={song.name}
                className="w-full h-full object-cover group-hover/cover:scale-[1.05] duration-500" />
         ) : (
-          <Music className="text-white/90 drop-shadow" size={20} />
+          <Music className="text-white/90 drop-shadow-sm" size={20} />
         )}
         <div className={
           'absolute inset-0 flex items-center justify-center transition-all ' +
           (isCurrent ? 'bg-black/40' : 'bg-black/0 group-hover/cover:bg-black/25')
         }>
           {isCurrent ? (
-            <div className="px-2.5 py-1.5 rounded-xl bg-white/90 backdrop-blur shadow-glow-pink">
+            <div className="px-2.5 py-1.5 rounded-xl bg-white/90 backdrop-blur-sm shadow-glow-pink">
               <div className="kb-eq" aria-hidden><span /><span /><span /></div>
             </div>
           ) : (
             <div className="w-9 h-9 rounded-full flex items-center justify-center bg-white/95
                             scale-75 opacity-0 group-hover/cover:scale-100 group-hover/cover:opacity-100
                             transition-all duration-300 shadow-glow-pink">
-              <Play className="text-primary-500 translate-x-[1px]" size={15} />
+              <Play className="text-primary-500 translate-x-px" size={15} />
             </div>
           )}
         </div>
@@ -110,7 +110,7 @@ export default function SongCard({
       <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
         <button onClick={onFavorite} title="收藏BGM"
                 className={'kb-icon-btn ' +
-                  (isFavorited ? '!text-primary-500 !bg-primary-50' : '')}>
+                  (isFavorited ? 'text-primary-500! bg-primary-50!' : '')}>
           {isFavorited ? <Bookmark size={16} fill="currentColor" /> : <BookmarkPlus size={16} />}
         </button>
       </div>

@@ -145,7 +145,7 @@ export default function FavoritesPanel({ favorites, onClose, onRemove, formatNum
                                 type="text"
                                 value={editTags}
                                 onChange={(e) => setEditTags(e.target.value)}
-                                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-primary-500"
                                 placeholder="例如：可以做鬼畜, 先观察"
                               />
                             </div>
@@ -157,7 +157,7 @@ export default function FavoritesPanel({ favorites, onClose, onRemove, formatNum
                                 value={editNotes}
                                 onChange={(e) => setEditNotes(e.target.value)}
                                 rows={3}
-                                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
+                                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-primary-500 resize-none"
                                 placeholder="记录一下灵感..."
                               />
                             </div>

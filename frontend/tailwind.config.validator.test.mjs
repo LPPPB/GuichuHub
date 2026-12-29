@@ -939,17 +939,17 @@ describe('[Sidebar Bili-Blue · Checkbox · LeftBar] 复选框左侧小蓝条 = 
     expect(setupJsx, '找不到 UpTrendsSetup.jsx').not.toBe(null)
   })
 
-  it('复选框选中行（isSelected 或 isAdded 态）左侧必须有 w-[3px] + bg-gradient-to-b from-bili-default to-bili-dark 渐变竖条，禁止纯 bg-bili-default', () => {
+  it('复选框选中行（isSelected 或 isAdded 态）左侧必须有 w-[3px] + bg-linear-to-b from-bili-default to-bili-dark 渐变竖条，禁止纯 bg-bili-default', () => {
     // 注意：map 内变量解构是先 const isSelected=selected.has(up.mid) 再 return <div key={up.mid}>，
     //       所以从 key 往后会先遇到 const isSelected=... 导致 rowRe 前向扫描 = isSelected 永远在前面（负距离）。
     //       为了测试契约语义稳定，改为全文件逐断言（不依赖行内变量/return 顺序）：
     // ① 行容器 flex items-center gap-3 px-4 py-3 必须带 relative（绝对定位小蓝条的前提）
-    // ② 必须出现 isAdded 或 isSelected 的 {cond && (<span className="absolute left-0 w-[3px] bg-gradient-to-b from-bili-default to-bili-dark"/>)}
+    // ② 必须出现 isAdded 或 isSelected 的 {cond && (<span className="absolute left-0 w-[3px] bg-linear-to-b from-bili-default to-bili-dark"/>)}
     // ③ 禁止单色 bg-bili-default 的 left bar（显扁平）
     const rowWrapRe = /<div\s+key=\{up\.mid\}[\s\S]{0,400}?className=\{[`'"][\s\S]{0,260}?flex\s+items-center[\s\S]{0,80}?\brelative\b[\s\S]{0,20}?\boverflow-hidden\b/
     const rowHasRelative = rowWrapRe.test(setupJsx) || /<div\s+key=\{up\.mid\}[\s\S]{0,600}?className=\{[`'"][\s\S]{0,260}?\brelative\b[\s\S]{0,300}?overflow-hidden\b/.test(setupJsx)
-    // Left bar 最简语义：同一个 span 的 class 属性字符串里 同时包含 absolute + w-[3px] + bg-gradient-to-b + from-bili-default + to-bili-dark
-    const leftBarClsRe = /className\s*=\s*"[^"]*?absolute[^"]*?w-\[3px\][^"]*?bg-gradient-to-b[^"]*?from-bili-default[^"]*?to-bili-dark[^"]*?"/
+    // Left bar 最简语义：同一个 span 的 class 属性字符串里 同时包含 absolute + w-[3px] + bg-linear-to-b + from-bili-default + to-bili-dark
+    const leftBarClsRe = /className\s*=\s*"[^"]*?absolute[^"]*?w-\[3px\][^"]*?bg-linear-to-b[^"]*?from-bili-default[^"]*?to-bili-dark[^"]*?"/
     const leftBarCondRe = /(isSelected\s*\|\|\s*isAdded|isAdded\s*\|\|\s*isSelected|isSelected|isAdded)\s*&&\s*\(\s*<span/
     const hasGradientBar = leftBarClsRe.test(setupJsx) && leftBarCondRe.test(setupJsx)
     // 禁止单色 bg-bili-default left bar
@@ -963,7 +963,7 @@ describe('[Sidebar Bili-Blue · Checkbox · LeftBar] 复选框左侧小蓝条 = 
       + `    └─ leftBarClsRe(同className内 渐变完整链): ${leftBarClsRe.test(setupJsx)}   leftBarCondRe(条件包裹): ${leftBarCondRe.test(setupJsx)}\n`
       + `  禁止单色 bg-bili-default 小蓝条 : ${noSolidBar}\n\n`
       + `正确写法：行容器 className += " relative overflow-hidden"；复选框前追加：\n`
-      + `  {(isSelected || isAdded) && (<span className="absolute left-0 top-0 bottom-0 w-[3px] bg-gradient-to-b from-bili-default to-bili-dark" />)}\n`,
+      + `  {(isSelected || isAdded) && (<span className="absolute left-0 top-0 bottom-0 w-[3px] bg-linear-to-b from-bili-default to-bili-dark" />)}\n`,
     ).toBe(true)
   })
 })
@@ -1056,7 +1056,7 @@ describe('[Section Icon] 去掉圆角矩形底+Trophy 改为白色', () => {
 //     —— 即每个 tab 页面顶部的 PageHeader（不是侧边栏 Sidebar、不是 Section）。
 //   根因：PageHeader 用
 //     <span className="inline-flex ... w-11 h-11 rounded-2xl
-//            bg-gradient-to-br from-neon-pink to-neon-cyan text-white
+//            bg-linear-to-br from-neon-pink to-neon-cyan text-white
 //            shadow-glow-pink">{icon}</span>
 //   把标题左侧图标套进一个粉→青渐变圆角矩形，用户觉得「渐变底很丑」。
 //   修复：
@@ -1077,12 +1077,12 @@ describe('[PageHeader Icon] 去掉渐变圆角矩形底+4板块图标改白色',
     expect(appJsx, '找不到 App.jsx').not.toBe(null)
   })
 
-  it('1. PageHeader 组件 icon 包装 span 禁止使用 bg-gradient-to-br / from-neon-pink / to-neon-cyan / shadow-glow-pink 圆角矩形底', () => {
+  it('1. PageHeader 组件 icon 包装 span 禁止使用 bg-linear-to-br / from-neon-pink / to-neon-cyan / shadow-glow-pink 圆角矩形底', () => {
     const sectStart = appJsx.indexOf('function PageHeader')
     const nextFnStart = appJsx.indexOf('\nfunction ', sectStart + 1)
     const body = appJsx.slice(sectStart, nextFnStart > 0 ? nextFnStart : sectStart + 2500)
     const forbidden = [
-      ['bg-gradient-to-br', /bg-gradient-to-br/],
+      ['bg-linear-to-br', /bg-linear-to-br/],
       ['from-neon-pink', /from-neon-pink/],
       ['to-neon-cyan', /to-neon-cyan/],
       ['shadow-glow-pink', /shadow-glow-pink/],

@@ -155,7 +155,7 @@ function Report({ data, quality, metric, ...analysis }) {
       {displayed.map(i => {
         const end = i.result?.endpoint
         return <tr key={i.bvid}><td>{i.rank ?? '—'}</td>
-          <td><details className="max-w-xs whitespace-normal break-words">
+          <td><details className="max-w-xs whitespace-normal wrap-break-word">
             <summary className="cursor-pointer text-sky-700">{i.title || i.bvid}</summary>
             <div className="leading-6">{i.bvid} · {i.reason}<br/>发布 {when(i.inputs.pub_date)} · 历史 {when(i.task.plan?.history?.previous?.observed_at)}
               <br/>起点 {when(i.t0)} · 目标 {when(i.task.due_at)}<br/>窗口 {when(i.task.opens_at)} 至 {when(i.task.closes_at)}

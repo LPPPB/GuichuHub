@@ -6,7 +6,7 @@ import {renderPublicPage,PUBLIC_ROUTES} from '../dist-server/ssr.mjs'
 // Production client + SSR with synthetic data. Slow public chunks must not let
 // fast preference/API effects discard a still-hydrating Suspense boundary.
 const fixture=JSON.parse(await readFile(new URL('../../ops/public-pages-test/fixtures.json',import.meta.url),'utf8'))
-fixture.sections['up-trends'].data.up_analysis.analysis.keyword_cloud.push({text:'合成公开次级热词',value:21})
+fixture.sections['up-trends'].data.up_analysis.analysis.keyword_cloud.push({text:'合成公开次级热词',count:21})
 const template=await readFile(new URL('../dist-server/template.html',import.meta.url),'utf8')
 const dashboard=Object.assign({},...Object.entries(fixture.sections).filter(([tab])=>tab!=='up-trends').map(([,section])=>section.data))
 const browser=await chromium.launch({headless:true,...(process.env.LAYOUT_BROWSER_CHANNEL?{channel:process.env.LAYOUT_BROWSER_CHANNEL}:{})})

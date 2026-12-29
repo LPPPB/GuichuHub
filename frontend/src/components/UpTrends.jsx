@@ -898,14 +898,14 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
           {/* Progress bar */}
           <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden mb-3">
             <div
-              className="h-full bg-gradient-to-r from-blue-500 to-purple-500 rounded-full transition-all duration-500"
+              className="h-full bg-linear-to-r from-blue-500 to-purple-500 rounded-full transition-all duration-500"
               style={{ width: `${Math.max(pct, 2)}%` }}
             />
           </div>
 
           {/* Current UP主 */}
           <div className="flex items-center gap-3 text-sm">
-            <div className="w-5 h-5 border-2 border-primary-500 border-t-transparent rounded-full animate-spin flex-shrink-0" />
+            <div className="w-5 h-5 border-2 border-primary-500 border-t-transparent rounded-full animate-spin shrink-0" />
             <span className="text-slate-600 truncate">
               {p.status === 'finalizing' ? '观测已保存，正在提交日历任务：' : p.status === 'queued' ? '任务状态：' : '正在分析：'} <strong className="text-slate-800">{p.current_up}</strong>
             </span>
@@ -922,7 +922,7 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
       {showRequestModal && <UpRequestModal initialTab={showRequestModal === 'roster' ? 'roster' : 'search'} onClose={() => setShowRequestModal(false)} />}
 
       {/* Narrative header */}
-      <section className="relative mb-5 overflow-hidden rounded-2xl border border-slate-200 bg-white px-5 py-5 shadow-sm md:px-7 md:py-6">
+      <section className="relative mb-5 overflow-hidden rounded-2xl border border-slate-200 bg-white px-5 py-5 shadow-xs md:px-7 md:py-6">
         <div aria-hidden="true" className="absolute -right-16 -top-20 h-48 w-48 rounded-full bg-primary-50/70 blur-3xl" />
         <div className="relative flex flex-wrap items-start justify-between gap-5">
           <div className="min-w-0 max-w-3xl">
@@ -935,7 +935,7 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
           {/* View toggle */}
-          <div className="flex rounded-xl border border-slate-200/90 bg-white/90 p-0.5 shadow-sm"
+          <div className="flex rounded-xl border border-slate-200/90 bg-white/90 p-0.5 shadow-xs"
             role="group" aria-label="UP主动态视图" data-back-to-top-target tabIndex={-1}>
             <button
               onClick={() => setView('analysis')}
@@ -954,20 +954,20 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
           {/* 申请追踪：访客与管理员均可提交（站长后台审核） */}
           <button
             onClick={() => setShowRequestModal(true)}
-            className="flex items-center gap-2 px-3 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors text-sm font-medium shadow-sm"
+            className="flex items-center gap-2 px-3 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors text-sm font-medium shadow-xs"
           >
             <UserPlus size={16} />申请观测
           </button>
           <button
             onClick={() => setShowRequestModal('roster')}
-            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white/90 px-3 py-2 text-sm font-medium text-slate-600 shadow-sm transition-colors hover:border-primary-200 hover:bg-primary-50 hover:text-primary-600"
+            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white/90 px-3 py-2 text-sm font-medium text-slate-600 shadow-xs transition-colors hover:border-primary-200 hover:bg-primary-50 hover:text-primary-600"
           >
             <Eye size={16} />当前观测名单
           </button>
           {isAdmin && <button
             onClick={handleRefresh}
             disabled={refreshing}
-            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white/90 px-3 py-2 text-sm font-medium text-slate-600 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white/90 px-3 py-2 text-sm font-medium text-slate-600 shadow-xs transition-colors hover:bg-slate-50 disabled:opacity-50"
           >
             <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />刷新动态
           </button>}
@@ -1107,10 +1107,10 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
                               onError={(e) => { e.target.style.display = 'none' }}
                             />
                           )}
-                          <span className={`absolute top-1.5 left-1.5 min-w-6 h-6 px-1.5 rounded-md flex items-center justify-center text-xs font-bold shadow-sm ${
+                          <span className={`absolute top-1.5 left-1.5 min-w-6 h-6 px-1.5 rounded-md flex items-center justify-center text-xs font-bold shadow-xs ${
                             isTop3
-                              ? 'bg-gradient-to-br from-red-500 to-orange-500 text-white'
-                              : 'bg-black/60 text-white backdrop-blur-sm'
+                              ? 'bg-linear-to-br from-red-500 to-orange-500 text-white'
+                              : 'bg-black/60 text-white backdrop-blur-xs'
                           }`}>{rank}</span>
                         </div>
                         {/* 文字信息 */}
@@ -1141,7 +1141,7 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
                   {[['growth_views', '播放增量'], ['growth_rate', '增长率']].map(([key, label]) => (
                     <button type="button" key={key} aria-pressed={growthSort === key}
                       onClick={() => setGrowthSort(key)}
-                      className={`px-3 py-1.5 rounded-md text-xs font-medium ${growthSort === key ? 'bg-white text-primary-600 shadow-sm' : 'text-slate-500'}`}>
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium ${growthSort === key ? 'bg-white text-primary-600 shadow-xs' : 'text-slate-500'}`}>
                       {label}
                     </button>
                   ))}
@@ -1176,10 +1176,10 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
                         className="group grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 sm:flex sm:gap-3 p-2 rounded-lg hover:bg-slate-50 transition-colors">
                         <span className={`w-6 h-6 shrink-0 rounded-md flex items-center justify-center text-xs font-bold ${
                           isTop3
-                            ? 'bg-gradient-to-br from-primary-500 to-bili-dark text-white'
+                            ? 'bg-linear-to-br from-primary-500 to-bili-dark text-white'
                             : 'bg-slate-100 text-slate-500'
                         }`}>{rank}</span>
-                        <div className="w-16 h-10 rounded-md bg-slate-100 flex-shrink-0 overflow-hidden relative">
+                        <div className="w-16 h-10 rounded-md bg-slate-100 shrink-0 overflow-hidden relative">
                           {coverUrl && (
                             <img src={coverUrl} alt={v.title} loading="lazy"
                               className="w-full h-full object-cover"
@@ -1203,7 +1203,7 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
                           </div>
                           <p className="text-[10px] text-slate-500">期初 {formatNumber(v.prev_views)} · {v.hours} 小时</p>
                           <div className="h-1.5 bg-slate-100 rounded-full mt-1 overflow-hidden">
-                            <div className="h-full rounded-full bg-gradient-to-r from-green-400 to-emerald-500 transition-all duration-500"
+                            <div className="h-full rounded-full bg-linear-to-r from-green-400 to-emerald-500 transition-all duration-500"
                               style={{ width: `${barPct}%` }} />
                           </div>
                         </div>
@@ -1294,12 +1294,12 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
                         const color = TYPE_COLORS[ct.type] || '#94a3b8'
                         return (
                           <div key={`${ct.type}-${i}`} className="flex items-center gap-3">
-                            <div className="flex-shrink-0 w-32 text-sm text-slate-600 flex items-center gap-1 overflow-hidden">
+                            <div className="shrink-0 w-32 text-sm text-slate-600 flex items-center gap-1 overflow-hidden">
                               <span>{TYPE_ICONS[ct.type] || '📌'}</span>
                               <span className="truncate" title={ct.type}>{ct.type}</span>
                             </div>
                             <div className="flex-1 h-5 bg-slate-50 rounded-md overflow-hidden relative">
-                              <div className="h-full rounded-md bg-gradient-to-r from-blue-400 to-purple-400 transition-all duration-500 flex items-center justify-end px-2"
+                              <div className="h-full rounded-md bg-linear-to-r from-blue-400 to-purple-400 transition-all duration-500 flex items-center justify-end px-2"
                                 style={{ width: `${Math.max(pct, 5)}%` }}>
                                 <span className="text-white text-[10px] font-bold">{ct.count}</span>
                               </div>
@@ -1310,7 +1310,7 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
                     )}
                   </div>
                   {contentTypes.length > 10 && contentTypeLimit < contentTypes.length && (
-                    <div className="absolute bottom-0 left-0 right-0 h-10 bg-gradient-to-t from-white to-transparent pointer-events-none" />
+                    <div className="absolute bottom-0 left-0 right-0 h-10 bg-linear-to-t from-white to-transparent pointer-events-none" />
                   )}
                 </div>
                 {contentTypes.length > 10 && (
@@ -1426,7 +1426,7 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
                         key={t.tid}
                         href={`https://www.bilibili.com/v/${t.link}`}
                         target="_blank" rel="noopener noreferrer"
-                        className="text-[10px] px-1.5 py-0.5 rounded font-medium hover:opacity-80 transition-opacity"
+                        className="text-[10px] px-1.5 py-0.5 rounded-sm font-medium hover:opacity-80 transition-opacity"
                         style={{ backgroundColor: badgeColor(t.name) + '1A', color: badgeColor(t.name) }}
                         title={`投稿 ${t.count} 个视频`}
                       >
@@ -1453,10 +1453,10 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
                     {up.latest_videos.slice(0, 4).map((video, i) => (
                       <a key={`${video.bvid || ''}-${i}`} href={video.url || `https://www.bilibili.com/video/${video.bvid}`} target="_blank" rel="noopener noreferrer"
                         className="flex gap-3 p-2 rounded-lg hover:bg-slate-50 transition-colors group">
-                        <div className="w-20 h-12 bg-slate-100 rounded-md flex-shrink-0 overflow-hidden relative">
+                        <div className="w-20 h-12 bg-slate-100 rounded-md shrink-0 overflow-hidden relative">
                           {video.cover && <img src={`/api/proxy/image?url=${encodeURIComponent(video.cover)}`} alt={video.title} className="w-full h-full object-cover" />}
                           {video.duration > 0 && (
-                            <span className="absolute bottom-0 right-0 bg-black/70 text-white text-[10px] px-1 rounded-sm">
+                            <span className="absolute bottom-0 right-0 bg-black/70 text-white text-[10px] px-1 rounded-xs">
                               {Math.floor(video.duration / 60)}:{String(video.duration % 60).padStart(2, '0')}
                             </span>
                           )}
@@ -1629,16 +1629,16 @@ function KeywordCloudCard({ keywordCloud }) {
         {/* Zoom controls */}
         <div className="flex items-center gap-0.5">
           <button onClick={zoomOut} title="缩小"
-            className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+            className="p-1 rounded-sm text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
           ><ZoomOut size={14} /></button>
           <span className="text-[10px] text-slate-400 w-10 text-center tabular-nums select-none">
             {Math.round(scale * 100)}%
           </span>
           <button onClick={zoomIn} title="放大"
-            className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+            className="p-1 rounded-sm text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
           ><ZoomIn size={14} /></button>
           <button onClick={zoomReset} title="重置"
-            className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors ml-0.5"
+            className="p-1 rounded-sm text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors ml-0.5"
           ><RotateCcw size={13} /></button>
         </div>
       </div>
@@ -1674,7 +1674,7 @@ function KeywordCloudCard({ keywordCloud }) {
                 <span
                   key={i}
                   data-cloud-word={kw.text}
-                  className="inline-block font-bold select-none cursor-default rounded px-1.5 py-0.5"
+                  className="inline-block font-bold select-none cursor-default rounded-sm px-1.5 py-0.5"
                   style={{
                     position: 'absolute',
                     left: `${offX + pos.x}px`,
@@ -2044,8 +2044,8 @@ function StatCard({
     return (
       <div className="relative flex flex-col h-full w-full">
         {/* ── 顶部：图标 + 变化徽章（双态结构一致）── */}
-        <div className="flex items-start justify-between flex-shrink-0">
-          <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${colors[color] || colors.blue} flex items-center justify-center shadow-sm flex-shrink-0`}>
+        <div className="flex items-start justify-between shrink-0">
+          <div className={`w-10 h-10 rounded-lg bg-linear-to-br ${colors[color] || colors.blue} flex items-center justify-center shadow-xs shrink-0`}>
             <Icon className="text-white" size={20} />
           </div>
           <motion.div
@@ -2163,7 +2163,7 @@ function StatCard({
                 x: { duration: 0.3, ease: IOS_SETTLE_EASE },
               }}
             >
-              <div className="flex items-center gap-1.5 mb-2 flex-shrink-0">
+              <div className="flex items-center gap-1.5 mb-2 shrink-0">
                 <div className="w-1 h-4 rounded-full" style={{ background: accent }} />
                 <div className="text-xs font-semibold text-slate-700">
                   {breakdown?.headline || '细分表现'}
@@ -2177,7 +2177,7 @@ function StatCard({
                   <div key={idx}>
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="text-slate-700 truncate max-w-[55%]">{it.label}</span>
-                      <span className="text-slate-500 font-medium tabular-nums flex-shrink-0 ml-2">{it.value}</span>
+                      <span className="text-slate-500 font-medium tabular-nums shrink-0 ml-2">{it.value}</span>
                     </div>
                     <div className="h-1.5 bg-slate-100 rounded-full mt-1 overflow-hidden">
                       <motion.div
@@ -2192,7 +2192,7 @@ function StatCard({
                 ))}
               </div>
               {breakdown?.footHint && (
-                <div className="mt-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500 flex items-center gap-1.5 flex-shrink-0">
+                <div className="mt-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500 flex items-center gap-1.5 shrink-0">
                   <Minus size={12} className="text-slate-300" />
                   <span className="truncate">{breakdown.footHint}</span>
                 </div>

@@ -161,7 +161,7 @@ export default function UpRequestModal({ onClose, initialTab = 'search' }) {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="kb-panel-titlebar flex flex-shrink-0 items-center justify-between px-5 py-4 border-b border-slate-100">
+        <div className="kb-panel-titlebar flex shrink-0 items-center justify-between px-5 py-4 border-b border-slate-100">
           <ContentHeading as="h2" title="申请观测" icon={<UserPlus />} />
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 transition-colors" aria-label="关闭">
             <X size={18} />
@@ -169,7 +169,7 @@ export default function UpRequestModal({ onClose, initialTab = 'search' }) {
         </div>
 
         {/* Tabs */}
-        <div className="flex flex-shrink-0 border-b border-slate-100">
+        <div className="flex shrink-0 border-b border-slate-100">
           <button
             onClick={() => switchTab('search')}
             className={`flex-1 px-4 py-2.5 text-sm font-medium transition-colors ${tab === 'search' ? 'text-blue-600 border-b-2 border-blue-500' : 'text-slate-500 hover:text-slate-700'}`}
@@ -213,7 +213,7 @@ export default function UpRequestModal({ onClose, initialTab = 'search' }) {
                   onChange={(e) => setKeyword(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && doSearch()}
                   placeholder="输入UP主昵称搜索"
-                  className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400"
+                  className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400"
                 />
                 <button
                   onClick={doSearch}
@@ -232,7 +232,7 @@ export default function UpRequestModal({ onClose, initialTab = 'search' }) {
                   {results.map((u) => (
                     <div key={u.mid} className="border border-slate-100 rounded-lg p-3 hover:border-blue-200 transition-colors">
                       <div className="flex items-center gap-3">
-                        <img src={proxyImage(u.face)} alt={u.name} className="w-10 h-10 rounded-full bg-slate-100 object-cover flex-shrink-0"
+                        <img src={proxyImage(u.face)} alt={u.name} className="w-10 h-10 rounded-full bg-slate-100 object-cover shrink-0"
                           onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-slate-800 truncate">{u.name}</p>
@@ -246,7 +246,7 @@ export default function UpRequestModal({ onClose, initialTab = 'search' }) {
                         ) : (
                           <button
                             onClick={() => { setApplyingMid(u.mid); setNotice(null) }}
-                            className="px-3 py-1.5 text-xs font-medium bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors flex-shrink-0"
+                            className="px-3 py-1.5 text-xs font-medium bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors shrink-0"
                           >
                             申请追踪
                           </button>
@@ -259,7 +259,7 @@ export default function UpRequestModal({ onClose, initialTab = 'search' }) {
                             value={reason}
                             onChange={(e) => setReason(e.target.value)}
                             placeholder="申请理由（选填，帮助站长了解）"
-                            className="flex-1 px-3 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                            className="flex-1 px-3 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
                           />
                           <button
                             onClick={() => doSubmit(u.mid)}
@@ -286,7 +286,7 @@ export default function UpRequestModal({ onClose, initialTab = 'search' }) {
                     onChange={(e) => setLinkInput(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && doSubmitLink()}
                     placeholder="https://space.bilibili.com/12345 或直接输入 mid"
-                    className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400"
+                    className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400"
                   />
                   <button
                     onClick={doSubmitLink}
@@ -318,7 +318,7 @@ export default function UpRequestModal({ onClose, initialTab = 'search' }) {
                   <div className="space-y-2">
                     {pending.map((r) => (
                       <div key={r.id} className="flex items-center gap-3 border border-amber-100 bg-amber-50/50 rounded-lg p-3">
-                        <img src={proxyImage(r.up?.face)} alt="" className="w-9 h-9 rounded-full bg-slate-100 object-cover flex-shrink-0" />
+                        <img src={proxyImage(r.up?.face)} alt="" className="w-9 h-9 rounded-full bg-slate-100 object-cover shrink-0" />
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-slate-800 truncate">{r.request_type === 'remove' ? '停止观测' : '添加观测'} · {r.up?.name || `UP ${r.mid}`}</p>
                           <p className="text-xs text-slate-400">{fmtTime(r.submitted_at)} 提交{r.reason ? ` · ${r.reason}` : ''}</p>
@@ -326,7 +326,7 @@ export default function UpRequestModal({ onClose, initialTab = 'search' }) {
                         <button
                           onClick={() => doWithdraw(r.id)}
                           disabled={withdrawId === r.id}
-                          className="px-2.5 py-1.5 text-xs text-slate-500 hover:text-red-500 border border-slate-200 rounded-lg hover:border-red-200 transition-colors disabled:opacity-50 flex items-center gap-1 flex-shrink-0"
+                          className="px-2.5 py-1.5 text-xs text-slate-500 hover:text-red-500 border border-slate-200 rounded-lg hover:border-red-200 transition-colors disabled:opacity-50 flex items-center gap-1 shrink-0"
                         >
                           <Undo2 size={12} />{withdrawId === r.id ? '撤回中' : '撤回'}
                         </button>
@@ -346,12 +346,12 @@ export default function UpRequestModal({ onClose, initialTab = 'search' }) {
                       return (
                         <div key={r.id} className="border border-slate-100 rounded-lg p-3">
                           <div className="flex items-center gap-3">
-                            <img src={proxyImage(r.up?.face)} alt="" className="w-9 h-9 rounded-full bg-slate-100 object-cover flex-shrink-0" />
+                            <img src={proxyImage(r.up?.face)} alt="" className="w-9 h-9 rounded-full bg-slate-100 object-cover shrink-0" />
                             <div className="flex-1 min-w-0">
                               <p className="text-sm font-medium text-slate-800 truncate">{r.request_type === 'remove' ? '停止观测' : '添加观测'} · {r.up?.name || `UP ${r.mid}`}</p>
                               <p className="text-xs text-slate-400">{fmtTime(r.submitted_at)} 提交 · {fmtTime(r.reviewed_at)} 审核</p>
                             </div>
-                            <span className={`px-2 py-0.5 text-xs rounded-full border flex-shrink-0 ${meta.cls}`}>{meta.label}</span>
+                            <span className={`px-2 py-0.5 text-xs rounded-full border shrink-0 ${meta.cls}`}>{meta.label}</span>
                           </div>
                           {r.status === 'rejected' && r.reject_reason && (
                             <p className="mt-2 text-xs text-red-500 bg-red-50 rounded-lg px-3 py-2">拒绝理由：{r.reject_reason}</p>
@@ -370,7 +370,7 @@ export default function UpRequestModal({ onClose, initialTab = 'search' }) {
         </div>
 
         {/* Footer 提示 */}
-        <div className="flex-shrink-0 px-5 py-3 border-t border-slate-100 text-xs text-slate-400">
+        <div className="shrink-0 px-5 py-3 border-t border-slate-100 text-xs text-slate-400">
           两类申请合计每日最多 3 次；待审核时可撤回。申请记录保存在当前浏览器身份下。
         </div>
       </div>
