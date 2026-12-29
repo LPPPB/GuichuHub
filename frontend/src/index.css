@@ -428,41 +428,88 @@ html.dark {
   .kb-eq span:nth-child(2) { animation-delay: -.18s; }
   .kb-eq span:nth-child(3) { animation-delay: 0s; }
 
-  /* ═══ 正在爆发 · iOS 股市行级 Grid ═══ */
-  /* 固定 4 列：排名色块(2.5rem) / 信息(auto 1fr) / Sparkline(auto) / 数值柱(auto)
-     所有行的 Sparkline 起点终点完全对齐，不再靠 flex 自适应挤来挤去 */
-  .kb-burst-row {
+  /* 正在爆发：排名沿用全站徽章，趋势只区分普通与爆发。 */
+  .kb-burst {
+    container-type: inline-size;
+    padding: 0 1rem;
+    --burst-blue: #006e99;
+    --burst-line: #0089bd;
+  }
+  html.dark .kb-burst {
+    --burst-blue: #60d1ff;
+    --burst-line: rgb(var(--bili-dark));
+  }
+  .kb-burst-grid {
     display: grid;
-    grid-template-columns: 2.5rem minmax(0, 1fr) 7.5rem auto;
+    grid-template-columns: 1.75rem minmax(0, 1fr) 15% 5rem 5.5rem;
+    column-gap: 1rem;
     align-items: center;
-    gap: 0.875rem;        /* 14px 列间距 */
-    padding: 0.75rem 0;   /* 上/下 12px，无左右 padding */
   }
-  .kb-burst-row:last-child { border-bottom: none; }
-  @media (max-width: 640px) {
-    /* 小屏：隐藏 Sparkline 列保留三列即可 */
-    .kb-burst-row { grid-template-columns: 2.5rem minmax(0, 1fr) auto; }
-    .kb-burst-row > [data-col="spark"] { display: none; }
+  .kb-burst-labels {
+    padding: .85rem 0 .65rem;
+    font-size: .75rem;
+    color: rgb(var(--haze-300));
   }
-  /* 增速 PILL 徽章：极简 纯色不透明 + 白字（避免与玻璃感 kb-chip 混淆） */
-  .kb-burst-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    border-radius: 9999px;
-    padding: 0.25rem 0.75rem;
-    font-size: 0.72rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.01em;
-    line-height: 1.2;
-    color: rgb(var(--void-900));
+  .kb-burst-labels > :first-child, .kb-burst-grid [data-col="spark"] { text-align: center; }
+  .kb-burst-labels > :last-child, .kb-burst-grid [data-col="views"], .kb-burst-row [data-col="speed"] {
+    text-align: right;
     white-space: nowrap;
   }
-  .kb-burst-pill--rose    { background: rgb(var(--neon-rose));    box-shadow: 0 0 0 1px rgba(var(--neon-rose),0.15) inset; }
-  .kb-burst-pill--pink    { background: rgb(var(--neon-pink));    box-shadow: 0 0 0 1px rgba(var(--neon-pink),0.15) inset; }
-  .kb-burst-pill--amber   { background: rgb(var(--neon-amber));   box-shadow: 0 0 0 1px rgba(var(--neon-amber),0.15) inset; }
-  .kb-burst-pill--emerald { background: rgb(var(--neon-emerald)); box-shadow: 0 0 0 1px rgba(var(--neon-emerald),0.15) inset; }
+  .kb-burst-row {
+    padding: .75rem 0;
+    border-top: 1px solid rgba(var(--void-700), .75);
+    font-size: .9375rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: rgb(var(--haze-50));
+  }
+  .kb-burst-cover { width: 4rem; height: 2.625rem; background: rgb(var(--void-800)); }
+  .kb-burst-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.4;
+  }
+  .kb-burst-row [data-col="meta"] .text-xs { font-weight: 400; }
+  .kb-burst-row [data-col="spark"] { color: var(--burst-line); }
+  .kb-burst-row [data-col="speed"], .kb-burst-row:hover .kb-burst-title { color: var(--burst-blue); }
+  .kb-burst-count, .kb-burst-row[data-bursting="true"] [data-col="speed"] { color: var(--rank-top-text); }
+  .kb-burst-row[data-bursting="true"] [data-col="spark"] { color: rgb(var(--bili-pink)); }
+  .kb-burst-count, .kb-burst-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: .2rem;
+    flex-shrink: 0;
+    font-size: .8125rem;
+    font-weight: 600;
+  }
+  .kb-burst-toggle {
+    width: 100%;
+    justify-content: center;
+    min-height: 2.75rem;
+    border-top: 1px solid rgba(var(--void-700), .75);
+    color: var(--burst-blue);
+  }
+  .kb-burst-toggle:hover { text-decoration: underline; }
+  .kb-burst-unit { display: none; }
+  @container (max-width: 40rem) {
+    .kb-burst-grid { grid-template-columns: 1.75rem minmax(0, 1fr) 4.5rem 5rem; column-gap: .625rem; }
+    .kb-burst-grid [data-col="spark"] { display: none; }
+  }
+  @container (max-width: 32rem) {
+    .kb-burst-labels { display: none; }
+    .kb-burst-row:first-child { border-top: 0; }
+    .kb-burst-row { grid-template-columns: 1.75rem minmax(0, 1fr) auto; gap: .125rem .5rem; font-size: .875rem; }
+    .kb-burst-row [data-col="rank"], .kb-burst-row [data-col="meta"] { grid-row: span 2; }
+    .kb-burst-cover { width: 3rem; height: 2.25rem; }
+    .kb-burst-row [data-col="views"] { align-self: end; }
+    .kb-burst-row [data-col="speed"] { align-self: start; font-size: .75rem; }
+    .kb-burst-unit { display: inline; }
+    .kb-burst-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  }
+  @container (max-width: 20rem) {
+    .kb-burst-cover { display: none; }
+  }
 }
 
 /* 终态 transform:none（非 'translateY(0)'）：避免 forwards 填充后残留非 none transform，
