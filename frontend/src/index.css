@@ -9,6 +9,8 @@
    ════════════════════════════════════════════════════════ */
 
 :root {
+  --bili-pink: 251, 114, 153; /* #FB7299 */
+  --rank-top-text: #B52755;
   /* ── 日间：暖黄灰底 + B 站蓝主色 + 数据语义色 ── */
   --void-950: 248, 245, 240;   /* 页面底 暖米白 #F8F5F0 */
   --void-900: 255, 255, 255;   /* 卡片底 纯白 */
@@ -65,6 +67,7 @@
 }
 
 html.dark {
+  --rank-top-text: #FF94B4;
   /* ── 夜间：深暖黑（原暗夜霓虹正宗版本）*/
   --void-950:  8,  5, 10;       /* 最深 深紫红黑 */
   --void-900: 12,  8, 16;       /* 页面底 深紫黑 */
@@ -373,28 +376,24 @@ html.dark {
     display: inline-flex; align-items: center; justify-content: center;
     font-weight: 700; font-size: 0.8125rem; flex-shrink: 0;
     letter-spacing: -0.01em; line-height: 1;
-    border: 1px solid transparent;
+    border: 0;
   }
-  /* 颜色写法：必须使用 rgba(var(--x), alpha) 逗号旧语法，当前浏览器不支持 Color-Level-4 斜杠 */
-  .kb-rank--1 { background: rgba(var(--neon-rose),  0.12); color: rgb(var(--neon-rose));  border-color: rgba(var(--neon-rose),  0.32); }
-  .kb-rank--2 { background: rgba(var(--neon-amber), 0.12); color: rgb(var(--neon-amber)); border-color: rgba(var(--neon-amber), 0.28); }
-  .kb-rank--3 { background: rgba(var(--neon-pink),  0.10); color: rgb(var(--neon-pink));  border-color: rgba(var(--neon-pink),  0.22); }
+  /* 前三名共用品牌粉，作品状态独立着色。 */
+  .kb-rank--1, .kb-rank--2, .kb-rank--3 {
+    background: rgba(var(--bili-pink), 0.16);
+    color: var(--rank-top-text);
+  }
 
   /* 4+ 排名：与 1/2/3 相同 28x28 圆角徽章骨架，保持视觉一致 */
   .kb-rank--n {
     background: rgba(var(--void-800), 0.35);
     color: rgb(var(--haze-300));
-    border-color: rgba(var(--haze-400), 0.12);
   }
   /* 日间：void-800 暖灰浅底（243,241,237）+ haze-50 深字 → 对比 ≥ 15:1，绝不再用 haze（文字色组）当底 */
   html:not(.dark) .kb-rank--n {
     background: rgba(var(--void-800), 0.92);
     color: rgb(var(--haze-50));
-    border-color: rgba(var(--haze-400), 0.22);
   }
-  html.dark .kb-rank--1 { box-shadow: 0 0 12px -4px rgba(var(--neon-rose), 0.38); }
-  html.dark .kb-rank--2 { box-shadow: 0 0 10px -4px rgba(var(--neon-amber), 0.34); }
-  html.dark .kb-rank--3 { box-shadow: 0 0  8px -4px rgba(var(--neon-pink),  0.30); }
 
   /* ═══ 按钮 ═══ */
   .kb-icon-btn {
