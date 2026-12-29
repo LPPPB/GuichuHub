@@ -8,7 +8,8 @@ from services.meme_publication import get_meme_review_service, ReviewConflict, R
 def register_meme_review_routes(app, require_admin, request_actor):
     @app.route('/api/admin/meme-review/model-keys', methods=['GET','PUT','POST','DELETE'])
     def model_keys():
-        from services.model_keys import PROVIDERS, change_key, settings
+        from services.model_keys import (CATALOG, PROVIDERS, StaleModel, change_key,
+                                         serialized, settings, update, validate_key)
         from services.meme_assistant import probe
 
         denied = require_admin()
@@ -21,24 +22,54 @@ def register_meme_review_routes(app, require_admin, request_actor):
             return response, status
 
         try:
-            if request.method in ('PUT','POST','DELETE'):
-                body = request.get_json(silent=True)
+            if request.method == 'GET':
+                with serialized():
+                    return reply(200, data=settings())
+            body = request.get_json(silent=True)
+            if not isinstance(body, dict):
+                raise ValueError('请检查请求字段')
+            provider = body.get('provider')
+            if not isinstance(provider, str) or provider not in PROVIDERS:
+                raise ValueError('请选择支持的服务商')
+            if 'key' in body:
+                if validate_key(body['key']) == request.headers.get('X-Write-Token'):
+                    raise ValueError('请使用模型供应商提供的 API Key')
+            action = body.get('action')
+            if 'action' not in body:
                 expected = {'provider','key'} if request.method == 'PUT' else {'provider'}
-                if not isinstance(body,dict) or set(body) != expected:
-                    return reply(400, message='请检查请求字段')
-                provider = body['provider']
-                if not isinstance(provider,str) or provider not in PROVIDERS:
-                    return reply(400, message='请选择支持的模型')
+                if set(body) != expected:
+                    raise ValueError('请检查请求字段')
                 if request.method == 'POST':
                     probe(provider)
-                elif request.method == 'DELETE':
-                    change_key(provider, None)
                 else:
-                    key = body['key']
-                    if not isinstance(key,str) or key == request.headers.get('X-Write-Token'):
-                        return reply(400, message='请使用模型供应商提供的 API Key')
-                    change_key(provider, key)
-            return reply(200, data=settings())
+                    with serialized():
+                        change_key(provider, body.get('key'))
+            else:
+                fields = dict(add={'model'}, rename={'model','alias'}, enable={'model','enabled'},
+                              remove={'model'}, replaceKey={'key'}, removeKey=set(), probe={'model'})
+                if request.method != 'POST' or not isinstance(action, str) or action not in fields:
+                    raise ValueError('不支持的操作')
+                expected = {'provider','action'} | fields[action]
+                if action != 'probe':
+                    expected.add('revision')
+                if action in ('add','probe') and 'key' in body:
+                    expected.add('key')
+                if set(body) != expected:
+                    raise ValueError('请检查请求字段')
+                if action == 'probe':
+                    mid = body['model']
+                    if not isinstance(mid, str) or mid not in CATALOG[provider]:
+                        raise ValueError('请选择支持的模型')
+                    if 'key' in body and not settings()[provider]['editable']:
+                        raise PermissionError
+                    probe(provider, mid, body.get('key'))
+                else:
+                    with serialized():
+                        update(provider, action, body)
+            with serialized():
+                return reply(200, data=settings())
+        except StaleModel as error:
+            return reply(409, message=str(error), conflict=True)
         except PermissionError:
             return reply(409, message='该密钥由服务器管理或未启用写入')
         except OSError:
@@ -68,9 +99,10 @@ def register_meme_review_routes(app, require_admin, request_actor):
                     result = svc.classify_pair(owner, body['source'], body['target'],
                                                body['decision'], body['run_id'], now)
                 elif action == 'overview':
-                    from services.meme_assistant import capabilities
+                    from services.model_keys import capabilities, serialized
                     result = dict(svc.overview(owner, now), mode=os.environ.get('MEME_REVIEW_MODE', 'shadow'))
-                    result['assistant'] = capabilities()
+                    with serialized():
+                        result['assistant'] = capabilities()
                 elif action in ('dictionary', 'adjustments'):
                     result = svc.overview(owner, now)[action]
                 elif action == 'evidence':
@@ -90,6 +122,10 @@ def register_meme_review_routes(app, require_admin, request_actor):
                 response = jsonify(success=True, data=result)
                 response.headers['Cache-Control'] = 'no-store'
                 return response
+            except OSError:
+                if action not in ('overview','assistant'):
+                    raise
+                return jsonify(success=False, message='无法读取模型配置，请检查服务器存储'), 503
             except ReviewConflict as error:
                 return jsonify(success=False, conflict=True, message=str(error)), 409
             except (ValueError, KeyError, TypeError) as error:

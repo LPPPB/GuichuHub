@@ -97,3 +97,96 @@ def test_explicit_probe_uses_fixed_provider_and_never_returns_upstream_body(keys
     post.return_value.json.return_value={'choices':[{'message':{'content':TOKEN}}]}
     response=keys.post(URL,headers=AUTH,json={'provider':'mimo'})
     assert response.status_code==200 and TOKEN not in response.text
+
+
+
+def test_draft_probe_and_binding_lifecycle(keys, monkeypatch):
+    from services.meme_assistant import suggest
+    post = Mock()
+    post.return_value.status_code = 200
+    post.return_value.json.return_value = {'choices':[{'message':{'content':'{"actions":[]}'}}]}
+    monkeypatch.setattr('services.meme_assistant.requests.post', post)
+    model = 'deepseek-flash'
+    target = dict(provider='deepseek', model=model)
+
+    def send(action, **fields):
+        response = keys.post(URL, headers=AUTH, json=dict(target, action=action, **fields))
+        assert TOKEN not in response.text
+        assert response.headers['Cache-Control'] == 'no-store'
+        return response
+
+    assert send('probe', key=TOKEN).status_code == 200
+    assert post.call_args.kwargs['json']['messages'] == [dict(role='user', content='Reply only OK')]
+    assert not key_for('deepseek')
+    post.reset_mock()
+    assert send('probe', key=TOKEN, url='https://invalid.invalid').status_code == 400
+    assert send('probe', key=TOKEN, model='unsupported').status_code == 400
+    assert send('probe', key=AUTH['X-Write-Token']).status_code == 400
+    assert send('add', key=TOKEN, revision='wrong').status_code == 409
+    assert not key_for('deepseek')
+    info = send('add', key=TOKEN, revision='legacy').json['data']['deepseek']
+    assert info['models'][0]['enabled']
+    assert send('add', revision=info['revision']).status_code == 409
+    assert send('rename', alias='x'*65, revision=info['revision']).status_code == 400
+    new = send('rename', alias='梗库初筛', revision=info['revision']).json['data']['deepseek']
+    assert new['models'][0]['name'] == '梗库初筛'
+    assert send('remove', revision=info['revision']).status_code == 409
+    view = dict(dictionary=[], revision=1, preview=dict(candidates=dict(hot_memes=[
+        dict(keyword='例子', meme_id='a')])))
+    with pytest.raises(ValueError):
+        suggest(dict(target, revision=info['revision'], instruction='筛选'), view)
+    post.assert_not_called()
+    suggest(dict(target, revision=new['revision'], instruction='筛选'), view)
+    assert post.call_args.kwargs['json']['model'] == model
+    post.reset_mock()
+    off = send('enable', enabled=False, revision=new['revision']).json['data']['deepseek']
+    with pytest.raises(ValueError):
+        suggest(dict(provider='deepseek', instruction='筛选'), view)
+    deleted = send('remove', revision=off['revision']).json['data']['deepseek']
+    assert deleted['configured'] and not deleted['models'] and key_for('deepseek') == TOKEN
+    assert not capabilities()['deepseek']['models']
+    assert send('add', key=TOKEN+'-wrong', revision=deleted['revision']).status_code == 409
+    assert send('add', revision=deleted['revision']).status_code == 200
+    assert key_for('deepseek') == TOKEN
+    post.assert_not_called()
+
+
+def test_external_key_can_manage_bindings_but_cannot_replace_or_probe_another_key(keys, monkeypatch):
+    monkeypatch.setenv('MIMO_API_KEY', TOKEN)
+    info = keys.get(URL, headers=AUTH).json['data']['mimo']
+    assert info['external'] and not info['editable'] and info['manageable']
+    model = info['model']
+    def send(action, **fields):
+        return keys.post(URL, headers=AUTH, json=dict(provider='mimo', action=action, **fields))
+    assert send('probe', model=model, key=TOKEN).status_code == 409
+    assert send('replaceKey', key=TOKEN, revision='legacy').status_code == 409
+    assert send('removeKey', revision='legacy').status_code == 409
+    removed = send('remove', model=model, revision='legacy').json['data']['mimo']
+    assert key_for('mimo') == TOKEN and not removed['models']
+    assert send('add', model=model, revision=removed['revision']).status_code == 200
+
+
+def test_key_removal_preserves_models_and_failed_write_rolls_back(keys, monkeypatch):
+    def send(action, **fields):
+        return keys.post(URL, headers=AUTH, json=dict(provider='deepseek', action=action, **fields))
+    keys.put(URL, headers=AUTH, json=dict(provider='deepseek', key=TOKEN))
+    missing = send('removeKey', revision='legacy').json['data']['deepseek']
+    assert not missing['configured'] and missing['models']
+    with monkeypatch.context() as scoped:
+        scoped.setattr('services.model_keys.change_key', Mock(side_effect=OSError(TOKEN)))
+        failed = send('replaceKey', key=TOKEN, revision=missing['revision'])
+        assert failed.status_code == 503 and TOKEN not in failed.text
+    assert capabilities()['deepseek']['revision'] == missing['revision']
+    assert send('replaceKey', key=TOKEN, revision=missing['revision']).status_code == 200
+    assert key_for('deepseek') == TOKEN
+
+
+
+def test_corrupt_metadata_never_reactivates_a_default_or_breaks_other_providers(keys, tmp_path):
+    keys.put(URL, headers=AUTH, json=dict(provider='mimo', key=TOKEN))
+    keys.put(URL, headers=AUTH, json=dict(provider='deepseek', key=TOKEN))
+    (tmp_path/'keys'/'mimo.models.json').write_text('{', encoding='utf-8')
+    assert keys.get(URL, headers=AUTH).status_code == 503
+    status = capabilities()
+    assert not status['mimo']['configured'] and status['mimo']['models'] == []
+    assert status['deepseek']['configured']

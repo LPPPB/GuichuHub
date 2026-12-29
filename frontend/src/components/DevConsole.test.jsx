@@ -6,48 +6,97 @@ import {api} from '../utils/api'
 vi.mock('../utils/api',()=>({api:{getAuthMe:vi.fn(),memeReview:vi.fn()}}))
 
 beforeEach(()=>{
+  HTMLDialogElement.prototype.showModal ??= function(){this.open=true}
+  HTMLDialogElement.prototype.close ??= function(){this.open=false}
   history.replaceState({},'', '/admin/meme-trial')
   api.getAuthMe.mockResolvedValue({success:true,data:{admin:true}})
   api.memeReview.mockReset()
 })
 
-it('lets an admin configure a masked key, probe it and confirm removal',async()=>{
+const modelData=(configured=false,models=[])=>({success:true,data:{
+  deepseek:{model:'deepseek-flash',configured,editable:true,manageable:true,revision:'v1',
+    catalog:{'deepseek-flash':'DeepSeek Flash'},models},
+  mimo:{model:'mimo-v2.6-flash',configured:false,editable:true,manageable:true,revision:'v2',
+    catalog:{'mimo-v2.6-flash':'MiMo Flash'},models:[]},
+}})
+const flash={id:'deepseek-flash',name:'DeepSeek Flash',enabled:true}
+const click=async name=>fireEvent.click(await screen.findByRole('button',{name}))
+async function openSettings(){
   history.replaceState({},'', '/admin/ai')
-  const data=configured=>({success:true,data:{
-    deepseek:{model:'deepseek-flash',configured,editable:true},
-    mimo:{model:'mimo-v2.6-flash',configured:false,editable:true},
-  }})
-  api.memeReview.mockResolvedValueOnce(data(false)).mockResolvedValueOnce(data(true))
-    .mockResolvedValueOnce(data(true)).mockResolvedValueOnce(data(false))
   render(<DevConsole/>)
-  const input=await screen.findByLabelText('DeepSeek API Key')
+  await click('添加模型')
   expect(screen.getByRole('link',{name:'AI 模型设置'})).toHaveAttribute('aria-current','page')
+}
+
+it('tests a draft only after confirmation, then saves a model without exposing the key',async()=>{
+  api.memeReview.mockResolvedValueOnce(modelData()).mockResolvedValueOnce(modelData())
+    .mockResolvedValueOnce(modelData(true,[flash])).mockResolvedValueOnce(modelData(false,[flash]))
+  await openSettings()
+  const input=screen.getByLabelText('API Key')
   expect(input).toHaveAttribute('type','password')
-  expect(screen.getByLabelText('MiMo API Key')).toHaveValue('')
   fireEvent.change(input,{target:{value:'sk-demo-never-returned'}})
-  fireEvent.click(screen.getAllByRole('button',{name:'保存密钥'})[0])
-  expect(await screen.findByText('更新密钥')).toBeVisible()
+  await click('测试连接')
+  expect(api.memeReview).toHaveBeenCalledTimes(1)
+  await click('发送测试')
+  expect(await screen.findByText('模型已回复')).toBeVisible()
+  await click('保存')
+  expect(await screen.findByText('已添加模型')).toBeVisible()
   expect(input).toHaveValue('')
   expect(document.body.innerHTML).not.toContain('sk-demo-never-returned')
-  fireEvent.click(screen.getAllByRole('button',{name:'测试连接'})[0])
-  expect(await screen.findByText(/连接成功/)).toBeVisible()
-  fireEvent.click(screen.getByText('移除密钥'))
+  await click('API 密钥')
+  await click('移除密钥')
   expect(api.memeReview).toHaveBeenCalledTimes(3)
-  fireEvent.click(screen.getByText('确认移除'))
-  expect(await screen.findByText(/密钥已移除/)).toBeVisible()
-  expect(api.memeReview.mock.calls).toEqual([['model-keys'],['model-keys','PUT',{provider:'deepseek',key:'sk-demo-never-returned'}],
-    ['model-keys','POST',{provider:'deepseek'}],['model-keys','DELETE',{provider:'deepseek'}]])
+  await click('移除密钥')
+  expect(await screen.findByText('已移除密钥')).toBeVisible()
+  const draft={provider:'deepseek',model:flash.id,key:'sk-demo-never-returned'}
+  expect(api.memeReview.mock.calls).toEqual([['model-keys'],
+    ['model-keys','POST',{action:'probe',...draft}],
+    ['model-keys','POST',{action:'add',revision:'v1',...draft}],
+    ['model-keys','POST',{action:'removeKey',revision:'v1',provider:'deepseek'}]])
 })
 
-it('unmounts sensitive inputs on leaving the settings page',async()=>{
-  history.replaceState({},'', '/admin/ai')
-  api.memeReview.mockResolvedValue({success:true,data:{deepseek:{configured:false,editable:true},mimo:{configured:false,editable:true}}})
-  render(<DevConsole/>)
-  const field=await screen.findByLabelText('MiMo API Key')
+it('discards keys when switching providers or leaving the settings page',async()=>{
+  api.memeReview.mockResolvedValue(modelData())
+  await openSettings()
+  const field=screen.getByLabelText('API Key')
   fireEvent.change(field,{target:{value:'sk-unsaved-secret'}})
-  fireEvent.click(screen.getByRole('link',{name:'新版热梗试排'}))
-  expect(field).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('combobox',{name:'服务商'}))
+  fireEvent.click(screen.getByRole('option',{name:'Xiaomi MiMo'}))
   expect(field).toHaveValue('')
+  const next=screen.getByLabelText('API Key')
+  expect(next).toHaveValue('')
+  fireEvent.change(next,{target:{value:'sk-unsaved-secret'}})
+  fireEvent.click(screen.getByRole('link',{name:'新版热梗试排'}))
+  expect(next).not.toBeInTheDocument()
+  expect(next).toHaveValue('')
+  expect(api.memeReview).toHaveBeenCalledTimes(1)
+})
+
+it('removes a binding through the menu and can reuse a server-managed key',async()=>{
+  const external=models=>{
+    const res=modelData(true,models)
+    Object.assign(res.data.deepseek,{external:true,editable:false})
+    return res
+  }
+  api.memeReview.mockResolvedValueOnce(external([flash])).mockResolvedValueOnce(external([]))
+    .mockResolvedValueOnce(external([flash]))
+  history.replaceState({},'', '/admin/ai')
+  render(<DevConsole/>)
+  await click('API 密钥')
+  expect(screen.getByText(/密钥由服务器提供/)).toBeVisible()
+  await click('知道了')
+  await click('DeepSeek Flash 的更多操作')
+  fireEvent.click(screen.getByRole('menuitem',{name:'移除模型'}))
+  await click('移除模型')
+  expect(await screen.findByText(/还没有模型/)).toBeVisible()
+  await click('添加模型')
+  fireEvent.click(screen.getByRole('combobox',{name:'服务商'}))
+  fireEvent.click(screen.getByRole('option',{name:'DeepSeek'}))
+  expect(screen.getByLabelText('API Key')).toHaveAttribute('readonly')
+  await click('保存')
+  expect(await screen.findByText('已添加模型')).toBeVisible()
+  expect(api.memeReview).toHaveBeenLastCalledWith('model-keys','POST',
+    {provider:'deepseek',model:flash.id,revision:'v1',action:'add'})
 })
 
 it('keeps the trial behind the administrator gate even via its direct link',async()=>{

@@ -142,3 +142,23 @@ it('retains both charts when the materials projection follows the hot list',asyn
   }
   expect(initialProps({sections}).initialData.meme_publication.tag_board).toEqual(board)
 })
+
+
+it('routes cloud requests to an explicit model and blocks a stale selection without losing text',async()=>{
+  const props={data:{revision:2},proposal:{dictionary:[],adjustments:[]}}
+  const models={mimo:{configured:true,revision:'r1',models:[{id:'mimo-v2.6-flash',name:'初筛',enabled:true}]}}
+  const {rerender}=render(<MemeAssistant {...props} models={models}/>)
+  const select=screen.getByLabelText('审核模型')
+  expect(select).toHaveValue('local')
+  fireEvent.change(select,{target:{value:screen.getByText(/初筛/).value}})
+  fireEvent.change(screen.getByLabelText('审核指令'),{target:{value:'检查标签'}})
+  api.memeReview.mockResolvedValue({success:true,data:{revision:2,suggestions:[]}})
+  fireEvent.click(screen.getByText('发送并分析'))
+  await screen.findByText('没有可执行的建议。')
+  expect(api.memeReview).toHaveBeenCalledWith('assistant','POST',
+    {provider:'mimo',model:'mimo-v2.6-flash',revision:'r1',instruction:'检查标签'})
+  rerender(<MemeAssistant {...props} models={{mimo:{...models.mimo,models:[]}}}/>)
+  expect(screen.getByText('发送并分析')).toBeDisabled()
+  expect(screen.getByLabelText('审核指令')).toHaveValue('检查标签')
+  expect(screen.queryByText('没有可执行的建议。')).toBeNull()
+})
