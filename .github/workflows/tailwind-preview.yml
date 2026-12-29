@@ -1,0 +1,29 @@
+name: Tailwind migration preview
+on:
+  push:
+    branches: [codex/tailwind-v4-preview]
+permissions:
+  contents: read
+jobs:
+  migrate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx --yes @tailwindcss/upgrade@4
+      - name: Review migration patch
+        if: always()
+        run: |
+          git diff --stat -- .
+          git diff -- . | gzip | base64 -w 3000 | sed 's/^/TW_PATCH /'
+      - run: npm run build
+      - run: npm test
