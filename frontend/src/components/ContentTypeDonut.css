@@ -1,0 +1,69 @@
+.u097 {
+  container-type: inline-size;
+  background: rgb(var(--void-900));
+  color: rgb(var(--haze-300));
+  --spring: cubic-bezier(.34,1.45,.64,1);
+}
+.u097 h3, .u097 b, .u097-it span { color: rgb(var(--haze-50)); }
+.u097 button:focus-visible { outline: 2px solid #7b61ff; outline-offset: 2px; }
+.u097-body { display: grid; align-items: center; gap: 12px; margin-top: 10px; }
+.u097-dn { position: relative; width: min(216px, 100%); margin: auto; }
+.u097-dn svg { width: 100%; transform: rotate(-90deg); overflow: visible; fill: none; }
+.u097-trk { stroke: rgb(var(--void-800)); stroke-width: 26; }
+.u097-sg {
+  cursor: pointer;
+  transition: transform .45s var(--spring), stroke-width .45s var(--spring), opacity .25s;
+}
+.u097-c {
+  position: absolute;
+  inset: 23%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  pointer-events: none;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  animation: u097-switch .32s cubic-bezier(.2,.8,.2,1);
+}
+.u097-c small { font-size: inherit; overflow-wrap: anywhere; }
+.u097-c b { font-size: 23px; font-weight: 850; letter-spacing: -.045em; }
+@keyframes u097-switch { from { opacity: 0; transform: translateY(5px); } }
+.u097-lg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.u097-it {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: rgb(var(--void-800));
+  font-size: 13px;
+  font-weight: 700;
+  transition: background-color .2s, transform .3s var(--spring);
+}
+.u097-it[data-active=true], .u097-it:hover, .u097-it:focus-visible { background: rgb(var(--void-700)); }
+.u097-it:active { transform: scale(.96); }
+.u097-it i {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 4px;
+  background: var(--c);
+  box-shadow: inset 0 0 0 2px var(--c);
+  transition: background-color .25s;
+}
+.u097-it small { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; }
+.u097-it[aria-pressed=false] i { background: transparent; }
+.u097-it[aria-pressed=false] span { text-decoration: line-through; color: inherit; }
+@container (min-width: 570px) {
+  .u097-body { grid-template-columns: 216px 1fr; gap: 20px; }
+}
+@container (max-width: 335px) {
+  .u097-it { gap: 5px; padding: 0 6px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .u097 * { animation: none; transition: none; }
+}

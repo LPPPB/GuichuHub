@@ -1,3 +1,4 @@
+import ContentTypeDonut from './ContentTypeDonut'
 import ContentHeading from './ContentHeading'
 import { motion } from 'framer-motion'
 import { createPortal } from 'react-dom'
@@ -60,12 +61,6 @@ const TYPE_COLORS = {
   '素材': '#64748b', '教程': '#0ea5e9', '其他': '#94a3b8',
 }
 
-const TYPE_ICONS = {
-  '调音': '🎵', '混剪': '✂️', 'RAP': '🎤', '空耳': '👂',
-  '鬼畜': '👹', '恶搞': '😂', '影视': '🎬', '游戏': '🎮',
-  '素材': '📦', '教程': '📚', '其他': '📌',
-}
-
 // ─── UP 分区标签配色（biliscope 式徽章，按名称哈希取色，鬼畜分区固定色）───
 const KICHU_TAG_COLORS = { '鬼畜调教': '#ec4899', '音MAD': '#f43f5e', '人力VOCALOID': '#d946ef', '鬼畜剧场': '#ef4444', '鬼畜': '#ec4899' }
 const TAG_PALETTE = ['#3b82f6', '#8b5cf6', '#ef4444', '#f59e0b', '#10b981', '#ec4899', '#06b6d4', '#f97316', '#6366f1', '#14b8a6']
@@ -108,7 +103,6 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
   }, [])
   const [view, setView] = useState('analysis')      // analysis | list
   const [refreshing, setRefreshing] = useState(false)
-  const [contentTypeLimit, setContentTypeLimit] = useState(10)
   const [progress, setProgress] = useState(null)  // { current, total, current_up, eta_seconds }
   const [calendarTimeline, setCalendarTimeline] = useState([])  // 最近60个自然日（含零值日期）
   const [publishHabits, setPublishHabits] = useState(null)      // { hourly: [], weekly: [], meta: {} }
@@ -428,7 +422,6 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
     return timeline
   }, [calendarTimeline, timeline])
 
-  const maxTypeCount = Math.max(...contentTypes.map(t => t.count), 1)
 
   // ─── 发布习惯 option：小时发布量柱状图 + 平均播放折线（双轴）──
   const publishHabitOption = useMemo(() => {
@@ -1280,60 +1273,7 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
             <KeywordCloudCard keywordCloud={keywordCloud} />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="bg-white rounded-xl border border-slate-200 p-5">
-                <h3 className="kb-heading-compact text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                   内容类型分布
-                </h3>
-                <div className="relative">
-                  <div className="space-y-2.5">
-                    {contentTypes.length === 0 ? (
-                      <span className="text-sm text-slate-400">暂无数据</span>
-                    ) : (
-                      contentTypes.slice(0, contentTypeLimit).map((ct, i) => {
-                        const pct = (ct.count / maxTypeCount) * 100
-                        const color = TYPE_COLORS[ct.type] || '#94a3b8'
-                        return (
-                          <div key={`${ct.type}-${i}`} className="flex items-center gap-3">
-                            <div className="flex-shrink-0 w-32 text-sm text-slate-600 flex items-center gap-1 overflow-hidden">
-                              <span>{TYPE_ICONS[ct.type] || '📌'}</span>
-                              <span className="truncate" title={ct.type}>{ct.type}</span>
-                            </div>
-                            <div className="flex-1 h-5 bg-slate-50 rounded-md overflow-hidden relative">
-                              <div className="h-full rounded-md bg-gradient-to-r from-blue-400 to-purple-400 transition-all duration-500 flex items-center justify-end px-2"
-                                style={{ width: `${Math.max(pct, 5)}%` }}>
-                                <span className="text-white text-[10px] font-bold">{ct.count}</span>
-                              </div>
-                            </div>
-                          </div>
-                        )
-                      })
-                    )}
-                  </div>
-                  {contentTypes.length > 10 && contentTypeLimit < contentTypes.length && (
-                    <div className="absolute bottom-0 left-0 right-0 h-10 bg-gradient-to-t from-white to-transparent pointer-events-none" />
-                  )}
-                </div>
-                {contentTypes.length > 10 && (
-                  <div className="mt-2 flex justify-end">
-                    <button
-                      onClick={() => setContentTypeLimit(prev =>
-                        prev >= contentTypes.length ? 10 : Math.min(prev + 10, contentTypes.length)
-                      )}
-                      className="text-xs flex items-center gap-0.5 text-slate-400 hover:text-slate-600 transition-colors"
-                    >
-                      {contentTypeLimit >= contentTypes.length ? (
-                        <>
-                          收起 <ChevronUp size={13} />
-                        </>
-                      ) : (
-                        <>
-                          展开更多 <ChevronDown size={13} />
-                        </>
-                      )}
-                    </button>
-                  </div>
-                )}
-              </div>
+              <ContentTypeDonut items={contentTypes} />
               <KichuRatioCard batches={history} />
             </div>
           </div>
