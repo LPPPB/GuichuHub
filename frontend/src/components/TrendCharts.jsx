@@ -1,3 +1,4 @@
+import PublishTrendLine from './PublishTrendLine'
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { Users, Sparkles, Trophy, Calendar, ExternalLink, RefreshCw } from 'lucide-react'
@@ -1291,130 +1292,18 @@ export function buildFrequencySeries(weeks, selectedYear, rangeKey, now = new Da
   return { data: points, granularity: 'week', rangeLabel: range.label }
 }
 
-// ── 发布频率折线图组件（短区间按日、长区间按周，平滑曲线 + tooltip + 渐变面积）──
+// 保留日历的日期和聚合规则，交互图只负责呈现。
 function FrequencyLineChart({ weeks, heatmapMode, selectedYear, formatNumber, now }) {
   const [rangeKey, setRangeKey] = useState('90d')
-  const { data, granularity, rangeLabel } = useMemo(
+  const series = useMemo(
     () => buildFrequencySeries(weeks, selectedYear, rangeKey, now),
     [weeks, selectedYear, rangeKey, now],
   )
-
-  if (data.length === 0) return null
-
-  const valueKey = heatmapMode === 'views' ? 'views' : 'count'
-  const values = data.map(d => d[valueKey])
-  const maxVal = Math.max(...values, 1)
-  const lineColor = heatmapMode === 'views' ? '#f97316' : '#10b981'
-  const unitLabel = granularity === 'day' ? '日' : '周'
-  const seriesLabel = heatmapMode === 'views' ? `${unitLabel}播放量` : `${unitLabel}发布量`
-
-  const option = useMemo(() => ({
-    grid: { left: 44, right: 16, top: 18, bottom: 22 },
-    tooltip: {
-      trigger: 'axis',
-      backgroundColor: 'rgba(255,255,255,0.96)',
-      borderColor: '#e2e8f0',
-      textStyle: { fontSize: 11, color: '#334155' },
-      formatter: (params) => {
-        const p = params[0]
-        const d = data[p.dataIndex]
-        // category 轴 + 单值 series：p.value 是数值本身，直接按索引取原始数据
-        const raw = d ? d[valueKey] : null
-        const valStr = valueKey === 'views' ? formatNumber(raw) : `${raw} 个`
-        const dateLabel = granularity === 'week' && d.endDateStr !== d.dateStr
-          ? `${d.dateStr} 至 ${d.endDateStr}`
-          : d.dateStr
-        return `<div style="font-size:11px;color:#64748b;margin-bottom:4px">${dateLabel}</div>
-          <div style="display:flex;align-items:center;gap:8px;line-height:18px">
-            <span style="display:inline-block;width:8px;height:8px;background:${lineColor};border-radius:50%"></span>
-            <span>${seriesLabel}</span>
-            <span style="margin-left:12px;font-weight:600">${valStr}</span>
-          </div>`
-      },
-    },
-    xAxis: {
-      type: 'category',
-      boundaryGap: false,
-      data: data.map(d => d.dateStr),
-      axisLabel: {
-        fontSize: 9,
-        color: '#94a3b8',
-        // 日粒度近30天每5个点显示月/日；其他区间按月显示首个点。
-        formatter: (val, idx) => {
-          const d = data[idx]
-          const prev = idx > 0 ? data[idx - 1] : null
-          if (granularity === 'day' && rangeKey === '30d') {
-            return idx % 5 === 0 || idx === data.length - 1
-              ? `${d.date.getMonth() + 1}/${d.date.getDate()}`
-              : ''
-          }
-          return prev && d.date.getMonth() === prev.date.getMonth() ? '' : `${d.date.getMonth() + 1}月`
-        },
-      },
-      axisLine: { lineStyle: { color: '#e2e8f0' } },
-      axisTick: { show: false },
-    },
-    yAxis: {
-      type: 'value',
-      minInterval: 1,
-      axisLabel: {
-        fontSize: 9,
-        color: '#94a3b8',
-        formatter: (v) => (valueKey === 'views' && v >= 10000 ? (v / 10000).toFixed(1) + '万' : v),
-      },
-      splitLine: { lineStyle: { color: '#f1f5f9' } },
-    },
-    series: [{
-      type: 'line',
-      data: data.map(d => d[valueKey]),
-      smooth: granularity === 'day' ? 0.28 : true,
-      symbol: 'circle',
-      symbolSize: 4,
-      itemStyle: { color: lineColor },
-      lineStyle: { width: 2, color: lineColor },
-      areaStyle: {
-        color: {
-          type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
-          colorStops: [
-            { offset: 0, color: heatmapMode === 'views' ? 'rgba(249,115,22,0.18)' : 'rgba(16,185,129,0.18)' },
-            { offset: 1, color: 'rgba(255,255,255,0)' },
-          ],
-        },
-      },
-    }],
-  }), [data, valueKey, lineColor, seriesLabel, heatmapMode, formatNumber, granularity, rangeKey])
-
+  if (!series.data.length) return null
   return (
-    <div className="mt-4 pt-3 border-t border-slate-100">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[10px] text-slate-400 font-medium tracking-wide">
-          {selectedYear}年 {seriesLabel}趋势 · {rangeLabel}
-          <span className="ml-2 font-normal">
-            {valueKey === 'views'
-              ? `最高 ${formatNumber(maxVal)} 播放/${unitLabel}`
-              : `最高 ${maxVal} 个/${unitLabel}`}
-          </span>
-        </p>
-        <div className="flex items-center rounded-lg border border-slate-200 bg-white p-0.5" aria-label="发布趋势时间区间">
-          {FREQUENCY_RANGES.map(item => (
-            <button
-              key={item.key}
-              type="button"
-              aria-pressed={rangeKey === item.key}
-              onClick={() => setRangeKey(item.key)}
-              className={`rounded-md px-2.5 py-1 text-[10px] font-medium transition-colors ${
-                rangeKey === item.key
-                  ? 'bg-primary-500 text-white shadow-sm'
-                  : 'text-slate-500 hover:bg-primary-50 hover:text-primary-600'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <EChart option={option} height={130} />
-    </div>
+    <PublishTrendLine {...series} mode={heatmapMode} year={selectedYear}
+      formatNumber={formatNumber} ranges={FREQUENCY_RANGES}
+      rangeKey={rangeKey} onRangeChange={setRangeKey} />
   )
 }
 
