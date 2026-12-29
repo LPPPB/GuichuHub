@@ -2,7 +2,6 @@
   --ux-ink: rgb(var(--haze-50));
   --ux-surface: rgb(var(--void-900));
   --ux-accent: rgb(var(--bili-default));
-  --ux-shadow-strong: rgba(var(--haze-50), .3);
   --ux-spring: cubic-bezier(.34, 1.45, .64, 1);
   position: fixed;
   right: calc(16px + env(safe-area-inset-right, 0px));
@@ -12,7 +11,6 @@
   height: 52px;
   pointer-events: none;
 }
-html.dark .u343 { --ux-shadow-strong: rgba(var(--void-950), .72); }
 .u343 .u343-up {
   position: absolute;
   inset: 0;
@@ -23,7 +21,7 @@ html.dark .u343 { --ux-shadow-strong: rgba(var(--void-950), .72); }
   border-radius: 50%;
   background: var(--ux-surface);
   color: var(--ux-ink);
-  box-shadow: inset 0 0 0 1px rgba(var(--haze-50), .15), 0 12px 24px -10px var(--ux-shadow-strong);
+  box-shadow: inset 0 0 0 1px rgba(var(--haze-50), .15);
   opacity: 0;
   transform: translateY(20px) scale(.6);
   pointer-events: none;
@@ -36,12 +34,12 @@ html.dark .u343 { --ux-shadow-strong: rgba(var(--void-950), .72); }
 .u343 .u343-ar { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: opacity .2s; }
 .u343 .u343-rk {
   opacity: 0;
-  filter: drop-shadow(0 2px 3px rgb(40 109 255 / .28));
+  fill: var(--ux-accent);
 }
 .u343 .u343-rk .b {
   fill: var(--ux-surface);
-  stroke: url(#u343-metal);
-  stroke-width: 1.5;
+  stroke: var(--ux-accent);
+  stroke-width: 2;
   stroke-linejoin: round;
 }
 .u343 .u343-flame {
