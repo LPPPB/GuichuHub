@@ -96,7 +96,7 @@ export default function BackToTop({ mainRef }) {
     root.current.classList.add('fly')
     run.animation = rocket.current.animate?.([
       { transform: 'none' }, { transform: 'translateY(4px)', offset: 0.15 }, { transform: 'translateY(-260px)' },
-    ], { duration, easing: 'cubic-bezier(.6,0,.8,.4)' })
+    ], { duration, fill: 'forwards', easing: 'cubic-bezier(.6,0,.8,.4)' })
     const start = performance.now()
     function tick(now) {
       const k = Math.min(1, Math.max(0, (now - start) / duration))
@@ -107,6 +107,7 @@ export default function BackToTop({ mainRef }) {
         return
       }
       run.timer = setTimeout(() => {
+        run.animation?.cancel()
         flight.current = null
         root.current.classList.remove('fly')
         setVisible(window.scrollY - top > 120)
@@ -122,10 +123,28 @@ export default function BackToTop({ mainRef }) {
         <circle ref={ring} className="u343-ring" cx="26" cy="26" r="24" strokeDasharray={circumference} />
         <path className="u343-ar" d="M26 34V18M19 25l7-7 7 7" />
         <g ref={rocket} className="u343-rk">
-          <path className="f" d="M23 33h6l-3 7z" />
-          <path className="b" d="M26 13c4 3 5 9 4 16h-8c-1-7 0-13 4-16z" />
-          <circle className="w" cx="26" cy="22" r="2.2" />
-          <path className="b" d="M22 26l-3 6h4zM30 26l3 6h-4z" />
+          <defs>
+            <linearGradient id="u343-metal" x2="0" y2="1">
+              <stop stopColor="#26d8ff" />
+              <stop offset=".55" stopColor="#258cff" />
+              <stop offset="1" stopColor="#7955ef" />
+            </linearGradient>
+            <linearGradient id="u343-exhaust" x2="0" y2="1">
+              <stop stopColor="#ff6840" />
+              <stop offset="1" stopColor="#ffbc32" />
+            </linearGradient>
+          </defs>
+          <g className="u343-flame">
+            <path fill="url(#u343-exhaust)" d="M22.4 34Q22 39 26 44.5Q30 39 29.6 34Z" />
+            <path fill="#fff4a1" d="M24 34Q24 38 26 40Q28 38 28 34Z" />
+          </g>
+          <path fill="url(#u343-metal)" d="M20 22Q14 25 14.7 34Q15 35 16 34L22 31H30L36 34Q37 35 37.3 34Q38 25 32 22Z" />
+          <rect x="21.5" y="30" width="9" height="5" rx="2" fill="url(#u343-metal)" />
+          <path className="b" d="M25 8.5Q26 7.7 27 8.5C33 13.6 34.6 23.5 31 31Q26 32.5 21 31C17.4 23.5 19 13.6 25 8.5Z" />
+          <path fill="#609fff" opacity=".25" d="M27 9C31 15 31 26 26 31L30.5 30.5Q36 18 27 9Z" />
+          <path fill="url(#u343-metal)" d="M20.8 14.7Q26 13.2 31.2 14.7Q29.4 10.2 26 8Q22.6 10.2 20.8 14.7Z" />
+          <circle cx="26" cy="21" r="4.1" fill="url(#u343-metal)" />
+          <circle cx="25" cy="19.7" r="1.25" fill="white" opacity=".92" />
         </g>
       </svg>
     </button>
