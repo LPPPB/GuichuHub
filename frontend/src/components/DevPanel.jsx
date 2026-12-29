@@ -1,785 +1,371 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../utils/api'
-import {
-  X, Plus, Save, Loader2, AlertTriangle,
-  Layers, ListChecks, Filter, MessageSquare, Info,
-  LayoutDashboard, BookOpen, FlaskConical, CheckCircle2, Clock3, Search,
-} from 'lucide-react'
+import { check, keyOf, wordsOf, date, Sheet, Pager } from './ReviewControls'
 
-// 简单词表编辑器：chips + 输入框（品牌词/活动词/放行名单/弹幕词共用）
-// extra：可选前置说明（如"二字词默认拦截"规则条）
-function ListEditor({ title, desc, items, input, onInput, onAdd, onRemove, placeholder, extra }) {
+export const ruleNames = { meme_stopwords: '双库停用', tag_filters: '标签过滤', danmaku_filters: '弹幕过滤' }
+const effects = {
+  meme_stopwords: '保存后立即影响热梗库和素材库，同一梗的别名也受影响。主动搜索不会自动停止。',
+  tag_filters: '标签热度立即重算，派生素材在下次全量采集时更新。二字放行优先于普通停用。',
+  danmaku_filters: '立即影响弹幕词云与升温榜。白名单优先，不改变两库展示。',
+}
+const fields = {
+  ad_keywords: '品牌 · 子串',
+  activity_keywords: '活动 · 子串',
+  allowed_two_char: '二字放行',
+  allowed_exact: '优先放行',
+  bad_exact: '精确屏蔽',
+  bad_substr: '子串屏蔽',
+}
+function groups(v) {
+  return [
+    ...Object.entries(v.categories || {}).map(([key, words]) => ({ key, words, category: true })),
+    ...Object.entries(v)
+      .filter(([k]) => k !== 'categories')
+      .map(([key, words]) => ({ key, words })),
+  ]
+}
+function differences(v, base) {
+  const before = new Map(groups(base).map((g) => [JSON.stringify([g.category, g.key]), new Set(g.words)]))
+  return groups(v).flatMap((g) => {
+    const old = before.get(JSON.stringify([g.category, g.key])) || new Set()
+    const current = new Set(g.words),
+      title = g.category ? g.key : fields[g.key]
+    return [
+      ...g.words.filter((w) => !old.has(w)).map((w) => ({ title, w, add: true })),
+      ...[...old].filter((w) => !current.has(w)).map((w) => ({ title, w, add: false })),
+    ]
+  })
+}
+
+export function Diagnostics({ draft = {}, initial = '', snapshot, compact = false }) {
+  const [text, setText] = useState(initial),
+    [result, setResult] = useState(null)
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState('')
+  const stamp = JSON.stringify([draft, snapshot?.versions])
+  useEffect(() => {
+    setText(initial)
+    setResult(null)
+  }, [initial])
+  async function test() {
+    setBusy(true)
+    setError('')
+    setResult(null)
+    try {
+      const data = check(await api.vocabulary('POST', { words: wordsOf(text), draft }))
+      setResult({ ...data, stamp, text })
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  function decision(scope) {
+    return (
+      (scope.accepted ? '放行' : '过滤') +
+      ' · ' +
+      scope.category +
+      (scope.matched ? '「' + scope.matched + '」' : '')
+    )
+  }
   return (
-    <div className="bg-white rounded-lg p-3 border border-slate-200">
-      {extra}
-      <h3 className="kb-heading-compact text-xs font-bold text-slate-700 mb-1">
-        {title}
-        <span className="text-slate-500 font-normal ml-1">({items.length})</span>
-      </h3>
-      {desc && <p className="text-[11px] text-slate-500 mb-2">{desc}</p>}
-      <div className="flex flex-wrap gap-1.5 mb-2">
-        {items.map((w) => (
-          <span
-            key={w}
-            className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-xs group"
-          >
+    <div className="rv-stack">
+      <h3>规则诊断</h3>
+      <p>
+        {Object.keys(draft).length ? '对比线上与本页未保存规则，试算不会写入。' : '仅测试已保存规则。'}{' '}
+        放行不保证上榜。每行一个词，保留词内空格，最多 50 个。
+      </p>
+      <textarea
+        rows={compact ? 1 : 3}
+        aria-label="测试词语"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="输入要排查的词"
+      />
+      <button className="rv-btn" disabled={busy || !text.trim()} onClick={test}>
+        {Object.keys(draft).length ? '试算未保存规则' : '测试线上规则'}
+      </button>
+      {error && <p role="alert">{error}</p>}
+      {result &&
+        result.stamp === stamp &&
+        result.text === text &&
+        result.current.map((item, i) => (
+          <div className="rv-note" key={i}>
+            <b>{item.word}</b>
+            {Object.entries({ meme: '热梗候选', tag: '标签', danmaku: '弹幕' }).map(([k, label]) => (
+              <p key={k}>
+                {label}　{decision(item.scopes[k])}
+                {result.draft && <strong> → 草稿 {decision(result.draft[i].scopes[k])}</strong>}
+              </p>
+            ))}
+          </div>
+        ))}
+    </div>
+  )
+}
+
+export function CommonWords() {
+  const [data, setData] = useState(null),
+    [query, setQuery] = useState(''),
+    [page, setPage] = useState(0)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    api
+      .getWordRulesOverview()
+      .then(check)
+      .then(setData)
+      .catch((e) => setError(e.message))
+  }, [])
+  const items = (data?.common_stopwords || []).filter((w) => keyOf(w).includes(keyOf(query)))
+  return (
+    <div className="rv-card rv-stack">
+      <h3>公共词 · 只读</h3>
+      <p>公共词由系统维护。例外请在标签或弹幕场景中放行。</p>
+      {error && <p role="alert">{error}</p>}
+      <input
+        placeholder="查找公共词"
+        aria-label="查找公共词"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value)
+          setPage(0)
+        }}
+      />
+      <p>
+        {items.length} 个匹配 · 数字例外 {data?.numeric_allowlist?.join('、')}
+      </p>
+      <div className="rv-line">
+        {items.slice(page * 80, page * 80 + 80).map((w) => (
+          <span className="rv-chip" key={w}>
             {w}
-            <button
-              onClick={() => onRemove(w)}
-              title={`删除 "${w}"`}
-              className="text-slate-500 hover:text-red-500 transition-colors"
-            >
-              <X size={11} />
-            </button>
           </span>
         ))}
-        {items.length === 0 && <span className="text-xs text-slate-500">（空）</span>}
       </div>
-      <div className="flex gap-1.5">
-        <input
-          value={input}
-          onChange={(e) => onInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') onAdd()
-          }}
-          placeholder={placeholder}
-          className="flex-1 min-w-0 bg-slate-100 border border-slate-300 rounded px-2 py-1 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400"
-        />
-        <button
-          onClick={onAdd}
-          title="添加"
-          className="flex items-center justify-center w-7 h-7 bg-slate-100 hover:bg-slate-200 rounded text-slate-700 transition-colors"
-        >
-          <Plus size={13} />
-        </button>
-      </div>
+      <Pager page={page} total={Math.ceil(items.length / 80)} onChange={setPage} />
     </div>
   )
 }
 
-// 词库定位说明条：每份词库顶部解释"管什么 + 怎么匹配"
-function InfoBar({ icon: Icon, title, items }) {
+export default function DevPanel({
+  scope,
+  value,
+  base,
+  history,
+  update,
+  save,
+  reload,
+  linked = '',
+  dictionary = [],
+  pending = [],
+  busy,
+}) {
+  const [existing] = useState(() => {
+    if (!linked) return ''
+    const entry = dictionary.find((d) => [d.name, ...d.aliases].some((w) => keyOf(w) === keyOf(linked)))
+    const names = new Set([linked, entry?.name, ...(entry?.aliases || [])].filter(Boolean).map(keyOf))
+    return groups(value).flatMap((g) => g.words).find((w) => names.has(keyOf(w))) || ''
+  })
+  const [group, setGroup] = useState(0),
+    [query, setQuery] = useState(existing),
+    [page, setPage] = useState(0)
+  const [input, setInput] = useState(existing ? '' : linked),
+    [category, setCategory] = useState('')
+  const [confirm, setConfirm] = useState(false),
+    [error, setError] = useState('')
+  const options = groups(value),
+    selected = options[group] || options[0]
+  const diff = differences(value, base)
+  const matches = options.flatMap((g, i) =>
+    query || g === selected
+      ? g.words.filter((w) => keyOf(w).includes(keyOf(query))).map((w) => ({ w, g, i }))
+      : [],
+  )
+  const current = Math.max(0, Math.min(page, Math.ceil(matches.length / 48) - 1))
+  function change(g, words) {
+    update(
+      g.category
+        ? { ...value, categories: { ...value.categories, [g.key]: words } }
+        : { ...value, [g.key]: words },
+    )
+  }
+  function add() {
+    const words = wordsOf(input)
+    if (!words.length) return
+    if (selected.key === 'allowed_two_char' && words.some((w) => [...w].length !== 2))
+      return setError('二字放行只接受两个字符的词')
+    if (words.every((w) => selected.words.includes(w))) return setError('该组已包含这些词')
+    change(selected, [...new Set([...selected.words, ...words])])
+    setInput('')
+    setQuery('')
+    setPage(0)
+    setError('')
+  }
+  function create() {
+    const k = category.trim()
+    if (!k || Object.hasOwn(value.categories, k)) return
+    update({ ...value, categories: { ...value.categories, [k]: [] } })
+    setGroup(Object.keys(value.categories).length)
+    setCategory('')
+    setQuery('')
+  }
+  const affected =
+    scope === 'meme_stopwords'
+      ? dictionary.filter((d) =>
+          [d.name, ...d.aliases].some((w) => diff.some((x) => x.add && keyOf(x.w) === keyOf(w))),
+        )
+      : []
+  const conflict = affected.some((d) => pending.includes(d.id))
+  const saving = async () => {
+    try {
+      await save()
+      setConfirm(false)
+      setError('')
+    } catch (e) {
+      setError(e.message)
+      setConfirm(false)
+    }
+  }
   return (
-    <div className="flex items-start gap-2 bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-600">
-      <Icon size={14} className="text-slate-400 mt-0.5 shrink-0" />
-      <div>
-        <span className="font-semibold text-slate-700">{title}</span>
-        <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5">
-          {items.map((t, i) => (
-            <span key={i} className="text-slate-500">· {t}</span>
+    <div className="rv-stack">
+      <section className="rv-card rv-stack">
+        <div className="rv-line">
+          <h3>{ruleNames[scope]}</h3>
+          <span className="rv-chip">{diff.length} 项未保存</span>
+          <button className="rv-link rv-end" onClick={reload}>
+            重新加载
+          </button>
+        </div>
+        <p>{effects[scope]}</p>
+        <input
+          aria-label="搜索所有分类"
+          placeholder="在本场景全部分类中搜索"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            setPage(0)
+          }}
+        />
+        <div className="rv-line">
+          <select
+            aria-label="编辑分组"
+            value={options.indexOf(selected)}
+            onChange={(e) => {
+              setGroup(+e.target.value)
+              setQuery('')
+              setPage(0)
+            }}
+          >
+            {options.map((g, i) => (
+              <option key={i} value={i}>
+                {g.category ? g.key + ' · 整词' : fields[g.key]} ({g.words.length})
+              </option>
+            ))}
+          </select>
+          {value.categories && (
+            <details>
+              <summary>添加分类</summary>
+              <input aria-label="新分类" value={category} onChange={(e) => setCategory(e.target.value)} />
+              <button className="rv-link" onClick={create}>
+                创建分类
+              </button>
+            </details>
+          )}
+        </div>
+        <div className="rv-line">
+          {matches.slice(current * 48, current * 48 + 48).map(({ w, g, i }) => (
+            <button
+              key={i + '-' + w}
+              className="rv-chip"
+              title={'删除 ' + w}
+              onClick={() =>
+                change(
+                  g,
+                  g.words.filter((v) => v !== w),
+                )
+              }
+            >
+              {query ? (g.category ? g.key : fields[g.key]) + ' · ' : ''}
+              {w} ×
+            </button>
           ))}
         </div>
-      </div>
-    </div>
-  )
-}
-
-// 开发者模式：词表配置（梗素材库停用词 + 种子热梗词 + 标签过滤 + 弹幕热词）
-export default function DevPanel({onOpenReview}) {
-  const [tab, setTab] = useState('overview')
-  const [overview, setOverview] = useState(null)
-  const [commonQuery, setCommonQuery] = useState('')
-  const [testText, setTestText] = useState('')
-  const [testResult, setTestResult] = useState(null)
-  const [testing, setTesting] = useState(false)
-  // 梗素材库停用词表（分类结构）
-  const [categories, setCategories] = useState(null)
-  const [inputs, setInputs] = useState({})
-  // 种子热梗词（列表）
-  const [seedWords, setSeedWords] = useState([])
-  const [seedInput, setSeedInput] = useState('')
-  // 标签过滤词表（is_useless_tag 共享）
-  const [tagFilters, setTagFilters] = useState(null)
-  const [tagInputs, setTagInputs] = useState({})
-  const [adInput, setAdInput] = useState('')
-  const [actInput, setActInput] = useState('')
-  const [twoInput, setTwoInput] = useState('')
-  // 弹幕热词过滤词表（filter_danmaku_words 共享）
-  const [danmakuFilters, setDanmakuFilters] = useState(null)
-  const [dmAllowInput, setDmAllowInput] = useState('')
-  const [dmExactInput, setDmExactInput] = useState('')
-  const [dmSubstrInput, setDmSubstrInput] = useState('')
-
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [msg, setMsg] = useState(null)
-
-  useEffect(() => {
-    load()
-  }, [])
-
-  const load = async () => {
-    setLoading(true)
-    setMsg(null)
-    try {
-      const [sw, sd, tf, df] = await Promise.all([
-        api.getMemeStopwords(),
-        api.getMemeSeedWords(),
-        api.getTagFilters(),
-        api.getDanmakuFilters(),
-      ])
-      api.getWordRulesOverview().then((res) => {
-        if (res.success) setOverview(res.data || null)
-      }).catch(() => {})
-      if (sw.success && sw.data) {
-        setCategories(sw.data.categories || {})
-        setInputs({})
-      } else {
-        setMsg({ type: 'error', text: sw.message || '停用词表加载失败' })
-      }
-      if (sd.success && sd.data) {
-        setSeedWords(sd.data.words || [])
-      } else {
-        setMsg({ type: 'error', text: sd.message || '种子热梗词加载失败' })
-      }
-      if (tf.success && tf.data) {
-        setTagFilters({
-          categories: tf.data.categories || {},
-          ad_keywords: tf.data.ad_keywords || [],
-          activity_keywords: tf.data.activity_keywords || [],
-          allowed_two_char: tf.data.allowed_two_char || [],
-        })
-        setTagInputs({})
-      } else {
-        setMsg({ type: 'error', text: tf.message || '标签过滤词表加载失败' })
-      }
-      if (df.success && df.data) {
-        setDanmakuFilters({
-          allowed_exact: df.data.allowed_exact || [],
-          bad_exact: df.data.bad_exact || [],
-          bad_substr: df.data.bad_substr || [],
-        })
-      } else {
-        setMsg({ type: 'error', text: df.message || '弹幕热词过滤词表加载失败' })
-      }
-    } catch (e) {
-      setMsg({ type: 'error', text: '配置加载失败' })
-    }
-    setLoading(false)
-  }
-
-  // ── 停用词表操作 ──
-  const addWord = (cat) => {
-    const val = (inputs[cat] || '').trim()
-    if (!val) return
-    const words = (categories[cat] || []).slice()
-    val.split(/[\s,，、]+/).forEach((w) => {
-      if (w && !words.includes(w)) words.push(w)
-    })
-    setCategories({ ...categories, [cat]: words })
-    setInputs({ ...inputs, [cat]: '' })
-  }
-
-  const removeWord = (cat, word) => {
-    setCategories({ ...categories, [cat]: categories[cat].filter((w) => w !== word) })
-  }
-
-  // ── 种子热梗词操作 ──
-  const addSeedWord = () => {
-    const val = seedInput.trim()
-    if (!val) return
-    const words = seedWords.slice()
-    val.split(/[\s,，、]+/).forEach((w) => {
-      if (w && !words.includes(w)) words.push(w)
-    })
-    setSeedWords(words)
-    setSeedInput('')
-  }
-
-  const removeSeedWord = (word) => {
-    setSeedWords(seedWords.filter((w) => w !== word))
-  }
-
-  // ── 标签过滤词表操作 ──
-  const addTagCatWord = (cat) => {
-    const val = (tagInputs[cat] || '').trim()
-    if (!val || !tagFilters) return
-    const words = (tagFilters.categories[cat] || []).slice()
-    val.split(/[\s,，、]+/).forEach((w) => {
-      if (w && !words.includes(w)) words.push(w)
-    })
-    setTagFilters({ ...tagFilters, categories: { ...tagFilters.categories, [cat]: words } })
-    setTagInputs({ ...tagInputs, [cat]: '' })
-  }
-
-  const removeTagCatWord = (cat, word) => {
-    if (!tagFilters) return
-    setTagFilters({
-      ...tagFilters,
-      categories: {
-        ...tagFilters.categories,
-        [cat]: tagFilters.categories[cat].filter((w) => w !== word),
-      },
-    })
-  }
-
-  const addTagListWord = (key, val) => {
-    if (!val.trim() || !tagFilters) return
-    const items = (tagFilters[key] || []).slice()
-    val.split(/[\s,，、]+/).forEach((w) => {
-      if (w && !items.includes(w)) items.push(w)
-    })
-    setTagFilters({ ...tagFilters, [key]: items })
-  }
-
-  const removeTagListWord = (key, word) => {
-    if (!tagFilters) return
-    setTagFilters({ ...tagFilters, [key]: tagFilters[key].filter((w) => w !== word) })
-  }
-
-  // ── 弹幕热词过滤词表操作 ──
-  const addDanmakuListWord = (key, val) => {
-    if (!val.trim() || !danmakuFilters) return
-    const items = (danmakuFilters[key] || []).slice()
-    val.split(/[\s,，、]+/).forEach((w) => {
-      if (w && !items.includes(w)) items.push(w)
-    })
-    setDanmakuFilters({ ...danmakuFilters, [key]: items })
-  }
-
-  const removeDanmakuListWord = (key, word) => {
-    if (!danmakuFilters) return
-    setDanmakuFilters({ ...danmakuFilters, [key]: danmakuFilters[key].filter((w) => w !== word) })
-  }
-
-  const save = async () => {
-    setSaving(true)
-    setMsg(null)
-    let savedRes = null
-    try {
-      if (tab === 'stopwords') {
-        savedRes = await api.saveMemeStopwords(categories)
-      } else if (tab === 'seedwords') {
-        onOpenReview?.()
-        return
-      } else if (tab === 'tagfilters') {
-        savedRes = await api.saveTagFilters(tagFilters)
-      } else {
-        savedRes = await api.saveDanmakuFilters(danmakuFilters)
-      }
-      setMsg({
-        type: savedRes.success ? 'ok' : 'error',
-        text: savedRes.message || (savedRes.success ? '保存成功' : '保存失败'),
-      })
-    } catch (e) {
-      setMsg({ type: 'error', text: '保存失败' })
-    }
-    setSaving(false)
-    if (savedRes?.success) {
-      window.dispatchEvent(new Event('kichu:word-rules-changed'))
-      api.getWordRulesOverview().then((next) => {
-        if (next.success) setOverview(next.data || null)
-      }).catch(() => {})
-    }
-  }
-
-  const runRuleTest = async () => {
-    if (!testText.trim()) return
-    setTesting(true)
-    setMsg(null)
-    try {
-      const res = await api.testWordRules(testText.trim())
-      if (res.success) setTestResult(res.data)
-      else setMsg({ type: 'error', text: res.message || '规则测试失败' })
-    } catch (_) {
-      setMsg({ type: 'error', text: '规则测试失败' })
-    }
-    setTesting(false)
-  }
-
-  const total = categories
-    ? Object.values(categories).reduce((s, v) => s + v.length, 0)
-    : 0
-  const tagTotal = tagFilters
-    ? Object.values(tagFilters.categories).reduce((s, v) => s + v.length, 0) +
-      (tagFilters.ad_keywords || []).length +
-      (tagFilters.activity_keywords || []).length +
-      (tagFilters.allowed_two_char || []).length
-    : 0
-  const dmTotal = danmakuFilters
-    ? (danmakuFilters.allowed_exact || []).length + (danmakuFilters.bad_exact || []).length + (danmakuFilters.bad_substr || []).length
-    : 0
-
-  const editableTab = ['stopwords', 'seedwords', 'tagfilters', 'danmaku'].includes(tab)
-  const effectText = {
-    stopwords: '保存后立即隐藏命中内容，无需重新抓取',
-    seedwords: '下次全量抓取生效',
-    tagfilters: '标签热度立即生效；素材结果下次抓取更新',
-    danmaku: '词云与升温榜立即生效',
-  }[tab]
-  const filteredCommon = (overview?.common_stopwords || []).filter((word) =>
-    !commonQuery.trim() || word.toLowerCase().includes(commonQuery.trim().toLowerCase())
-  )
-
-  return (
-    <div className="text-slate-800">
-      <div className="max-w-7xl mx-auto px-4 py-4">
-        <div className="flex items-center justify-between mb-3">
-          <div>
-            <h2 className="kb-heading-compact text-sm font-bold flex items-center gap-2">
-              开发者模式 · 词汇规则中心
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              一套公共底座 + 三个榜单场景规则；每条规则都能查到作用范围、命中方式和生效时间。
+        <Pager page={current} total={Math.ceil(matches.length / 48)} onChange={setPage} />
+        <p>{matches.length} 个匹配 · 点 × 加入待删除列表，保存前不会生效。</p>
+        <div className="rv-line">
+          <input
+            className="rv-grow"
+            aria-label="添加规则词"
+            placeholder="输入词，多个用逗号分隔"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) add()
+            }}
+          />
+          <button className="rv-btn" disabled={!selected || !input.trim()} onClick={add}>
+            添加到当前组
+          </button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {input.trim() && <p>输入中的词尚未添加，按回车确认。</p>}
+        <div className="rv-line">
+          <button
+            className="bg-primary-500 text-white rounded-lg px-4 py-2 font-semibold hover:bg-primary-700"
+            disabled={busy || !!input.trim() || !diff.length}
+            onClick={() => setConfirm(true)}
+          >
+            保存{ruleNames[scope]} · {scope === 'tag_filters' ? '分阶段生效' : '立即生效'}
+          </button>
+          <button className="rv-link" disabled={busy || !diff.length} onClick={() => update(base)}>
+            放弃本场景修改
+          </button>
+        </div>
+      </section>
+      <section className="rv-card rv-stack">
+        <Diagnostics draft={diff.length ? { [scope]: value } : {}} initial={linked || diff[0]?.w || ''} />
+      </section>
+      <details className="rv-card">
+        <summary>规则修改记录 · 最近 20 次</summary>
+        {history?.length ? (
+          history.map((r) => (
+            <p key={r.version}>
+              {date(r.at)} · v{r.version}　
+              {['added', 'removed']
+                .map((k) =>
+                  r.changes[k]
+                    .map(([g, w]) => (k === 'added' ? '＋' : '－') + (fields[g] || g) + ' / ' + w)
+                    .join('、'),
+                )
+                .join(' ')}
             </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {msg && (
-              <span
-                className={`text-xs px-2 py-1 rounded flex items-center gap-1 ${
-                  msg.type === 'ok'
-                    ? 'bg-green-50 text-green-600'
-                    : 'bg-red-50 text-red-600'
-                }`}
-              >
-                {msg.type === 'error' && <AlertTriangle size={12} />}
-                {msg.text}
-              </span>
-            )}
-            {editableTab && (
-              <div className="flex items-center gap-2">
-                <span className="hidden xl:inline text-[11px] text-slate-500">{effectText}</span>
-                <button
-                  onClick={save}
-                  disabled={saving || loading}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-green-600 hover:bg-green-500 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
-                >
-                  {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-                  保存规则
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* 信息架构：理解规则 → 编辑场景 → 验证结果；种子词归入采集策略。 */}
-        <div className="flex flex-wrap items-center gap-1.5 mb-3 rounded-xl border border-slate-200 bg-white p-2">
-          <button
-            onClick={() => { setTab('overview'); setMsg(null) }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${tab === 'overview' ? 'bg-primary-500 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
-          >
-            <LayoutDashboard size={13} />规则总览
-          </button>
-          <button
-            onClick={() => { setTab('common'); setMsg(null) }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${tab === 'common' ? 'bg-primary-500 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
-          >
-            <BookOpen size={13} />公共规则（{overview?.counts?.common || 0}）
-          </button>
-          <span className="mx-1 h-5 w-px bg-slate-200" />
-          <span className="px-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">榜单规则</span>
-          <button
-            onClick={() => { setTab('stopwords'); setMsg(null) }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              tab === 'stopwords'
-                ? 'bg-primary-500 text-white'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Layers size={13} />
-            素材/热梗（{total}）
-          </button>
-          <button
-            onClick={() => { setTab('tagfilters'); setMsg(null) }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              tab === 'tagfilters'
-                ? 'bg-primary-500 text-white'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Filter size={13} />
-            标签热度（{tagTotal}）
-          </button>
-          <button
-            onClick={() => { setTab('danmaku'); setMsg(null) }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              tab === 'danmaku'
-                ? 'bg-primary-500 text-white'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <MessageSquare size={13} />
-            弹幕热词（{dmTotal}）
-          </button>
-          <span className="mx-1 h-5 w-px bg-slate-200" />
-          <span className="px-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">采集策略</span>
-          <button
-            onClick={() => onOpenReview ? onOpenReview() : setTab('seedwords')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              tab === 'seedwords' ? 'bg-primary-500 text-white' : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <ListChecks size={13} />采集种子词（{seedWords.length}）
-          </button>
-          <button
-            onClick={() => { setTab('test'); setMsg(null) }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${tab === 'test' ? 'bg-primary-500 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
-          >
-            <FlaskConical size={13} />规则测试台
-          </button>
-        </div>
-
-        {loading ? (
-          <div className="flex items-center gap-2 text-sm text-slate-500 py-4">
-            <Loader2 size={16} className="animate-spin" /> 加载中...
-          </div>
-        ) : tab === 'overview' ? (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-              {[
-                ['公共停用词', overview?.counts?.common || 0, '所有分词场景的基础层', BookOpen],
-                ['素材规则', total, '素材候选与热梗库', Layers],
-                ['标签规则', tagTotal, '鬼畜标签热度与标题词', Filter],
-                ['弹幕规则', dmTotal, '词云与升温榜', MessageSquare],
-                ['采集种子词', seedWords.length, '主动搜索，不是过滤', ListChecks],
-              ].map(([name, count, desc, Icon]) => (
-                <div key={name} className="rounded-xl border border-slate-200 bg-white p-3">
-                  <div className="flex items-center justify-between">
-                    <Icon size={15} className="text-primary-500" />
-                    <span className="text-lg font-bold tabular-nums text-slate-800">{count}</span>
-                  </div>
-                  <p className="mt-2 text-xs font-semibold text-slate-700">{name}</p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">{desc}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_1fr] gap-3">
-              <div className="rounded-xl border border-slate-200 bg-white p-4">
-                <h3 className="kb-heading-compact text-sm font-bold text-slate-800">统一判定顺序</h3>
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                  {['格式清洗', '场景白名单', '公共停用词', '广告/活动污染词', '榜单专属规则'].map((step, index) => (
-                    <div key={step} className="flex items-center gap-2">
-                      <span className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-slate-700">{index + 1}. {step}</span>
-                      {index < 4 && <span className="text-slate-300">→</span>}
-                    </div>
-                  ))}
-                </div>
-                <p className="mt-3 text-[11px] leading-5 text-slate-500">
-                  白名单只覆盖普通停用规则；空文本、URL 等强制无效内容仍会被清除。榜单生产与“规则测试台”共用同一判定入口。
-                </p>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-4">
-                <h3 className="kb-heading-compact text-sm font-bold text-slate-800">保存后何时生效</h3>
-                <div className="mt-2 space-y-2">
-                  {Object.entries(overview?.effects || {}).map(([key, text]) => (
-                    <div key={key} className="flex items-start gap-2 text-xs">
-                      {text.includes('立即') ? <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-green-500" /> : <Clock3 size={14} className="mt-0.5 shrink-0 text-amber-500" />}
-                      <span className="w-16 font-medium text-slate-700">{{ common: '公共规则', meme: '素材规则', tag: '标签规则', danmaku: '弹幕规则', seed: '种子词' }[key]}</span>
-                      <span className="text-slate-500">{text}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : tab === 'common' ? (
-          <div className="space-y-3">
-            <InfoBar
-              icon={BookOpen}
-              title="公共停用词（系统底座）"
-              items={['所有真实弹幕分词统一使用', '以精确匹配为主', '榜单专属白名单可放行数字梗等例外']}
-            />
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <div>
-                  <h3 className="kb-heading-compact text-xs font-bold text-slate-700">系统内置公共词</h3>
-                  <p className="mt-0.5 text-[11px] text-slate-500">公共底座只读，避免误删影响所有榜单；场景差异请到对应榜单规则中配置。</p>
-                </div>
-                <div className="relative w-56">
-                  <Search size={13} className="absolute left-2.5 top-2 text-slate-400" />
-                  <input value={commonQuery} onChange={(e) => setCommonQuery(e.target.value)} placeholder="搜索公共词"
-                         className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-primary-300" />
-                </div>
-              </div>
-              <div className="max-h-[48vh] overflow-y-auto pr-1">
-                <div className="flex flex-wrap gap-1.5">
-                  {filteredCommon.map((word) => <span key={word} className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-600">{word}</span>)}
-                  {filteredCommon.length === 0 && <span className="text-xs text-slate-400">没有匹配的公共词</span>}
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : tab === 'test' ? (
-          <div className="space-y-3">
-            <InfoBar
-              icon={FlaskConical}
-              title="规则测试台"
-              items={['仅测试已保存规则，未保存的修改不参与，放行不代表上榜', '支持空格/逗号一次测试多个词', '不会修改任何配置或榜单数据']}
-            />
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <div className="flex gap-2">
-                <input value={testText} onChange={(e) => setTestText(e.target.value)}
-                       onKeyDown={(e) => { if (e.key === 'Enter') runRuleTest() }}
-                       placeholder="输入词语，例如：其实 好听 哈基米 666 美团外卖"
-                       className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-primary-300" />
-                <button onClick={runRuleTest} disabled={testing || !testText.trim()}
-                        className="flex items-center gap-1.5 rounded-lg bg-primary-500 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
-                  {testing ? <Loader2 size={14} className="animate-spin" /> : <FlaskConical size={14} />}测试规则
-                </button>
-              </div>
-              {testResult?.tokens?.length > 0 && (
-                <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-500">
-                      <tr><th className="px-3 py-2">词语</th><th className="px-3 py-2">素材/热梗</th><th className="px-3 py-2">标签热度</th><th className="px-3 py-2">弹幕热词</th></tr>
-                    </thead>
-                    <tbody>
-                      {testResult.tokens.map((token) => (
-                        <tr key={token.word} className="border-t border-slate-100">
-                          <td className="px-3 py-2 font-semibold text-slate-800">{token.word}</td>
-                          {['meme', 'tag', 'danmaku'].map((scope) => {
-                            const result = token.scopes[scope]
-                            return <td key={scope} className="px-3 py-2">
-                              <span className={`mr-2 rounded px-1.5 py-0.5 font-medium ${result.accepted ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600'}`}>{result.accepted ? '保留' : '过滤'}</span>
-                              <span className="text-slate-500">{result.category}{result.matched ? ` · 命中“${result.matched}”` : ''}</span>
-                            </td>
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </div>
-        ) : tab === 'stopwords' ? (
-          <div className="space-y-3">
-            <InfoBar
-              icon={Layers}
-              title="梗素材库停用词"
-              items={[
-                '管：梗素材库候选词、热梗库关键词',
-                '匹配：整词命中即剔除',
-                '和"标签过滤"互不影响，但这里的词同时作用于热梗库',
-              ]}
-            />
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 max-h-[50vh] overflow-y-auto pr-1">
-              {categories &&
-                Object.entries(categories).map(([cat, words]) => (
-                  <div
-                    key={cat}
-                    className="bg-white rounded-lg p-3 border border-slate-200"
-                  >
-                    <h3 className="kb-heading-compact text-xs font-bold text-slate-700 mb-2">
-                      {cat}
-                      <span className="text-slate-500 font-normal ml-1">
-                        ({words.length})
-                      </span>
-                    </h3>
-                    <div className="flex flex-wrap gap-1.5 mb-2">
-                      {words.map((w) => (
-                        <span
-                          key={w}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-xs group"
-                        >
-                          {w}
-                          <button
-                            onClick={() => removeWord(cat, w)}
-                            title={`删除 "${w}"`}
-                            className="text-slate-500 hover:text-red-500 transition-colors"
-                          >
-                            <X size={11} />
-                          </button>
-                        </span>
-                      ))}
-                      {words.length === 0 && (
-                        <span className="text-xs text-slate-500">（空）</span>
-                      )}
-                    </div>
-                    <div className="flex gap-1.5">
-                      <input
-                        value={inputs[cat] || ''}
-                        onChange={(e) => setInputs({ ...inputs, [cat]: e.target.value })}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') addWord(cat)
-                        }}
-                        placeholder="添加词（支持空格/逗号分隔多个）"
-                        className="flex-1 min-w-0 bg-slate-100 border border-slate-300 rounded px-2 py-1 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400"
-                      />
-                      <button
-                        onClick={() => addWord(cat)}
-                        title="添加"
-                        className="flex items-center justify-center w-7 h-7 bg-slate-100 hover:bg-slate-200 rounded text-slate-700 transition-colors"
-                      >
-                        <Plus size={13} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-            </div>
-          </div>
-        ) : tab === 'seedwords' ? (
-          <div className="bg-white border rounded-xl p-5">
-            <p>采集种子词已迁移至梗库审核中心，修改将在下次全量抓取生效。</p>
-            <button className="mt-3 text-sky-700 underline" onClick={onOpenReview}>前往梗库审核中心</button>
-          </div>
-        ) : tab === 'tagfilters' ? (
-          <div className="space-y-3">
-            <InfoBar
-              icon={Filter}
-              title="标签过滤"
-              items={[
-                '管：视频标签/标题提取的关键词（热梗、弹幕提取共用）',
-                '品牌/活动词按子串匹配，分类词按整词匹配',
-                '正好 2 个字的词默认拦截，需加入"二字词放行名单"',
-              ]}
-            />
-            {/* 品牌 / 活动（子串匹配） */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <ListEditor
-                title="广告品牌（子串）"
-                desc="标签里包含品牌名即剔除，可只填品牌（如：友望）"
-                items={tagFilters?.ad_keywords || []}
-                input={adInput}
-                onInput={setAdInput}
-                onAdd={() => { addTagListWord('ad_keywords', adInput); setAdInput('') }}
-                onRemove={(w) => removeTagListWord('ad_keywords', w)}
-                placeholder="添加品牌（如：友望）"
-              />
-              <ListEditor
-                title="活动词（子串）"
-                desc="企划/比赛/期数等时效标签，包含即剔除"
-                items={tagFilters?.activity_keywords || []}
-                input={actInput}
-                onInput={setActInput}
-                onAdd={() => { addTagListWord('activity_keywords', actInput); setActInput('') }}
-                onRemove={(w) => removeTagListWord('activity_keywords', w)}
-                placeholder="添加活动词（如：企划）"
-              />
-            </div>
-
-            {/* 二字词规则：默认拦截 + 放行名单 */}
-            <ListEditor
-              title="二字词放行名单"
-              desc="正好 2 个字的标签默认是干扰（如“阳光”“彩虹”），只有放行名单里的才保留"
-              items={tagFilters?.allowed_two_char || []}
-              input={twoInput}
-              onInput={setTwoInput}
-              onAdd={() => { addTagListWord('allowed_two_char', twoInput); setTwoInput('') }}
-              onRemove={(w) => removeTagListWord('allowed_two_char', w)}
-              placeholder="添加二字梗（如：大狗/坤坤）"
-              extra={
-                <div className="flex items-start gap-1.5 bg-amber-50 border border-amber-200 rounded-md px-2 py-1.5 mb-2">
-                  <Info size={13} className="text-amber-500 mt-0.5 shrink-0" />
-                  <p className="text-[11px] text-amber-700">
-                    <b>二字词默认拦截</b>：长度正好 2 个字的标签（如"阳光""彩虹"）默认视为干扰被过滤，
-                    避免泛词混入；只有加入放行名单才会保留（如 大狗/坤坤/甲亢）。
-                  </p>
-                </div>
-              }
-            />
-
-            {/* 分类停用词表（整词匹配） */}
-            <div>
-              <h3 className="kb-heading-compact text-xs font-bold text-slate-700 mb-1">
-                分类停用词表（整词）
-                <span className="text-slate-500 font-normal ml-1">
-                  （{tagFilters ? Object.values(tagFilters.categories).reduce((s, v) => s + v.length, 0) : 0}）
-                </span>
-              </h3>
-              <p className="text-[11px] text-slate-500 mb-2">
-                整词精确命中即剔除（如"鬼畜""瑞幸""视频"），与上方品牌/活动子串匹配互补。
-              </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 max-h-[38vh] overflow-y-auto pr-1">
-                {tagFilters &&
-                  Object.entries(tagFilters.categories).map(([cat, words]) => (
-                    <div key={cat} className="bg-white rounded-lg p-3 border border-slate-200">
-                      <h4 className="kb-heading-compact text-xs font-bold text-slate-700 mb-2">
-                        {cat}
-                        <span className="text-slate-500 font-normal ml-1">
-                          ({words.length})
-                        </span>
-                      </h4>
-                      <div className="flex flex-wrap gap-1.5 mb-2">
-                        {words.map((w) => (
-                          <span
-                            key={w}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-xs group"
-                          >
-                            {w}
-                            <button
-                              onClick={() => removeTagCatWord(cat, w)}
-                              title={`删除 "${w}"`}
-                              className="text-slate-500 hover:text-red-500 transition-colors"
-                            >
-                              <X size={11} />
-                            </button>
-                          </span>
-                        ))}
-                        {words.length === 0 && (
-                          <span className="text-xs text-slate-500">（空）</span>
-                        )}
-                      </div>
-                      <div className="flex gap-1.5">
-                        <input
-                          value={tagInputs[cat] || ''}
-                          onChange={(e) => setTagInputs({ ...tagInputs, [cat]: e.target.value })}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') addTagCatWord(cat)
-                          }}
-                          placeholder="添加词（空格/逗号分隔）"
-                          className="flex-1 min-w-0 bg-slate-100 border border-slate-300 rounded px-2 py-1 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400"
-                        />
-                        <button
-                          onClick={() => addTagCatWord(cat)}
-                          title="添加"
-                          className="flex items-center justify-center w-7 h-7 bg-slate-100 hover:bg-slate-200 rounded text-slate-700 transition-colors"
-                        >
-                          <Plus size={13} />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-              </div>
-            </div>
-          </div>
+          ))
         ) : (
-          <div className="space-y-3">
-            <InfoBar
-              icon={MessageSquare}
-              title="弹幕热词过滤"
-              items={[
-                '管：弹幕词云与弹幕热词升温榜',
-                '先经过公共停用词，再应用这里的白名单/黑名单',
-                '保存后立即清除缓存并影响已有观测结果',
-              ]}
-            />
-            <ListEditor
-              title="弹幕白名单（优先放行）"
-              desc="用于 233/666 等数字梗或被公共规则误伤的弹幕词；只影响弹幕场景"
-              items={danmakuFilters?.allowed_exact || []}
-              input={dmAllowInput}
-              onInput={setDmAllowInput}
-              onAdd={() => { addDanmakuListWord('allowed_exact', dmAllowInput); setDmAllowInput('') }}
-              onRemove={(w) => removeDanmakuListWord('allowed_exact', w)}
-              placeholder="添加放行词（如：666）"
-            />
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <ListEditor
-                title="精确匹配"
-                desc="整词命中即剔除（如：美团/星巴克/必剪创作）"
-                items={danmakuFilters?.bad_exact || []}
-                input={dmExactInput}
-                onInput={setDmExactInput}
-                onAdd={() => { addDanmakuListWord('bad_exact', dmExactInput); setDmExactInput('') }}
-                onRemove={(w) => removeDanmakuListWord('bad_exact', w)}
-                placeholder="添加精确词（如：美团）"
-              />
-              <ListEditor
-                title="子串匹配"
-                desc="包含即剔除，可只填品牌/活动名（如：途虎）"
-                items={danmakuFilters?.bad_substr || []}
-                input={dmSubstrInput}
-                onInput={setDmSubstrInput}
-                onAdd={() => { addDanmakuListWord('bad_substr', dmSubstrInput); setDmSubstrInput('') }}
-                onRemove={(w) => removeDanmakuListWord('bad_substr', w)}
-                placeholder="添加子串词（如：途虎）"
-              />
-            </div>
-          </div>
+          <p>暂无记录</p>
         )}
-      </div>
+      </details>
+      {confirm && (
+        <Sheet title={'保存' + ruleNames[scope]} close={() => !busy && setConfirm(false)}>
+          <aside className="rv-note">{effects[scope]}</aside>
+          {diff.map(({ title, w, add }, i) => (
+            <p key={i}>
+              {add ? '新增' : '移除'} · {title} · {w}
+            </p>
+          ))}
+          {affected.length > 0 && (
+            <p>
+              涉及已知梗 {affected.length} 个：
+              {affected
+                .slice(0, 20)
+                .map((d) => d.name)
+                .join('、')}
+            </p>
+          )}
+          {conflict && <p role="alert">发布单已有相关修改，请先核对或移除。</p>}
+          <button className="bg-primary-500 text-white rounded-lg px-4 py-2 font-semibold hover:bg-primary-700" disabled={conflict || busy} onClick={saving}>
+            确认保存本场景
+          </button>
+        </Sheet>
+      )}
     </div>
   )
 }

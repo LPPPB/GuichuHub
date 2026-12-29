@@ -168,7 +168,7 @@ def _invalidate_danmaku_filters():
     _DANMAKU_FILTERS_CACHE_CHECKED_AT = None
 
 
-def explain_danmaku_word(word):
+def explain_danmaku_word(word, *, filters=None):
     """返回弹幕词的规则判定，供过滤器和开发者后台共同使用。"""
     from utils.stopwords import STOPWORDS, DANMAKU_NUMERIC_ALLOWLIST
 
@@ -177,7 +177,7 @@ def explain_danmaku_word(word):
     if not raw:
         return {'accepted': False, 'layer': 'format', 'category': '空文本', 'match': 'format'}
 
-    filters = _get_danmaku_filters()
+    filters = _get_danmaku_filters() if filters is None else filters
     allowed = filters.get('allowed_exact', set()) | {w.lower() for w in DANMAKU_NUMERIC_ALLOWLIST}
     if word_lower in allowed:
         return {'accepted': True, 'layer': 'danmaku_allow', 'category': '弹幕白名单', 'match': 'exact'}

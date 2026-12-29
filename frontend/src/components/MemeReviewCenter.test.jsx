@@ -139,6 +139,8 @@ it('saves seed settings separately with the original version and explicit empty 
   await waitFor(()=>expect(input).toHaveValue('哈基米'))
   await user.clear(input)
   await user.click(screen.getByRole('button',{name:'保存采集设置'}))
+  expect(api.saveMemeSeedWords).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button',{name:'确认清空搜索词'}))
   expect(api.saveMemeSeedWords).toHaveBeenCalledWith([],4,{})
   expect(api.memeReview.mock.calls.some(([path])=>path==='publish')).toBe(false)
 })
@@ -150,12 +152,12 @@ it('moves between review tabs with the keyboard and keeps the assistant optional
   expect(assistant.closest('details')).not.toHaveAttribute('open')
   await user.click(assistant)
   expect(screen.getByLabelText('审核指令')).toBeVisible()
-  const today = screen.getByRole('tab', {name:'今日待办'})
+  const today = screen.getByRole('tab', {name:'榜单审核'})
   today.focus()
   await user.keyboard('{ArrowRight}')
-  expect(screen.getByRole('tab', {name:'当前调整', selected:true})).toHaveFocus()
+  expect(screen.getByRole('tab', {name:'生效中', selected:true})).toHaveFocus()
   await user.keyboard('{End}')
-  expect(screen.getByRole('tabpanel', {name:'采集种子词'})).toBeVisible()
+  expect(screen.getByRole('tabpanel', {name:'发布记录'})).toBeVisible()
   await user.keyboard('{Home}')
   expect(today).toHaveFocus()
 })
@@ -172,7 +174,7 @@ it('preserves manually linked evidence and position when extending an adjustment
   expect(api.memeReview.mock.lastCall[2].proposal.adjustments).toEqual([edit])
 })
 
-it('reports the scope of a pending hide even in the dictionary and allows returning from preview', async()=>{
+it('reports the scope of a pending hide even on the other board and allows returning from preview', async()=>{
   const user=userEvent.setup()
   render(<MemeReviewCenter />)
   await user.click(await screen.findByRole('button',{name:'移回备选 哈基米'}))

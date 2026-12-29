@@ -8,7 +8,6 @@ const AdminOverview = lazy(() => import('./AdminOverview'))
 const MemeReviewCenter = lazy(() => import('./MemeReviewCenter'))
 const MemeTrial = lazy(() => import('./MemeTrial'))
 const ModelSettings = lazy(() => import('./ModelSettings'))
-const MemeConfig = lazy(() => import('./DevPanel'))
 const BacktestPanel = lazy(() => import('./PotentialQuality'))
 const DataHealth = lazy(() => import('./DataHealth'))
 const DemoCenter = lazy(() => import('./DemoCenter'))
@@ -21,7 +20,7 @@ const pages = [
   ['内容运营', 'topics', '专题榜管理', TopicAdmin],
   ['内容运营', 'memes', '梗库审核', MemeReviewCenter],
   ['内容运营', 'creators', 'UP 主观测', ObservationAdmin],
-  ['数据与策略', 'rules', '词汇规则', MemeConfig],
+  ['数据与策略', 'rules', '词汇管理', MemeReviewCenter],
   ['数据与策略', 'backtest', '回测面板', BacktestPanel],
   ['数据与策略', 'health', '数据体检', DataHealth],
   ['功能测试', 'meme-trial', '新版热梗试排', MemeTrial],
@@ -52,13 +51,11 @@ export default function DevConsole() {
   const [rail, setRail] = useState(false)
   const navigation = useRef(null)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [path, setPath] = useState(location.pathname)
-  const [reviewTab, setReviewTab] = useState('today')
-  const [destination, setDestination] = useState(0)
+  const [path,setPath]=useState(location.pathname+location.search)
   const [models,setModels] = useState(null)
   const [theme, setTheme] = useState(() => localStorage.getItem('kb-theme') ||
     (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
-  const slug = path.replace(/^\/admin\/?/, '').replace(/\/$/, '')
+  const slug = path.split('?')[0].replace(/^\/admin\/?/, '').replace(/\/$/, '')
   const page = pages.find(([, id]) => id === slug)
   const [visited, setVisited] = useState([])
   useEffect(() => {
@@ -72,7 +69,7 @@ export default function DevConsole() {
       setAccess(res.success && res.data?.admin ? 'admin' : 'guest')
       if (!res.success) setMessage(res.message || '身份验证暂不可用')
     })
-    const onPop = () => setPath(location.pathname)
+    const onPop = () => setPath(location.pathname+location.search)
     window.addEventListener('popstate', onPop)
     return () => { active = false; window.removeEventListener('popstate', onPop) }
   }, [])
@@ -112,10 +109,9 @@ export default function DevConsole() {
     setAccess(identity?.data?.admin ? 'admin' : 'guest')
     setMessage(identity?.data?.admin ? '' : result.message || '请重新验证管理员身份')
   }
-  function go(id) {
-    if (id === 'memes') setDestination(n => n + 1)
-    const next = id ? '/admin/' + id : '/admin'
-    if (next !== location.pathname) history.pushState({}, '', next)
+  function go(id,query='') {
+    const next = (id ? '/admin/' + id : '/admin') + query
+    if (next !== location.pathname+location.search) history.pushState({}, '', next)
     setPath(next)
     setMenuOpen(false)
   }
@@ -125,7 +121,6 @@ export default function DevConsole() {
       onClick={event => {
         if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
           event.preventDefault()
-          if (id === 'memes') setReviewTab('today')
           go(id)
         }
       }}>{Icon && <Icon aria-hidden="true" size={18} />}<span className="u417-lb">{label}</span></a>
@@ -140,6 +135,7 @@ export default function DevConsole() {
     </>}
     <a className="admin-nav-link" href={returnPath()}><ArrowLeft size={18} aria-hidden="true" />返回主站</a>
   </main>
+  const reviewActive = ['memes','rules'].includes(slug)
   const ThemeIcon = theme === 'dark' ? Sun : Moon
   return <div className={rail ? 'admin-layout u417 is-rail' : 'admin-layout u417'}>
     <aside id="admin-sidebar" className="admin-sidebar ux u417-sb">
@@ -170,13 +166,18 @@ export default function DevConsole() {
       }}>管理控制台</a><span aria-hidden="true">/</span><span>{page?.[0] || title}</span>
     </div>
       <ContentHeading title={title} />
-      {pages.filter(([, id]) => id === slug || (!['ai','meme-trial'].includes(id) && visited.includes(id))).map(([, id, , Panel]) =>
+      {(reviewActive || visited.some(id=>['memes','rules'].includes(id))) &&
+        <div hidden={!reviewActive}>
+          <Suspense fallback={<p role="status">加载审核工作区…</p>}>
+            <MemeReviewCenter route={reviewActive?path:null} navigate={go} models={models}
+              onModels={setModels} onSettings={()=>go('ai')} />
+          </Suspense>
+        </div>}
+      {pages.filter(([,id])=>!['memes','rules'].includes(id)).filter(([, id]) => id === slug || (!['ai','meme-trial'].includes(id) && visited.includes(id))).map(([, id, , Panel]) =>
         <div key={id} hidden={slug !== id}>
           <Suspense fallback={<p role="status">模块加载中…</p>}>
-            <Panel destination={destination} initialTab={reviewTab} onRules={() => go('rules')}
-              models={models} onModels={setModels} onSettings={() => go('ai')}
-              onAssistant={() => { setReviewTab('today'); go('memes') }}
-              onOpenReview={() => { setReviewTab('seeds'); go('memes') }} />
+            <Panel models={models} onModels={setModels} onSettings={()=>go('ai')}
+              onAssistant={()=>go('memes','?assistant=1')} onOpenReview={()=>go('rules','?view=seeds')} />
           </Suspense>
         </div>)}
       {!page && <Suspense fallback={<p role="status">模块加载中…</p>}>

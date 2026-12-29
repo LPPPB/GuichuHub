@@ -62,6 +62,11 @@ def register_meme_review_routes(app, require_admin, request_actor):
                 if action == 'assistant':
                     from services.meme_assistant import suggest
                     result = suggest(body, svc.overview(owner, now))
+                elif action == 'history':
+                    result = svc.history()
+                elif action == 'alias-decision':
+                    result = svc.classify_pair(owner, body['source'], body['target'],
+                                               body['decision'], body['run_id'], now)
                 elif action == 'overview':
                     from services.meme_assistant import capabilities
                     result = dict(svc.overview(owner, now), mode=os.environ.get('MEME_REVIEW_MODE', 'shadow'))
@@ -91,7 +96,7 @@ def register_meme_review_routes(app, require_admin, request_actor):
                 return jsonify(success=False, message=str(error)), 400
         return route
 
-    for action, method in [('assistant','POST'), ('overview', 'GET'), ('dictionary', 'GET'), ('adjustments', 'GET'), ('evidence', 'GET'),
+    for action, method in [('history','GET'), ('alias-decision','POST'), ('assistant','POST'), ('overview', 'GET'), ('dictionary', 'GET'), ('adjustments', 'GET'), ('evidence', 'GET'),
                            ('cleanup-preview', 'GET'), ('draft', 'PUT'), ('preview', 'POST'),
                            ('publish', 'POST'), ('undo-preview', 'POST'), ('undo', 'POST')]:
         app.add_url_rule('/api/admin/meme-review/'+action, 'meme-review-'+action, endpoint(action), methods=[method])

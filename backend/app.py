@@ -2147,6 +2147,8 @@ def route_up_trends():
 
 # ==================== 入口 ====================
 
+from routes.vocabulary import register_vocabulary
+register_vocabulary(app, _require_admin, _invalidate_dashboard_payload)
 from routes.meme_review import register_meme_review_routes
 register_meme_review_routes(app, _require_admin, _request_actor)
 from routes.topic_rankings import register_topic_routes

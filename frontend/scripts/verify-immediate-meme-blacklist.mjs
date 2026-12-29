@@ -6,8 +6,9 @@ import {chromium} from 'playwright-core'
 const browser=await chromium.launch({headless:true,channel:'msedge'})
 try {
   const page=await browser.newPage({viewport:{width:1440,height:1000}})
+  page.setDefaultTimeout(6500)
   const errors=[]
-  page.on('pageerror',e=>{errors.push(e.message);console.error('Browser error:',e.message)})
+  page.on('pageerror',e=>{errors.push(e.message);console.error('Browser error:',e.stack)})
   let blocked=false,dashboardReads=0,savePayload
   await page.route('**/api/**',async route=>{
     const request=route.request(),path=new URL(request.url()).pathname
@@ -18,13 +19,14 @@ try {
         hot_songs:[],hot_videos:[],material_candidates:[],meme_materials:[],danmaku_words:[],comments_gold:[],last_updated:'2026-10-25 15:02:40'}
     } else if(path==='/api/auth/me')data={admin:true,via:'write_token',user:null}
     else if(path==='/api/status')data={crawling:false,meme_rules_version:blocked?2:1}
-    else if(path==='/api/config/meme-stopwords') {
-      if(request.method()==='PUT') {
+    else if(path==='/api/admin/overview')data={days:[],latest:{},collection_status:{},observation_status:{},pending:0}
+    else if(path==='/api/admin/meme-review/overview')data={dictionary:[],adjustments:[],preview:{boards:{},candidates:{}}}
+    else if(path==='/api/admin/vocabulary'){
+      if(request.method()==='PUT'){
         savePayload=request.postDataJSON()
-        blocked=savePayload.categories['人工屏蔽'].includes('验收热梗')
-        extra={effective:'immediate',message:'素材/热梗黑名单已立即生效'}
-      }
-      data={categories:{'人工屏蔽':blocked?['验收热梗']:[]}}
+        blocked=savePayload.value.categories['人工屏蔽'].includes('验收热梗')
+        data={value:savePayload.value,version:2}
+      }else data={rules:{meme_stopwords:{categories:{人工屏蔽:blocked?['验收热梗']:[]}}},versions:{meme_stopwords:blocked?2:1},history:{}}
     } else if(path==='/api/config/meme-seed-words')data={words:[]}
     else if(path==='/api/config/tag-filters')data={categories:{},ad_keywords:[],activity_keywords:[],allowed_two_char:[]}
     else if(path==='/api/config/danmaku-filters')data={allowed_exact:[],bad_exact:[],bad_substr:[]}
@@ -37,16 +39,17 @@ try {
   await page.goto(process.env.BLACKLIST_TEST_URL || 'http://127.0.0.1:5178/')
   await page.getByRole('heading',{name:'验收热梗',exact:true}).waitFor()
   await page.getByRole('button',{name:'管理控制台',exact:true}).click()
-  await page.getByRole('navigation',{name:'管理导航'}).getByRole('link',{name:'词汇规则'}).click()
-  await page.getByRole('button',{name:/素材\/热梗/}).click()
-  await page.getByPlaceholder('添加词（支持空格/逗号分隔多个）').fill('验收热梗')
-  await page.getByTitle('添加',{exact:true}).click()
+  await page.getByRole('navigation',{name:'管理导航'}).getByRole('link',{name:'词汇管理'}).click()
+  await page.getByRole('button',{name:'双库停用'}).click()
+  await page.getByLabel('添加规则词').fill('验收热梗')
+  await page.getByText('添加到当前组',{exact:true}).click()
   const beforeSave=dashboardReads
-  await page.getByRole('button',{name:'保存规则',exact:true}).click()
-  await page.getByText('素材/热梗黑名单已立即生效',{exact:true}).waitFor()
+  await page.getByRole('button',{name:/保存双库停用/}).click()
+  await page.getByRole('button',{name:'确认保存本场景'}).click()
+  await page.getByText(/双库停用已保存/).waitFor()
   await page.getByRole('link',{name:'返回主站'}).click()
   await page.waitForFunction(() => location.pathname === '/')
-  assert.deepEqual(savePayload,{categories:{'人工屏蔽':['验收热梗']}})
+  assert.deepEqual(savePayload,{name:'meme_stopwords',version:1,value:{categories:{'人工屏蔽':['验收热梗']}}})
   await page.getByRole('navigation',{name:'主导航'}).getByRole('link',{name:'热梗',exact:true}).click()
   await page.getByText('暂无热梗数据',{exact:true}).waitFor()
   assert.equal(await page.getByRole('heading',{name:'验收热梗',exact:true}).count(),0)
