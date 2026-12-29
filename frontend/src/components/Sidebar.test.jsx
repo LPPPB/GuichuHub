@@ -26,6 +26,27 @@ function Harness(props) {
 
 afterEach(() => { document.body.style.overflow = ''; vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
+it('keeps one highlight in scroll coordinates and targets a closed group heading', async () => {
+  const user = userEvent.setup()
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200)
+  render(<Harness />)
+  const nav = screen.getByRole('navigation', { name: '主导航' })
+  const link = within(nav).getByRole('link', { name: '热梗' })
+  const heading = within(nav).getByRole('button', { name: '内容趋势' })
+  nav.scrollTop = 40
+  nav.getBoundingClientRect = () => ({ top: 100, left: 16 })
+  link.getBoundingClientRect = () => ({ top: 235, left: 40, height: 36 })
+  heading.getBoundingClientRect = () => ({ top: 144, left: 28, height: 40 })
+  await user.click(link)
+  expect(nav.style.getPropertyValue('--selection-y')).toBe('175px')
+  expect(nav.style.getPropertyValue('--selection-x')).toBe('24px')
+  await user.click(heading)
+  expect(nav.style.getPropertyValue('--selection-y')).toBe('84px')
+  expect(nav.style.getPropertyValue('--selection-height')).toBe('40px')
+  await user.click(heading)
+  expect(nav.style.getPropertyValue('--selection-y')).toBe('175px')
+})
+
 it('closes the mobile drawer and releases the page when its brand returns home',async()=>{
   const user=userEvent.setup()
   render(<Harness />)

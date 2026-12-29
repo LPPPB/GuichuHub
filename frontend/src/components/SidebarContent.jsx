@@ -1,8 +1,44 @@
 import PublicLink from '../routing/PublicLink'
-import { useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { RefreshCw, Star, Clock, Sun, Moon, ChevronDown, Code2, ShieldCheck } from 'lucide-react'
 
-// Original sidebar presentation from a7bd796, shared by the desktop island and mobile drawer.
+const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
+
+// Position one highlight in the scroll container, outside clipping submenus.
+function useSelectionFrame(activeTab, collapsed, expandedGroups, tabGroups, isAdmin) {
+  const ref = useRef(null)
+  useBrowserLayoutEffect(() => {
+    const nav = ref.current
+    const current = nav.querySelector('[aria-current="page"]')
+    const closedGroup = current?.closest('[aria-hidden="true"]')
+    const target = closedGroup ? closedGroup.previousElementSibling : current
+    const measure = () => {
+      if (!target?.offsetWidth) {
+        nav.removeAttribute('data-selection')
+        return
+      }
+      const bounds = nav.getBoundingClientRect()
+      const rect = target.getBoundingClientRect()
+      nav.style.setProperty('--selection-y', (rect.top - bounds.top + nav.scrollTop) + 'px')
+      nav.style.setProperty('--selection-x', (rect.left - bounds.left) + 'px')
+      nav.style.setProperty('--selection-height', rect.height + 'px')
+      nav.style.setProperty('--selection-radius', getComputedStyle(target).borderRadius)
+      nav.setAttribute('data-selection', '')
+    }
+    measure()
+    if (!target || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(nav)
+    for (const group of nav.children) observer.observe(group)
+    nav.addEventListener('transitionend', measure)
+    return () => {
+      observer.disconnect()
+      nav.removeEventListener('transitionend', measure)
+    }
+  }, [activeTab, collapsed, expandedGroups, tabGroups, isAdmin])
+  return ref
+}
+
 export default function SidebarContent({
   tabGroups = [], devTab, activeTab, onTabChange, collapsed = false, drawer = false, label,
   onRefresh, loading, crawling, lastUpdated, isLive, liveExpired,
@@ -15,6 +51,7 @@ export default function SidebarContent({
     return m
   }, [])
   const [expandedGroups, setExpandedGroups] = useState(initialExpanded)
+  const navigation = useSelectionFrame(activeTab, collapsed, expandedGroups, tabGroups, isAdmin)
   const toggleGroup = (gid) => setExpandedGroups(s => ({ ...s, [gid]: !s[gid] }))
 
   const BrandHeader = () => (
@@ -295,7 +332,7 @@ export default function SidebarContent({
   return <>
     <div className={drawer ? 'overflow-hidden px-5 pt-6 pb-4' : 'overflow-hidden px-4 pt-5 pb-3'}>{BrandHeader()}</div>
     <div className={drawer ? 'px-5 pb-3' : 'px-4 pb-3'}>{StatusLine()}</div>
-    <nav id={drawer ? undefined : 'site-desktop-navigation'} aria-label={label}
+    <nav ref={navigation} id={drawer ? undefined : 'site-desktop-navigation'} aria-label={label}
       className={drawer ? 'flex-1 min-h-0 overflow-y-auto px-3.5 py-1 space-y-1' : 'flex-1 min-h-0 overflow-y-auto px-3 py-1 space-y-1 kb-scroll-slim'}>
       {tabGroups.map(group => <div key={group.id}>{NavGroup({group})}</div>)}
       <div className="mt-2">{DevEntry()}</div>

@@ -12,6 +12,17 @@ export default function Sidebar(props) {
   const { tabGroups = [], activeTab, onTabChange, isLive, liveExpired, onAdminLogin } = props
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
+  // The compact menu replaces the labels, so let them fade before unmounting.
+  const [closing, setClosing] = useState(false)
+  useEffect(() => {
+    if (!closing) return
+    const timer = setTimeout(() => setClosing(false), 150)
+    return () => clearTimeout(timer)
+  }, [closing])
+  const toggleSidebar = () => {
+    setClosing(!collapsed && !!window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches)
+    setCollapsed(value => !value)
+  }
   const headerRef = useRef(null)
   const menuRef = useRef(null)
   const drawerRef = useRef(null)
@@ -93,12 +104,12 @@ export default function Sidebar(props) {
       </nav>
     </header>
     <aside className={`site-sidebar${collapsed ? ' site-sidebar--collapsed' : ''}`} aria-label="桌面侧边栏">
-      <button type="button" className="site-sidebar__collapse" onClick={() => setCollapsed(value => !value)}
+      <button type="button" className="site-sidebar__collapse" onClick={toggleSidebar}
         aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'} title={collapsed ? '展开侧边栏' : '收起侧边栏'}
         aria-expanded={!collapsed} aria-controls="site-desktop-navigation">
         {collapsed ? <PanelLeftOpen size={17} aria-hidden="true" /> : <PanelLeftClose size={17} aria-hidden="true" />}
       </button>
-      <SidebarContent {...actions} tabGroups={tabGroups} collapsed={collapsed} label="主导航" onTabChange={navigate} onLogoClick={registerBrandClick} />
+      <SidebarContent {...actions} tabGroups={tabGroups} collapsed={collapsed && !closing} label="主导航" onTabChange={navigate} onLogoClick={registerBrandClick} />
     </aside>
     {mobileOpen && createPortal(<div className="site-drawer-layer">
       <button type="button" className="site-drawer-backdrop" tabIndex={-1} aria-label="关闭导航遮罩" onClick={() => setMobileOpen(false)} />
