@@ -1,0 +1,58 @@
+name: Verify Tailwind themes
+on:
+  push:
+    branches: [codex/tailwind-v4-preview]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 4
+          persist-credentials: false
+      - name: Verify remote commit metadata for local checkout
+        run: |
+          for revision in HEAD^^ HEAD^; do
+            echo "COMMIT_RAW $(git cat-file commit "$revision" | base64 -w0)"
+          done
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright-core install chromium
+      - name: Verify computed light and dark styles
+        run: |
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright-core'
+          import {readdirSync} from 'node:fs'
+          import assert from 'node:assert/strict'
+          const browser=await chromium.launch()
+          const page=await browser.newPage()
+          await page.setContent('<div class="kb-card"><span class="text-haze-400">Text</span><b class="text-bili-default">Brand</b><i class="bg-void-800/60"></i></div>')
+          for (const file of readdirSync('dist/assets').filter(x=>x.endsWith('.css'))) await page.addStyleTag({path:'dist/assets/'+file})
+          for(const dark of [false,true]){
+            await page.evaluate(d=>document.documentElement.classList.toggle('dark',d),dark)
+            await page.waitForTimeout(600)
+            const values=await page.evaluate(()=>{
+              const style=q=>getComputedStyle(document.querySelector(q))
+              const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number)
+              const lum=s=>rgb(s).map(n=>n/255).reduce((sum,n,i)=>sum+[.2126,.7152,.0722][i]*(n<=.04045?n/12.92:((n+.055)/1.055)**2.4),0)
+              const a=lum(style('span').color), b=lum(style('div').backgroundColor)
+              const ctx=document.createElement('canvas').getContext('2d')
+              ctx.fillStyle=style('i').backgroundColor
+              ctx.fillRect(0,0,1,1)
+              return {brand:style('b').color,contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),alpha:ctx.getImageData(0,0,1,1).data[3],shadow:style('div').boxShadow!=='none'}
+            })
+            console.log('THEME_CHECK',dark,JSON.stringify(values))
+            assert.equal(values.brand,dark?'rgb(0, 161, 219)':'rgb(0, 174, 236)')
+            assert.ok(values.contrast>=4.5 && Math.abs(values.alpha-153)<=1 && values.shadow)
+          }
+          await browser.close()
+          JS
