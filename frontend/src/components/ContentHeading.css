@@ -22,9 +22,28 @@ html.dark .kb-content-heading { --heading-secondary: #bbb6ae; --heading-link: #6
 .kb-content-heading__note { flex-basis: 100%; margin-top: 8px; color: var(--heading-secondary); font-size: 13px; line-height: 21px; }
 .kb-content-heading__note--star { display: flex; align-items: baseline; gap: 6px; }
 .kb-content-heading__note--star > :first-child { color: #a77536; }
-.kb-content-heading-divider { padding-top: 24px; }
-/* The accessible home title must not add space above the first visible section. */
-.kb-page-content > .sr-only + * { margin-top: 0; }
+/* Public page spacing: only visible siblings start a new section. */
+.kb-page-content {
+  --section-gap: 20px;
+  --heading-gap: 16px;
+  --source-gap: 12px;
+}
+@media (min-width: 768px) {
+  .kb-page-content {
+    --section-gap: 24px;
+    --heading-gap: 20px;
+    --source-gap: 16px;
+  }
+}
+.kb-sections > :where(:not(.sr-only, [hidden])) + * { margin-top: var(--section-gap); }
+.kb-sections > .kb-content-heading--h1 + * { margin-top: var(--heading-gap); }
+.kb-sections > .kb-content-heading--h1 + .ranking-source { margin-top: 8px; }
+.kb-sections > .ranking-source + * { margin-top: var(--source-gap); }
+/* The dashboard action already reserves a 44px touch target. */
+.kb-page-content .kb-content-heading--h2:has(+ .ranking-source) { margin-bottom: 8px; }
+.dashboard-ranking .kb-content-heading--h2:has(+ .ranking-source) { margin-bottom: 4px; }
+.kb-page-content .ranking-source { margin-bottom: 12px; }
+.kb-page-content .kb-content-heading--h2 .kb-content-heading__description { margin-top: 0; }
 :is(h2,h3,h4,h5,h6).kb-heading-compact { font-size: 16px; line-height: 24px; font-weight: 600; }
 :is(h2,h3).kb-heading-panel { font-size: 20px; line-height: 28px; font-weight: 700; }
 .kb-heading-caption { color: rgb(var(--haze-300)); font-size: 13px; line-height: 21px; }

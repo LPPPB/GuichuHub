@@ -7,7 +7,7 @@ export default function RankingSource({meta}) {
     meta?.source==='legacy_custom'?'旧版自定义规则':'来源未知 · 旧规则数据'
   const fetched=formatVideoPublishTime(meta?.fetched_at)
   const failed=meta?.last_attempt && meta.last_attempt.outcome!=='success'
-  return <p className="text-xs text-haze-400 leading-relaxed mb-3" aria-label="榜单来源">
+  return <p className="ranking-source text-xs text-haze-400 leading-relaxed" aria-label="榜单来源">
     <span>{source}</span>
     {fetched && <span> · 抓取于 {fetched.text}（北京时间）</span>}
     {meta?.status==='unavailable' && <span> · {official?'暂无官方榜数据':'暂无潜力榜数据'}</span>}

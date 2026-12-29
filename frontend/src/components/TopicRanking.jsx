@@ -85,7 +85,7 @@ export default function TopicRanking({topics, error}) {
   const pos = count ? index % count : 0
   const link = t => '/rankings/topics/' + encodeURIComponent(t.id)
   return <section>
-    <h1 className="mb-5 text-2xl font-bold" data-back-to-top-target={count <= 1 ? '' : undefined} tabIndex={count <= 1 ? -1 : undefined}>专题榜</h1>
+    <h1 className="mb-4 md:mb-5 text-2xl font-bold" data-back-to-top-target={count <= 1 ? '' : undefined} tabIndex={count <= 1 ? -1 : undefined}>专题榜</h1>
     {count ? <>
       <a href={link(topics[pos])} onTouchStart={e=>setTouchStart(e.touches[0].clientX)}
          onTouchEnd={e=>{

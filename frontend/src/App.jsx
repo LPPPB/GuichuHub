@@ -335,7 +335,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
       <main ref={mainRef} className="flex-1 min-w-0 relative z-10 flex flex-col">
         {notice && <div role="status" className="sticky top-4 z-30 mx-auto mt-4 rounded-xl border border-white/10 bg-void-900 px-4 py-3 text-sm text-haze-50">{notice}</div>}
         {activeTab === 'not-found' && <div className="p-8"><ContentHeading title="页面不存在" icon={<Search />} action={<PublicLink tabId="dashboard" onNavigate={setActiveTab}>返回首页</PublicLink>} /></div>}
-          <div className="kb-page-content w-full max-w-[1400px] mx-auto px-4 md:px-8 py-6 md:py-10 space-y-10 animate-stagger-in">
+          <div className="kb-page-content w-full max-w-[1400px] mx-auto px-4 md:px-8 py-4 md:py-6 kb-sections animate-stagger-in">
             {activeTab === 'dashboard' && <h1 className="sr-only">GuichuHub · B站鬼畜创作灵感看板</h1>}
 
             {breakerTrend.length > 0 && (
@@ -358,8 +358,8 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
 
             {/* ═══════════ 总览 ═══════════ */}
             {!loading && activeTab === 'dashboard' && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8" role="region" aria-label="总览" data-back-to-top-target tabIndex={-1}>
-                <div className="lg:col-span-8 space-y-10">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-6 gap-y-5 md:gap-y-6 lg:gap-x-8" role="region" aria-label="总览" data-back-to-top-target tabIndex={-1}>
+                <div className="lg:col-span-8 kb-sections">
                   <Suspense fallback={<LazyFallback />}><BurstingVideos /></Suspense>
 
                   <DashboardRanking meta={data.kichu_rank_meta} videos={data.kichu_rank || []} formatNumber={formatNumber}
@@ -413,7 +413,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
                   </Section>
                 </div>
 
-                <div className="lg:col-span-4 space-y-8">
+                <div className="lg:col-span-4 kb-sections">
                   <Section title="专题榜" icon={<Layers size={20} className="text-primary-500" />}>
                     <PublicLink tabId="topics" onNavigate={setActiveTab} className="block">
                       {topicList.topics?.[0] ? <TopicArt topic={topicList.topics[0]} compact /> :
@@ -512,8 +512,8 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
               <>
                 <ContentHeading backToTopTarget title="鬼畜素材发掘" icon={<DiscoveryHeadingIcon />}
                                 description="从鬼畜作品中寻找常用标签和创作线索。" />
-                <div className="space-y-10">
-                  <section className="kb-content-heading-divider" aria-labelledby="tag-heat-title">
+                <div className="kb-sections">
+                  <section aria-labelledby="tag-heat-title">
                     <ContentHeading as="h2" id="tag-heat-title" title="鬼畜标签热度" icon={<TagHeadingIcon />}
                                     description="按近 7 天投稿且使用该标签的作品数排序。"
                                     note="星标表示该标签的平均播放量高于各标签平均播放量的中位数。" />
@@ -558,7 +558,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
                     </div>
                   </section>
 
-                  <Section title="鬼畜素材相关视频" icon={<Video />} divided
+                  <Section title="鬼畜素材相关视频" icon={<Video />}
                            total={data.material_candidates?.length}
                            desc="从音乐区/搞笑区挖掘有潜力被二创成鬼畜的热门素材。按素材热度 × 传播性 × 新鲜度评分；不设播放上限、不用同接补正，时效窗口 60 天。">
                     <div className="space-y-3">
@@ -575,7 +575,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
 
             {/* ═══════════ 弹幕 & 评论 ═══════════ */}
             {!loading && activeTab === 'danmaku' && (
-              <div className="space-y-10 max-w-6xl">
+              <div className="kb-sections max-w-6xl">
                 <ContentHeading backToTopTarget title="弹幕 & 评论" icon={<MessageCircle />}
                                 description="查看升温热词、弹幕词云和精选评论。" />
                 <Section title="弹幕热词升温榜" icon={<TrendingUp size={20} className="text-neon-rose" />}
@@ -651,9 +651,9 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
   )
 }
 
-function Section({ title, icon, subtitle, desc, total, more, moreTab, moreText, divided, children }) {
+function Section({ title, icon, subtitle, desc, total, more, moreTab, moreText, children }) {
   return (
-    <section className={divided ? 'kb-content-heading-divider' : undefined}>
+    <section>
       <ContentHeading as="h2" title={title} icon={icon} description={desc || subtitle}
                       detail={desc && subtitle}
                       meta={total != null && <span className="kb-chip kb-chip--ghost">共 {total} 条</span>}

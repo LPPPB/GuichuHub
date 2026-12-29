@@ -1004,7 +1004,7 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
 
       {/* ============ Analysis view ============ */}
       {data && view === 'analysis' && (
-        <div className="space-y-6">
+        <div className="space-y-5 md:space-y-6">
           {/* 1. Summary cards — Size Morph（左上锚点向右下扩展宽高，参考子康兄 Size Morph 概念稿）
                * 收起态：紧凑指标卡 + 迷你趋势
                * 展开态：主数值保持左上锚点放大突出；向右下生长的空间里出现 ECharts 趋势大图 + 细分表现辅助面板

@@ -57,6 +57,19 @@ try {
     await page.goto('https://layout.test/')
     await page.getByRole('heading', { name: '鬼畜区排行榜', exact: true }).waitFor()
     await page.getByText('哔哩哔哩官方榜',{exact:true}).waitFor()
+    const home = await page.locator('.dashboard-ranking').evaluate(section => {
+      const grid = section.closest('[aria-label="总览"]')
+      return {
+        top: getComputedStyle(grid.parentElement).paddingTop,
+        extra: getComputedStyle(grid).marginTop,
+        next: getComputedStyle(section.nextElementSibling).marginTop,
+        action: section.querySelector('.kb-heading-link').offsetHeight,
+      }
+    })
+    assert.equal(home.top, width < 768 ? '16px' : '24px')
+    assert.equal(home.extra, '0px', 'Hidden heading must not push down the overview')
+    assert.equal(home.next, width < 768 ? '20px' : '24px')
+    assert.ok(home.action >= 44)
     assert.equal(await page.getByRole('img', { name: '视频数据雷达图' }).count(), 0)
     for (const name of ['鬼畜区排行榜', '鬼畜潜力视频']) {
       await page.goto('https://layout.test/')
@@ -80,6 +93,14 @@ try {
           Number.isFinite(animation.effect.getComputedTiming().iterations)
         ).map(animation => animation.finished.catch(() => {})))
       })
+      const gaps = await page.locator('.kb-page-content > .ranking-source').evaluate(source => {
+        const rect = source.getBoundingClientRect()
+        return [
+          rect.top - source.previousElementSibling.getBoundingClientRect().bottom,
+          source.nextElementSibling.getBoundingClientRect().top - rect.bottom,
+        ].map(Math.round)
+      })
+      assert.deepEqual(gaps, [8, width < 768 ? 12 : 16], name + ' source spacing at ' + width)
       const sizes = await card.evaluate(el => {
         const content = el.parentElement.parentElement
         const contentRect = content.getBoundingClientRect()
