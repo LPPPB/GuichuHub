@@ -85,6 +85,10 @@ export default function SidebarContent({
               ? 'bg-bili-default/10 text-bili-default shadow-[inset_0_0_0_1px_rgba(0,174,236,0.18)]'
               : 'text-haze-300 hover:bg-white/5 hover:text-haze-50')
           }>
+          {isActive && (
+            <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 invisible
+                             bg-gradient-to-b from-bili-default to-bili-dark" />
+          )}
           <Icon aria-hidden="true" size={18} className={isActive ? 'text-bili-default' : 'text-haze-400 group-hover:text-haze-100'} />
         </PublicLink>
       )
@@ -102,6 +106,10 @@ export default function SidebarContent({
               ? 'bg-bili-default/10 text-bili-default shadow-[inset_0_0_0_1px_rgba(0,174,236,0.18)]'
               : 'text-haze-300 hover:bg-white/5 hover:text-haze-50')
           }>
+          {isActive && (
+            <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 invisible
+                             bg-gradient-to-b from-bili-default to-bili-dark" />
+          )}
           <group.icon aria-hidden="true" size={17}
             className={'shrink-0 transition-colors ' +
               (isActive ? 'text-bili-default' : 'text-haze-400 group-hover:text-haze-100')} />
@@ -150,6 +158,10 @@ export default function SidebarContent({
                       ? 'bg-bili-default/10 text-bili-default shadow-[inset_0_0_0_1px_rgba(0,174,236,0.18)]'
                       : 'text-haze-300 hover:bg-white/5 hover:text-haze-50')
                   }>
+                  {isActive && (
+                    <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-4 invisible
+                                     bg-gradient-to-b from-bili-default to-bili-dark" />
+                  )}
                   <tab.icon aria-hidden="true" size={15} className={
                     'shrink-0 ' +
                     (isActive ? 'text-bili-default' : 'text-haze-400 group-hover:text-haze-100')
@@ -200,6 +212,10 @@ export default function SidebarContent({
             ? 'bg-bili-default/10 text-bili-default shadow-[inset_0_0_0_1px_rgba(0,174,236,0.18)]'
             : 'text-haze-300 hover:bg-white/5 hover:text-haze-50')
         }>
+        {isActive && (
+          <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 invisible
+                           bg-gradient-to-b from-bili-default to-bili-dark" />
+        )}
         <Code2 aria-hidden="true" size={17} className={isActive ? 'text-bili-default' : 'text-haze-400'} />
         <span className="truncate">{devTab.label}</span>
       </button>
