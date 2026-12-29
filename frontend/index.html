@@ -32,15 +32,11 @@
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap"
     />
     <script>
-      // 防止主题闪烁：在 CSS 应用前根据 localStorage 设置 dark 类
       (function () {
-        try {
-          var saved = localStorage.getItem('kb-theme')
-          var dark = saved ? saved === 'dark' : !window.matchMedia('(prefers-color-scheme: light)').matches
-          var root = document.documentElement
-          if (dark) root.classList.add('dark')
-          else root.classList.remove('dark')
-        } catch (e) { document.documentElement.classList.add('dark') }
+        var saved
+        try { saved = localStorage.getItem('kb-theme') } catch (e) {}
+        var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.classList.toggle('dark', !!dark)
       })()
     </script>
   </head>

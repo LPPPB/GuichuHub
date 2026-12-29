@@ -1,3 +1,4 @@
+import { useTheme } from '../useTheme'
 // <!-- Lucian UX/UI Prompt #417 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#417 -->
 import {ChevronLeft, Activity, ArrowLeft, LineChart, ClipboardCheck, FlaskConical, KeyRound, Layers, LayoutDashboard, Menu, Moon, ShieldCheck, Sun, Tags} from 'lucide-react'
 import ContentHeading from './ContentHeading'
@@ -53,8 +54,7 @@ export default function DevConsole() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [path,setPath]=useState(location.pathname+location.search)
   const [models,setModels] = useState(null)
-  const [theme, setTheme] = useState(() => localStorage.getItem('kb-theme') ||
-    (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
+  const [theme, toggleTheme] = useTheme()
   const slug = path.split('?')[0].replace(/^\/admin\/?/, '').replace(/\/$/, '')
   const page = pages.find(([, id]) => id === slug)
   const [visited, setVisited] = useState([])
@@ -74,10 +74,6 @@ export default function DevConsole() {
     return () => { active = false; window.removeEventListener('popstate', onPop) }
   }, [])
   useEffect(() => { document.title = title + ' · GuichuHub 管理控制台' }, [title])
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark')
-    localStorage.setItem('kb-theme', theme)
-  }, [theme])
 
   useLayoutEffect(() => {
     const nav = navigation.current
@@ -154,7 +150,7 @@ export default function DevConsole() {
       </section>)}
     </nav>
     <div className="admin-sidebar-actions">
-      <button type="button" className="admin-nav-link u417-it" title="切换主题" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+      <button type="button" className="admin-nav-link u417-it" title="切换主题" onClick={toggleTheme}>
         <ThemeIcon size={18} aria-hidden="true" /><span className="u417-lb">切换主题</span></button>
       <a className="admin-nav-link u417-it" title="返回主站" href={returnPath()}><ArrowLeft size={18} aria-hidden="true" /><span className="u417-lb">返回主站</span></a>
     </div></aside>

@@ -1,3 +1,4 @@
+import { useTheme } from './useTheme'
 import RankingSource from './components/RankingSource'
 import MemeBoard from './components/MemeBoard'
 import { useState, useEffect, useRef, lazy, Suspense, startTransition } from 'react'
@@ -58,7 +59,6 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
   const maxHeat = Math.max(...(data.hot_memes || []).map((m) => Number(m.heat) || 0), 1)
   const [loading, setLoading] = useState(!initialData)
   const hasPublicData = useRef(Boolean(initialData))
-  const [preferencesReady, setPreferencesReady] = useState(!initialData)
   const [favorites, setFavorites] = useState([])
   const [showFavorites, setShowFavorites] = useState(false)
   // 顶部轻提示（如「需要管理员权限」）；3 秒自动消失
@@ -78,12 +78,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
   const [isLive, setIsLive] = useState(false)
   const [liveExpired, setLiveExpired] = useState(false)
   const liveExpiryTimer = useRef(null)
-  const [theme, setTheme] = useState(() => {
-    if (initialData || typeof window === 'undefined') return 'dark'
-    const saved = localStorage.getItem('kb-theme')
-    if (saved === 'light' || saved === 'dark') return saved
-    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
-  })
+  const [theme, toggleTheme] = useTheme(Boolean(initialData))
 
   const favKeyOf = (type, item) => {
     if (type === 'video') return `video:${item.bvid}`
@@ -118,26 +113,6 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
     window.addEventListener('kichu:word-rules-changed', refreshRules)
     return () => window.removeEventListener('kichu:word-rules-changed', refreshRules)
   }, [])
-
-  useEffect(() => {
-    if (!initialData) return
-    const saved = localStorage.getItem('kb-theme')
-    // Startup effects can finish before public lazy chunks hydrate. Keep the
-    // server content in place until those boundaries can accept the update.
-    startTransition(() => {
-      setTheme(saved === 'light' || saved === 'dark' ? saved : window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
-      setPreferencesReady(true)
-    })
-  }, [])
-
-  useEffect(() => {
-    if (!preferencesReady) return
-    const root = document.documentElement
-    if (theme === 'dark') root.classList.add('dark')
-    else root.classList.remove('dark')
-    localStorage.setItem('kb-theme', theme)
-  }, [theme, preferencesReady])
-  const toggleTheme = () => setTheme(t => t === 'dark' ? 'light' : 'dark')
 
   useEffect(() => {
     let timer; let stopped = false; let inFlight = false
