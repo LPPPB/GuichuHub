@@ -227,7 +227,7 @@ describe('[UI Regression] 鬼畜区排行榜 序号徽章', () => {
     expect(baseDef.includes('border-radius:'), 'kb-rank 基础类必须提供统一 border-radius').toBe(true)
     expect(baseDef.includes('inline-flex') || baseDef.includes('display:'), 'kb-rank 基础类必须是 inline-flex 以便居中对齐').toBe(true)
     // 所有 --n / --1 / --2 / --3 变体不得再定义 width/height（防止各自为政导致尺寸不一致）
-    ;['.kb-rank--1 {', '.kb-rank--2 {', '.kb-rank--3 {', '.kb-rank--n {'].forEach((sel) => {
+    ;['.kb-rank--1', '.kb-rank--2', '.kb-rank--3', '.kb-rank--n'].forEach((sel) => {
       const s = indexCss.indexOf(sel)
       expect(s, `找不到变体规则 ${sel}`).toBeGreaterThan(-1)
       const e = indexCss.indexOf('}', s)
@@ -237,6 +237,14 @@ describe('[UI Regression] 鬼畜区排行榜 序号徽章', () => {
         `变体规则 ${sel} 不应再定义 width/height，否则与基础类尺寸不一致、出现"123 无底色 456 有"的分裂观感。\n当前内容：\n${block}`,
       ).toBe(false)
     })
+  })
+  it('前三名共享品牌粉，所有排名标签无描边和光晕', () => {
+    const ranks = indexCss.slice(indexCss.indexOf('.kb-rank {'), indexCss.indexOf('/* ═══ 按钮 ═══ */'))
+    const top = ranks.match(/\.kb-rank--1,\s*\.kb-rank--2,\s*\.kb-rank--3\s*\{([^}]+)\}/)?.[1]
+    expect(top).toContain('var(--bili-pink)')
+    expect(top).toContain('var(--rank-top-text)')
+    expect(ranks).not.toMatch(/(?:border(?:-color|-width)?|box-shadow|outline):\s*(?!\s*0;|\s*none;)\S/)
+    expect(ranks).not.toContain('--neon-amber')
   })
 })
 
