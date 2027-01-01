@@ -415,8 +415,8 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
                            moreText="查看全部" more={() => setActiveTab('videos')} moreTab="videos"
                            desc="综合播放、互动质量、发布时间和在看人数，发现有爆发潜力的作品。">
                     <RankingSource meta={data.potential_meta} />
-                    <PotentialReport />
                     <div className="space-y-3">
+                      <PotentialReport />
                       {data.hot_videos?.slice(0, 4).map((v, i) => (
                         <VideoCard key={v.bvid || i} video={v} index={i} trendColor={trendColor} formatNumber={formatNumber}
                                    onFavorite={() => handleAddFavorite('video', v)} isFavorited={isFav('video', v)} staggerDelay={d(i)} />

@@ -1,0 +1,50 @@
+.potential-summary { container: report / inline-size; margin-block: 12px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.potential-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.potential-grid > div {
+  background: rgb(var(--void-800));
+  border-radius: 15px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+.potential-grid strong { font-size: clamp(17px, 4cqi, 23px); font-weight: 600; letter-spacing: -.03em; line-height: 1.2; }
+.potential-grid .potential-hit {
+  grid-row: span 2;
+  align-items: flex-start;
+  justify-content: space-between;
+  background: repeating-linear-gradient(45deg, transparent 0 7px, #5481ad22 7px 8px) top right / 42% 40% no-repeat, #dff2ff;
+  color: #102d49;
+  padding: clamp(13px, 3cqi, 22px);
+}
+.potential-hit span { background: #dff2ff; font-weight: 600; }
+.potential-hit strong { font-size: clamp(23px, 6cqi, 42px); }
+.potential-hit button {
+  display: flex; align-items: center; gap: 5px; background: #123958; color: white;
+  border-radius: 22px; padding: 8px 12px; font-weight: 500;
+}
+.potential-hit button:hover { background: #075985; }
+.potential-grid .potential-tracking { grid-column: span 2; flex-direction: row; align-items: center; justify-content: space-between; }
+.potential-tracking strong { display: block; margin-top: 4px; }
+.potential-meter { display: flex; width: 44%; gap: 3%; }
+.potential-meter i { flex: 1; height: 24px; background: currentColor; opacity: .14; border-radius: 4px; }
+.potential-meter [data-filled=true] { background: #159ad5; opacity: 1; }
+.potential-summary > p { margin-top: 6px; opacity: .78; font-size: 11px; }
+.potential-panel { margin: auto; width: min(94vw, 590px); padding: 20px; border-radius: 18px; color: inherit; background: rgb(var(--void-900)); line-height: 1.75; }
+.potential-panel > * + * { margin-top: 14px; }
+.potential-panel::backdrop { background: #08122288; }
+@container report (max-width: 400px) {
+  .potential-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .potential-grid > div { padding: 10px; }
+  .potential-grid .potential-hit { grid-column: span 2; display: grid; grid-template-columns: 1fr auto; }
+  .potential-hit button { grid-column: 2; grid-row: 1 / 3; align-self: center; padding: 8px; }
+  .potential-grid .potential-tracking { grid-column: span 1; flex-direction: column; align-items: start; }
+  .potential-meter { width: 100%; }
+  .potential-meter i { height: 5px; }
+  .potential-grid > div:last-child { grid-column: span 2; flex-direction: row; justify-content: space-between; align-items: center; }
+}

@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowUpRight, X } from 'lucide-react'
+import './PotentialReport.css'
 import { api } from '../utils/api'
 
 const pct = value => (value * 100).toFixed(1) + '%'
@@ -28,29 +30,60 @@ function Metrics({ data }) {
   </>
 }
 
+const compact = n => Number((n * 100).toFixed(1)) + '%'
+
 export default function PotentialReport() {
-  const [open, setOpen] = useState(false)
+  const panel = useRef(null)
+  const [attempt, retry] = useState(0)
   const [result, setResult] = useState(null)
   useEffect(() => {
-    if (!open) return
     let active = true
-    api.publicPotentialReport().then(response => {
-      if (active) setResult(response)
-    }).catch(() => {
-      if (active) setResult({ success: false })
-    })
+    async function load() {
+      try {
+        const response = await api.publicPotentialReport()
+        if (active) setResult(response)
+      } catch {
+        if (active) setResult({ success: false })
+      }
+    }
+    load()
     return () => { active = false }
-  }, [open])
+  }, [attempt])
 
-  return <details className="my-3 rounded-xl border border-current/10 text-xs leading-relaxed"
-    onToggle={event => {
-      setOpen(event.currentTarget.open)
-      if (!event.currentTarget.open) setResult(null)
-    }}>
-    <summary className="cursor-pointer px-3 py-2 font-medium">评分回测报告 · 48 小时</summary>
-    <div className="space-y-3 px-3 pb-3" aria-live="polite">
-      {!result ? '正在读取回测…' : !result.success ? '报告加载失败，请收起后重试。' :
-        result.data ? <Metrics data={result.data} /> : '近七天内暂无通过核对的回测报告。'}
+  if (!result) return <p className="py-2 text-xs" role="status">正在读取回测…</p>
+  if (!result.success) return <p className="py-2 text-xs">回测加载失败。
+    <button className="underline" onClick={() => { setResult(null); retry(attempt + 1) }}>重试</button>
+  </p>
+  if (!result.data?.total) return <p className="py-2 text-xs">近七天内暂无通过核对的回测报告。</p>
+
+  const { slot, total, valid, top_valid, growth_bounds: bounds, random } = result.data
+  const seats = Math.min(10, total)
+  const hit = !bounds ? '—' : bounds[0] === bounds[1] ? compact(bounds[0]) : bounds.map(compact).join('–')
+  return <section className="potential-summary" aria-label="评分回测摘要">
+    <div className="potential-grid">
+      <div className="potential-hit">
+        <span>48 小时 · 前十命中{valid < total ? '范围' : '率'}</span>
+        <strong>{hit}</strong>
+        <button onClick={() => panel.current.showModal()} aria-haspopup="dialog">
+          查看回测面板 <ArrowUpRight size={15} />
+        </button>
+      </div>
+      <div className="potential-tracking">
+        <div>前十有效追踪<strong>{top_valid} / {seats}</strong></div>
+        <div className="potential-meter" aria-hidden="true">
+          {Array.from({ length: seats }, (_, i) => <i key={i} data-filled={i < top_valid} />)}
+        </div>
+      </div>
+      <div>全池覆盖<strong>{compact(valid / total)}</strong></div>
+      <div>随机基准<strong>{random == null ? '—' : compact(random)}</strong></div>
     </div>
-  </details>
+    <p>V1 · {when(slot)} 北京时间 · 有效追踪 {valid}/{total} 条</p>
+    <dialog ref={panel} aria-label="公开回测面板" className="potential-panel">
+      <header className="flex items-center justify-between">
+        <h3 className="text-base font-semibold">评分回测 · 48 小时</h3>
+        <button aria-label="关闭回测面板" className="p-2" onClick={() => panel.current.close()}><X size={18}/></button>
+      </header>
+      <Metrics data={result.data} />
+    </dialog>
+  </section>
 }
