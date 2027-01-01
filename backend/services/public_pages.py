@@ -41,7 +41,10 @@ def _video(value):
     title = _text(value.get('title'), 500)
     if not title:
         return None
-    row = {'bvid': value['bvid'], 'title': title, 'cover': _image(value.get('cover'))}
+    cover = value.get('cover')
+    if isinstance(cover, str) and cover.startswith('http://'):
+        cover = 'https://' + cover.removeprefix('http://')
+    row = {'bvid': value['bvid'], 'title': title, 'cover': _image(cover)}
     for key in ('author', 'tname', 'trend_label', 'potential_reason', 'material_reason', 'up_name'):
         row[key] = _text(value.get(key))
     row['description'] = _text(value.get('description'), 4000)
