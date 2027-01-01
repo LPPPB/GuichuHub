@@ -122,6 +122,45 @@ def test_rejects_oversized_export_instead_of_returning_truncated_json():
     with pytest.raises(ValueError, match='byte limit'):
         build_public_sections(data, None)
 
+def test_public_rankings_follow_persisted_collection_policy_before_observations(monkeypatch):
+    monkeypatch.setenv('COLLECTION_RULES_MODE', 'official')
+    data = source()
+    data.update(official_kichu_snapshot={
+        'source': 'bilibili_official_ranking_v2', 'rid': 1007, 'type': 'all',
+        'items': [dict(VIDEO, title='官方', official_rank=7)] * 25,
+        'fetched_at': 1700000000, 'internal': 'private-meta'},
+        official_kichu_attempt={'outcome': 'failed', 'detail': 'private-attempt'},
+        potential_v2_snapshot={'items': [dict(VIDEO, title='潜力')] * 35,
+            'meta': {'outcome': 'success', 'rules_version': 'strict-real-stats-v1', 'fetched_at': 1700000001}})
+    monkeypatch.setattr('storage.cache.get_data', lambda: data)
+    monkeypatch.setattr('storage.up_trends_reader.load_analysis', lambda: None)
+    monkeypatch.setattr('services.public_pages._with_public_observed_statistics', lambda d: d)
+    sections = load_public_pages()['sections']
+    rank = sections['kichu-rank']
+    top = rank['data']['kichu_rank']
+    assert len(top) == 20 and top[0]['title'] == '官方' and top[0]['official_rank'] == 7
+    meta = rank['data']['kichu_rank_meta']
+    assert meta['source'] == 'bilibili_official_ranking_v2' and meta['historical']
+    assert meta['last_attempt'] == {'outcome': 'failed'}
+    assert rank['source_updated_at'] == meta['fetched_at'] == 1700000000
+    potential = sections['videos']['data']
+    assert potential['potential_meta']['source'] == 'independent_discovery'
+    assert [v['title'] for v in potential['hot_videos']] == ['潜力'] * 30
+    assert 'private-' not in json.dumps(sections)
+    data['official_kichu_attempt']['outcome'] = 'success'
+    assert load_public_pages()['sections']['kichu-rank']['content_version'] != rank['content_version']
+    data['official_kichu_snapshot']['fetched_at'] = 'invalid'
+    broken = load_public_pages()['sections']
+    assert broken['kichu-rank']['status'] == 'unavailable'
+    assert broken['memes']['status'] == 'ready'
+    data['official_kichu_snapshot']['rid'] = 1
+    del data['potential_v2_snapshot']
+    sections = load_public_pages()['sections']
+    for tab, key in [('kichu-rank', 'kichu_rank'), ('videos', 'hot_videos')]:
+        assert sections[tab]['status'] == 'empty'
+        assert sections[tab]['data'][key] == []
+
+
 def test_loader_isolates_source_failures_and_never_reads_live(monkeypatch):
     import storage.cache
     import storage.up_trends_reader
