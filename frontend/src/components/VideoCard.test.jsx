@@ -107,3 +107,29 @@ it('shows the statistics observation time separately from publication and online
   expect(screen.getByText('0.4%')).toBeVisible()
   expect(screen.getByText('245764')).toBeVisible()
 })
+
+it('keeps the chart inert during exit and cancels teardown when reopened', async () => {
+  const request = vi.spyOn(api, 'getVideoObsTrend').mockResolvedValue({ success: true, data: { points: [] } })
+  try {
+    render(<VideoCard video={video} formatNumber={String} />)
+    const button = screen.getByRole('button', { name: '观测趋势' })
+    expect(request).not.toHaveBeenCalled()
+    fireEvent.click(button)
+    const chart = await screen.findByText(/数据积累中/)
+    const body = chart.closest('.obs-disclosure')
+    let finish
+    const finished = new Promise(resolve => { finish = resolve })
+    body.getAnimations = () => [{ finished }]
+    fireEvent.click(button)
+    expect(body).toHaveAttribute('inert')
+    expect(chart).toBeInTheDocument()
+    fireEvent.click(button)
+    finish()
+    await finished
+    expect(body).not.toHaveAttribute('inert')
+    expect(screen.getByText(/数据积累中/)).toBe(chart)
+    expect(request).toHaveBeenCalledTimes(1)
+  } finally {
+    request.mockRestore()
+  }
+})
