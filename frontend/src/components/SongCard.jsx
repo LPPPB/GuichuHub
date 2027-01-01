@@ -28,7 +28,7 @@ export default function SongCard({
   return (
     <div
       className={
-        'kb-stagger group flex items-center gap-3 md:gap-4 px-3 md:px-4 py-3 rounded-2xl ' +
+        'song-row kb-stagger group flex items-center gap-3 md:gap-4 px-3 md:px-4 py-3 rounded-2xl ' +
         'transition-all duration-200 cursor-pointer ' +
         (isCurrent
           ? 'bg-primary-50 shadow-[inset_0_0_0_1px_rgba(var(--bili-default),0.15)]'
@@ -50,7 +50,7 @@ export default function SongCard({
 
       {/* 封面 */}
       <div className={
-        'relative shrink-0 w-14 h-14 rounded-xl overflow-hidden ' +
+        'song-cover relative shrink-0 w-14 h-14 rounded-xl overflow-hidden ' +
         'bg-gradient-to-br from-bili-default via-neon-violet to-neon-cyan ' +
         'shadow-glow-pink flex items-center justify-center cursor-pointer group/cover'
       } onClick={handlePlay}>
@@ -88,7 +88,7 @@ export default function SongCard({
           (isCurrent ? 'text-primary-500' : 'text-haze-50 group-hover:text-primary-500') +
           ' transition-colors'
         }>{song.name}</h4>
-        <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+        <div className={`flex items-center gap-2 mt-1.5 flex-wrap ${isCurrent ? '' : 'song-meta'}`}>
           <span className="text-xs text-haze-400 truncate max-w-[140px]">{song.author}</span>
           {song.trend_label?.trim() && <span className={chipCls(song.trend_label)}>{song.trend_label}</span>}
           {isCurrent && (
@@ -101,7 +101,7 @@ export default function SongCard({
       </div>
 
       {/* 播放量 */}
-      <div className="hidden sm:block text-right shrink-0 w-24 px-2">
+      <div className="song-plays hidden sm:block text-right shrink-0 w-24 px-2">
         <p className="kb-num text-xs tabular-nums">{formatNumber(song.plays)}</p>
         <p className="text-[10.5px] text-haze-500 mt-0.5">播放</p>
       </div>

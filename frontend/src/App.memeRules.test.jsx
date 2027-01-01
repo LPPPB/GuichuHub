@@ -20,9 +20,10 @@ it('removes an existing meme immediately after a successful rules save notificat
   api.getDashboard.mockResolvedValueOnce({success:true,data:{hot_memes:[{keyword:'待屏蔽热梗',heat:100,related_videos:[]}]}})
     .mockResolvedValue({success:true,data:{hot_memes:[]}})
   render(<App />)
-  await screen.findByText('待屏蔽热梗')
+  // The leading meme is shown in both the summary tile and the list.
+  expect(await screen.findAllByText('待屏蔽热梗')).toHaveLength(2)
   act(()=>window.dispatchEvent(new Event('kichu:word-rules-changed')))
-  await waitFor(()=>expect(screen.queryByText('待屏蔽热梗')).not.toBeInTheDocument())
+  await waitFor(()=>expect(screen.queryAllByText('待屏蔽热梗')).toHaveLength(0))
   expect(api.getDashboard).toHaveBeenCalledTimes(2)
 })
 
@@ -38,12 +39,12 @@ it('retries an unapplied rules revision on the next status poll after a failed r
   try {
     render(<App />)
     await act(async()=>{await vi.advanceTimersByTimeAsync(0)})
-    expect(screen.getByText('待屏蔽热梗')).toBeInTheDocument()
+    expect(screen.getAllByText('待屏蔽热梗')).toHaveLength(2)
     await act(async()=>{await vi.advanceTimersByTimeAsync(15000)})
     expect(api.getDashboard).toHaveBeenCalledTimes(2)
-    expect(screen.getByText('待屏蔽热梗')).toBeInTheDocument()
+    expect(screen.getAllByText('待屏蔽热梗')).toHaveLength(2)
     await act(async()=>{await vi.advanceTimersByTimeAsync(15000)})
     expect(api.getDashboard).toHaveBeenCalledTimes(3)
-    expect(screen.queryByText('待屏蔽热梗')).not.toBeInTheDocument()
+    expect(screen.queryAllByText('待屏蔽热梗')).toHaveLength(0)
   } finally {vi.clearAllTimers();vi.useRealTimers()}
 })
