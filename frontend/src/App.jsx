@@ -13,6 +13,7 @@ import SongCard from './components/SongCard'
 import VideoCard from './components/VideoCard'
 import InteractionQualityCard from './components/InteractionQualityCard'
 import DashboardRanking from './components/DashboardRanking'
+import DashboardOverview from './components/DashboardOverview'
 import ContentHeading, { RankingHeadingIcon, DiscoveryHeadingIcon, TagHeadingIcon } from './components/ContentHeading'
 import DanmakuCloud from './components/DanmakuCloud'
 import CommentList from './components/CommentList'
@@ -358,27 +359,60 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
 
             {/* ═══════════ 总览 ═══════════ */}
             {!loading && activeTab === 'dashboard' && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-6 gap-y-5 md:gap-y-6 lg:gap-x-8" role="region" aria-label="总览" data-back-to-top-target tabIndex={-1}>
-                <div className="lg:col-span-8 kb-sections">
-                  <Suspense fallback={<LazyFallback />}><BurstingVideos /></Suspense>
+              <div className="dashboard-home" role="region" aria-label="总览" data-back-to-top-target tabIndex={-1}>
+                <DashboardOverview data={data} onNavigate={setActiveTab} />
+                <div className="dashboard-columns">
+                  <div className="kb-sections">
+                    <Suspense fallback={<LazyFallback />}><BurstingVideos /></Suspense>
 
-                  <DashboardRanking meta={data.kichu_rank_meta} videos={data.kichu_rank || []} formatNumber={formatNumber}
-                                    onViewAll={() => setActiveTab('kichu-rank')} />
+                    <DashboardRanking meta={data.kichu_rank_meta} videos={data.kichu_rank || []} formatNumber={formatNumber}
+                                      onViewAll={() => setActiveTab('kichu-rank')} />
 
-                  <Section title={data.meme_publication?.tag_board?'近 7 天热梗':'今日热梗 TOP'} icon={<Flame size={20} className="text-neon-rose" />}
-                           total={data.hot_memes?.length}>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {data.hot_memes?.slice(0, 6).map((m, i) => (
-                        <MemeCard key={m.keyword || i} meme={m} index={i} trendColor={trendColor} formatNumber={formatNumber}
-                                  maxHeat={maxHeat} onFavorite={() => handleAddFavorite('meme', m)} isFavorited={isFav('meme', m)} staggerDelay={d(i)} />
-                      ))}
-                      {data.hot_memes?.length === 0 && <EmptyHint colSpan={2} text="暂无热梗数据" />}
-                    </div>
-                  </Section>
+                    <Section title={data.meme_publication?.tag_board?'近 7 天热梗':'今日热梗 TOP'} icon={<Flame size={20} className="text-neon-rose" />}
+                             total={data.hot_memes?.length}>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {data.hot_memes?.slice(0, 6).map((m, i) => (
+                          <MemeCard key={m.keyword || i} meme={m} index={i} trendColor={trendColor} formatNumber={formatNumber}
+                                    maxHeat={maxHeat} onFavorite={() => handleAddFavorite('meme', m)} isFavorited={isFav('meme', m)} staggerDelay={d(i)} />
+                        ))}
+                        {data.hot_memes?.length === 0 && <EmptyHint colSpan={2} text="暂无热梗数据" />}
+                      </div>
+                    </Section>
+                  </div>
 
+                  <div className="kb-sections dashboard-rail">
+                    <Section title="专题榜" icon={<Layers size={20} className="text-primary-500" />}>
+                      <PublicLink tabId="topics" onNavigate={setActiveTab} className="block">
+                        {topicList.topics?.[0] ? <TopicArt topic={topicList.topics[0]} compact /> :
+                          <span className="kb-card block p-4">进入专题大厅 →</span>}
+                      </PublicLink>
+                    </Section>
+                    <Section title="热门 BGM" moreTab="songs" more={() => setActiveTab('songs')} moreText="全部热歌" icon={<Music size={20} className="text-primary-500" />}>
+                      <div className="kb-card overflow-hidden">
+                        <div className="inner dashboard-songs">
+                          {data.hot_songs?.slice(0, 5).map((s, i) => (
+                            <SongCard key={s.bvid || i} song={s} index={i} trendColor={trendColor} formatNumber={formatNumber}
+                                      onFavorite={() => handleAddFavorite('song', s)} isFavorited={isFav('song', s)} staggerDelay={d(i, 50)} />
+                          ))}
+                          {data.hot_songs?.length === 0 && <div className="p-8 text-center text-xs text-haze-400">暂无BGM数据</div>}
+                        </div>
+                      </div>
+                    </Section>
+
+                    <Section title="弹幕热词" icon={<MessageCircle size={20} className="text-neon-emerald" />}>
+                      <DanmakuCloud words={data.danmaku_words || []} />
+                    </Section>
+
+                    <Section title="神评论" icon={<Star size={20} className="text-neon-amber" />}>
+                      <CommentList comments={(data.comments_gold || []).slice(0, 10)} formatNumber={formatNumber} compact />
+                    </Section>
+                  </div>
+                </div>
+
+                <div className="dashboard-discovery">
                   <Section title="鬼畜潜力视频" icon={<Zap size={20} className="text-primary-500" />}
                            moreText="查看全部" more={() => setActiveTab('videos')} moreTab="videos"
-                           desc="已发布的鬼畜作品中具有爆发潜力的视频，综合批内热度（转发/评论/弹幕密度 × 播放）与互动质量率，乘以新鲜度与同接补正计算潜力指数。">
+                           desc="综合播放、互动质量、发布时间和在看人数，发现有爆发潜力的作品。">
                     <RankingSource meta={data.potential_meta} />
                     <div className="space-y-3">
                       {data.hot_videos?.slice(0, 4).map((v, i) => (
@@ -388,21 +422,9 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
                       {data.hot_videos?.length === 0 && <EmptyHint text="暂无潜力视频数据" />}
                     </div>
                   </Section>
-
-                  <Section title="互动质量宝藏视频" icon={<Sparkles size={20} className="text-neon-amber" />}
-                           desc={interactionQuality.length > 0 ? '近 14 天 · 百万播放以下。按点赞、投币、收藏、分享、评论与弹幕的同龄分位综合排序；「宝藏」表示低播放、高投币率。' : null}>
-                    <div className="space-y-2.5">
-                      {interactionQuality.slice(0, 10).map((v, i) => (
-                        <InteractionQualityCard key={v.bvid} video={v} rank={i + 1}
-                                                formatNumber={formatNumber} delay={d(i, 35)} />
-                      ))}
-                      {interactionQuality.length === 0 && <EmptyHint text="近 14 天暂无符合条件的互动质量视频（需最新批次视频观测）" />}
-                    </div>
-                  </Section>
-
                   <Section title="素材发掘" icon={<DiscoveryHeadingIcon />}
                            moreText="查看全部" more={() => setActiveTab('materials')} moreTab="materials"
-                           desc="从音乐区/搞笑区挖掘有潜力被二创成鬼畜的热门素材，按素材热度 × 传播性 × 新鲜度评分，原素材越火二创受众越大。">
+                           desc="从音乐区和搞笑区挑选适合二创的作品，按热度、传播性和新鲜度排序。">
                     <div className="space-y-3">
                       {data.material_candidates?.slice(0, 4).map((v, i) => (
                         <VideoCard key={v.bvid || i} video={v} index={i} trendColor={trendColor} formatNumber={formatNumber}
@@ -413,33 +435,16 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
                   </Section>
                 </div>
 
-                <div className="lg:col-span-4 kb-sections">
-                  <Section title="专题榜" icon={<Layers size={20} className="text-primary-500" />}>
-                    <PublicLink tabId="topics" onNavigate={setActiveTab} className="block">
-                      {topicList.topics?.[0] ? <TopicArt topic={topicList.topics[0]} compact /> :
-                        <span className="kb-card block p-4">进入专题大厅 →</span>}
-                    </PublicLink>
-                  </Section>
-                  <Section title="热门BGM" icon={<Music size={20} className="text-primary-500" />}>
-                    <div className="kb-card overflow-hidden">
-                      <div className="inner divide-y divide-white/5">
-                        {data.hot_songs?.slice(0, 5).map((s, i) => (
-                          <SongCard key={s.bvid || i} song={s} index={i} trendColor={trendColor} formatNumber={formatNumber}
-                                    onFavorite={() => handleAddFavorite('song', s)} isFavorited={isFav('song', s)} staggerDelay={d(i, 50)} />
-                        ))}
-                        {data.hot_songs?.length === 0 && <div className="p-8 text-center text-xs text-haze-400">暂无BGM数据</div>}
-                      </div>
-                    </div>
-                  </Section>
-
-                  <Section title="弹幕热词" icon={<MessageCircle size={20} className="text-neon-emerald" />}>
-                    <DanmakuCloud words={data.danmaku_words || []} />
-                  </Section>
-
-                  <Section title="神评论" icon={<Star size={20} className="text-neon-amber" />}>
-                    <CommentList comments={(data.comments_gold || []).slice(0, 10)} formatNumber={formatNumber} compact />
-                  </Section>
-                </div>
+                <Section title="互动质量宝藏视频" icon={<Sparkles size={20} className="text-neon-amber" />}
+                         desc={interactionQuality.length > 0 ? '近 14 天 · 百万播放以下。按点赞、投币、收藏、分享、评论与弹幕的同龄分位综合排序；「宝藏」表示低播放、高投币率。' : null}>
+                  <div className="dashboard-treasures">
+                    {interactionQuality.slice(0, 10).map((v, i) => (
+                      <InteractionQualityCard key={v.bvid} video={v} rank={i + 1}
+                                              formatNumber={formatNumber} delay={d(i, 35)} />
+                    ))}
+                    {interactionQuality.length === 0 && <EmptyHint text="近 14 天暂无符合条件的互动质量视频（需最新批次视频观测）" />}
+                  </div>
+                </Section>
               </div>
             )}
 
