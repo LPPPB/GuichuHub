@@ -96,6 +96,13 @@ def test_persisted_online_observation_is_never_published_as_current_live_count()
     assert result['online_count'] == 99
     assert result['online_circuit_skipped'] is True
 
+def test_public_video_upgrades_bilibili_covers_and_preserves_host_checks():
+    urls = ['i2.hdslb.com/a.jpg', 'i2.hdslb.com.example.org/a.jpg', 'user@i2.hdslb.com/a.jpg']
+    rows = [dict(VIDEO, cover='http://' + url) for url in urls]
+    result = build_public_sections({'kichu_rank': rows}, None)['sections']['kichu-rank']
+    assert [v['cover'] for v in result['data']['kichu_rank']] == ['https://' + urls[0], None, None]
+
+
 def test_ambiguous_empty_and_malformed_sections_are_unavailable():
     for value in [[], None, 'broken', [{'title': 'no bvid'}]]:
         out = build_public_sections({'kichu_rank': value}, None)
