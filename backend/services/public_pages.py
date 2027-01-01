@@ -45,6 +45,8 @@ def _video(value):
     for key in ('author', 'tname', 'trend_label', 'potential_reason', 'material_reason', 'up_name'):
         row[key] = _text(value.get(key))
     row['description'] = _text(value.get('description'), 4000)
+    if _number(value.get('official_rank')) is not None:
+        row['official_rank'] = value['official_rank']
     for key in ('views', 'likes', 'shares', 'coins', 'favorites', 'danmaku', 'comments', 'potential_score', 'material_score', 'trend_score', 'online_count', 'duration', 'pub_date', 'up_mid', 'observed_at'):
         row[key] = _number(value.get(key))
     # Persisted observations are historical by the time cached HTML is served.
@@ -219,6 +221,22 @@ def _section(data, source_updated_at=None):
             'source_updated_at': source_updated_at, 'data': data}
 
 
+def _ranking_section(field, rows, meta_key, meta):
+    # Never embed the complete collector snapshot or failure diagnostics in HTML.
+    public = {key: _text(meta.get(key), 64) for key in ('source', 'status')}
+    public.update(stale=meta.get('stale') is True, historical=meta.get('historical') is True)
+    fetched = _number(meta.get('fetched_at'))
+    public['fetched_at'] = fetched if fetched is not None and fetched >= 0 else None
+    if isinstance(meta.get('last_attempt'), dict):
+        public['last_attempt'] = {'outcome': _text(meta['last_attempt'].get('outcome'), 32)}
+    section = _section({field: rows, meta_key: public}, public['fetched_at'])
+    # A confirmed empty selection must replace cached legacy HTML. Read errors
+    # stay unavailable so the publisher keeps the last successful document.
+    if not rows:
+        section['status'] = 'empty'
+    return section
+
+
 def build_public_sections(dashboard: dict, up_analysis: dict | None) -> dict:
     from services.meme_visibility import filter_meme_sections
     sections = {tab: _unavailable() for tab in TABS}
@@ -227,6 +245,12 @@ def build_public_sections(dashboard: dict, up_analysis: dict | None) -> dict:
                                 ('meme-materials', 'meme_materials', _material), ('songs', 'hot_songs', _song),
                                 ('materials', 'material_candidates', _video)):
         rows = _rows(dashboard.get(field), project)
+        meta_key = {'kichu_rank': 'kichu_rank_meta', 'hot_videos': 'potential_meta'}.get(field)
+        if meta_key and isinstance(dashboard.get(meta_key), dict):
+            meta = dashboard[meta_key]
+            if rows or (dashboard.get(field) == [] and meta.get('status') in ('available', 'unavailable')):
+                sections[tab] = _ranking_section(field, rows, meta_key, meta)
+            continue
         if rows:
             sections[tab] = _section({field: rows})
         elif field in ('hot_memes', 'meme_materials') and isinstance(dashboard.get(field), list):
@@ -279,13 +303,22 @@ def _with_public_observed_statistics(dashboard):
 def load_public_pages() -> dict:
     import os
     from config import load_collection_policy
-    from services.collection_views import select_golden_comments
+    from services.collection_views import select_collection_views, select_golden_comments
     from storage.cache import get_data
     from storage.up_trends_reader import load_analysis
     try:
         dashboard = get_data()
     except Exception:
         dashboard = None
+    if isinstance(dashboard, dict):
+        mode = load_collection_policy(os.environ).mode
+        try:
+            views = select_collection_views(dashboard, live=None, mode=mode, now=int(time.time()))
+        except (ValueError, TypeError, AttributeError, KeyError):
+            # A malformed snapshot must never expose the raw legacy lists.
+            views = {'kichu_rank': None, 'hot_videos': None}
+        comments = select_golden_comments(dashboard, mode=mode)
+        dashboard = {**dashboard, **views, 'comments_gold': comments}
     try:
         dashboard = _with_public_observed_statistics(dashboard)
     except Exception:
@@ -297,9 +330,6 @@ def load_public_pages() -> dict:
         up_analysis = load_analysis()
     except Exception:
         up_analysis = None
-    if isinstance(dashboard, dict):
-        comments = select_golden_comments(dashboard, mode=load_collection_policy(os.environ).mode)
-        dashboard = {**dashboard, 'comments_gold': comments}
     result = build_public_sections(dashboard, up_analysis)
     from services.topic_rankings import public_topics
     try:

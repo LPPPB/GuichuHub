@@ -34,6 +34,25 @@ function harness() {
   return {publisher,setInput:v=>{input=v},calls:()=>calls,failRender:()=>{failRender=true},failDisk:()=>{failDisk=true}}
 }
 
+test('replace legacy lists on home and both ranking pages, including confirmed empty results', async () => {
+  const h = harness()
+  h.setInput({schema_version:1, sections:{'kichu-rank':section('legacy'), videos:section('legacy','hot_videos')}})
+  await h.publisher.refresh()
+  const rank = section('official')
+  rank.data.kichu_rank_meta = {source:'bilibili_official_ranking_v2'}
+  const videos = {status:'empty', content_version:'strict', source_updated_at:null,
+    data:{hot_videos:[], potential_meta:{source:'independent_discovery'}}}
+  h.setInput({schema_version:1, sections:{'kichu-rank':rank, videos}})
+  assert.deepEqual((await h.publisher.refresh()).failures, [])
+  h.setInput({schema_version:1, sections:{'kichu-rank':{status:'unavailable'}, videos:{status:'unavailable'}}})
+  await h.publisher.refresh()
+  const pages = h.publisher.snapshot()
+  for (const [path, tab, expected] of [['/rankings/kichu','kichu-rank',rank], ['/rankings/potential','videos',videos]]) {
+    assert.deepEqual(pages.get(path).bootstrap.sections[tab], expected)
+    assert.deepEqual(pages.get('/').bootstrap.sections[tab], expected)
+  }
+})
+
 test('both library URLs load and refresh the joined hot and material sections',async()=>{
   const h=harness()
   for (const version of ['one','two']) {
