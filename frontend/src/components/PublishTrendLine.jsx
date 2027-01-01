@@ -1,3 +1,4 @@
+import { trendCurve } from './trendLine'
 // Lucian UX/UI Prompt #096 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#096
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { animate, useReducedMotion } from 'framer-motion'
@@ -59,8 +60,7 @@ export default function PublishTrendLine({
   const peak = values.indexOf(Math.max(...values))
   const { width, height } = size
   const x = i => last ? 10 + i / last * (width - 28) : width / 2
-  const y = i => height - 18 - sample(curve, i) * (height - 60)
-  const path = curve.map((_, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(i)).join(' ')
+  const { path, yAt: y } = trendCurve(curve.map((v, i) => [x(i), height - 18 - v * (height - 60)]))
   const ticks = Math.min(values.length, Math.max(2, Math.min(7, Math.floor(width / 85))))
 
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { trendLine } from './trendLine'
 import { useState, useEffect } from 'react'
 import { api } from '../utils/api'
 import EChart from './EChart'
@@ -161,8 +162,8 @@ export default function BacktestPanel() {
       { type: 'value', name: '播放量', axisLabel: { color: '#64748b', formatter: (v) => fmt(v) } },
     ],
     series: [
-      { name: '潜力分', type: 'line', data: review.points.map((p) => p.potential_score), smooth: true, yAxisIndex: 0, lineStyle: { color: '#a855f7' }, itemStyle: { color: '#a855f7' } },
-      { name: '播放量', type: 'line', data: review.points.map((p) => p.views), smooth: true, yAxisIndex: 1, lineStyle: { color: '#38bdf8' }, itemStyle: { color: '#38bdf8' } },
+      { name: '潜力分', ...trendLine('#a855f7'), data: review.points.map((p) => p.potential_score), yAxisIndex: 0, itemStyle: { color: '#a855f7' } },
+      { name: '播放量', ...trendLine('#38bdf8'), data: review.points.map((p) => p.views), yAxisIndex: 1, itemStyle: { color: '#38bdf8' } },
     ],
   }
 

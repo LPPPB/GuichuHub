@@ -1,3 +1,4 @@
+import { trendLine } from './trendLine'
 import { useState, useMemo, useEffect } from 'react'
 import EChart from './EChart'
 import { api } from '../utils/api'
@@ -91,15 +92,13 @@ export default function ObsTrendChart({ bvid, observedAt, points: demoPoints }) 
       const m = METRICS[key]
       return {
         name: m.label,
-        type: 'line',
+        ...trendLine(m.color, m.dashed ? 'dashed' : 'solid'),
         data: buildData(key),
         yAxisIndex: m.yAxis,
-        smooth: key !== 'online_count',  // 同接波动大，不平滑
         symbol: 'circle',
         symbolSize: key === 'online_count' ? 4 : 5,
         itemStyle: { color: m.color },
         // 显式指定线的颜色：近似点 itemStyle 为透明+描边，不显式指定会把折线也画成透明
-        lineStyle: { width: 2, color: m.color, type: m.dashed ? 'dashed' : 'solid' },
         connectNulls: m.connectNulls,
       }
     })

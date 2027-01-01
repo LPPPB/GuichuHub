@@ -23,7 +23,7 @@ describe('initial public HTML', () => {
     }
     const html=await renderPublicPage({route:{tabId:tab,path},bootstrap,template})
     const doc=new JSDOM(html).window.document
-    expect(doc.querySelector('.meme-spark .u096-line')).not.toBeNull()
+    expect(doc.querySelector('.meme-spark .meme-trend-line')).not.toBeNull()
     expect(doc.querySelector('.meme-spark').getAttribute('aria-label')).toContain('1、2、0、1、0、2')
     expect(doc.querySelector('#root').textContent).not.toContain('今日 0 部')
     expect(doc.querySelector('#root').textContent).not.toContain('升温榜')

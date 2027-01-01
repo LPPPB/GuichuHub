@@ -1,3 +1,4 @@
+import { trendCurve } from './trendLine'
 // <!-- Lucian UX/UI Prompt #096 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#096 -->
 import {useId, useState} from 'react'
 
@@ -24,9 +25,9 @@ function Plot({values, selected, compact = false}) {
   const points = values.map((n, i) => [i * 100 / 6, 6 + (height - 12) * (1 - n / peak)])
   const [x] = points[selected]
   const end = points.at(-1)[0]
-  const d = 'M' + points.join(' L')
+  const { path: d } = trendCurve(points)
   return <>
-  <svg className="u096-plot" aria-hidden="true" viewBox={'0 0 100 '+height} preserveAspectRatio="none">
+  <svg className="meme-trend-plot" aria-hidden="true" viewBox={'0 0 100 '+height} preserveAspectRatio="none">
     <defs>
       <linearGradient id={id+'-fade'} x1="0" y1="0" x2="0" y2="1">
         <stop stopColor="currentColor" stopOpacity=".32"/>
@@ -35,15 +36,15 @@ function Plot({values, selected, compact = false}) {
       <clipPath id={id+'-cut'}><rect x="-1" width={x+1.4} height={height}/></clipPath>
     </defs>
     <path d={'M0 '+(height-6)+' H100'} stroke="currentColor" strokeOpacity=".55" strokeDasharray="3 3"/>
-    {!compact && <path className="u096-base" d={d}/>}
+    {!compact && <path className="meme-trend-base" d={d}/>}
     <g clipPath={'url(#'+id+'-cut)'}>
       <path d={d+' L'+end+' '+height+' H0 Z'} fill={'url(#'+id+'-fade)'}/>
-      <path className="u096-line" d={d}/>
+      <path className="meme-trend-line" d={d}/>
     </g>
-    {!compact && <path className="u096-cur" d={'M'+x+' 0 V'+height}/>}
+    {!compact && <path className="meme-trend-cur" d={'M'+x+' 0 V'+height}/>}
   </svg>
   {!compact && points.map(([left,top],i)=>
-    <span className="u096-point" aria-hidden="true" aria-current={selected===i} key={i}
+    <span className="meme-trend-point" aria-hidden="true" aria-current={selected===i} key={i}
       style={{left:left+'%',top:top*100/height+'%'}}>{values[i]}</span>)}
   </>
 }
@@ -78,24 +79,24 @@ export default function MemeTrend({row, meta}) {
       select(keys[e.key])
     }
   }
-  return <section className={'ux u096'+(cursor == null ? '' : ' scrub')}>
+  return <section className={'ux meme-trend'+(cursor == null ? '' : ' scrub')}>
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="u096-h">
+      <div className="meme-trend-h">
         <small>{labels[index]} · {metric}{index===last && '（未完）'}</small>
-        <b className="u096-p">{values[index]}{unit}</b>
+        <b className="meme-trend-p">{values[index]}{unit}</b>
       </div>
-      {creators && <div className="u096-rg" role="group" aria-label="趋势指标">
+      {creators && <div className="meme-trend-rg" role="group" aria-label="趋势指标">
         {['投稿量','UP 主数'].map((label,i)=><button key={label} aria-pressed={byCreator===!!i}
           onClick={()=>setAuthors(!!i)}>{label}</button>)}
       </div>}
     </div>
-    <div className="u096-ch" role="slider" aria-label={'七日'+metric+'趋势'} tabIndex={0}
+    <div className="meme-trend-ch" role="slider" aria-label={'七日'+metric+'趋势'} tabIndex={0}
       aria-valuemin={0} aria-valuemax={last} aria-valuenow={index} aria-valuetext={labels[index]+' '+values[index]+unit}
       onPointerDown={scrub} onPointerMove={scrub}
       onPointerLeave={e=>{if (e.pointerType!=='touch') setCursor(null)}}
       onPointerCancel={()=>setCursor(null)} onBlur={()=>setCursor(null)} onKeyDown={onKey}>
       <Plot values={values} selected={index}/>
-      <div className="u096-ticks" aria-hidden="true">{labels.map((date,i)=>
+      <div className="meme-trend-ticks" aria-hidden="true">{labels.map((date,i)=>
         <span key={date} style={{left:i*100/6+'%'}} aria-current={i===index}>{date}</span>)}</div>
     </div>
     <p className="text-xs text-haze-300">单日最高 {Math.max(...values)}{unit} · {byCreator?'每天按 UID 去重':'按北京时间投稿日期统计'}

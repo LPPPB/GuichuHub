@@ -91,34 +91,42 @@
   color: var(--ux-ink); -webkit-font-smoothing: antialiased; letter-spacing: -.01em;
   -webkit-tap-highlight-color: transparent; overflow-wrap: break-word;
 }
-.u096 { container: trend / inline-size; position: relative; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 15px; color: var(--ux-ink); }
-.u096-h small { font-size: 12px; color: var(--ux-ink-3); }
-.u096-p { display: block; font-size: 24px; }
-.u096-ch { margin: 24px 12px 36px; position: relative; height: 180px; cursor: crosshair; touch-action: pan-y; color: var(--ux-accent); user-select: none; }
-.u096-plot { display: block; width: 100%; height: 100%; overflow: visible; }
-.u096-plot path { vector-effect: non-scaling-stroke; }
-.u096-base, .u096-line { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-.u096-base { stroke: var(--ux-ink-3); stroke-opacity: .35; }
-.u096-cur { stroke: var(--ux-ink-3); stroke-width: 1; opacity: 0; transition: opacity .2s; }
-.u096.scrub .u096-cur { opacity: .6; }
-.u096-point {
+.meme-trend { container: trend / inline-size; position: relative; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 15px; color: var(--ux-ink); }
+.meme-trend-h small { font-size: 12px; color: var(--ux-ink-3); }
+.meme-trend-p { display: block; font-size: 24px; }
+.meme-trend-ch { margin: 24px 12px 36px; position: relative; height: 180px; cursor: crosshair; touch-action: pan-y; color: var(--ux-accent); user-select: none; }
+.meme-trend-plot { display: block; width: 100%; height: 100%; overflow: visible; }
+.meme-trend-plot path { vector-effect: non-scaling-stroke; }
+.meme-trend-base, .meme-trend-line { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.meme-trend-base { stroke: var(--ux-ink-3); stroke-opacity: .35; }
+.meme-trend-cur { stroke: var(--ux-ink-3); stroke-width: 1; opacity: 0; transition: opacity .2s; }
+.meme-trend.scrub .meme-trend-cur { opacity: .6; }
+.meme-trend-point {
   position: absolute; transform: translate(-50%, calc(-100% - 6px)); font-size: 12px;
   color: var(--ux-ink-3); pointer-events: none;
 }
-.u096-point[aria-current=true] { color: var(--ux-accent); font-weight: 700; }
-.u096-point[aria-current=true]::after {
+.meme-trend-point[aria-current=true] { padding-bottom: 10px; color: var(--ux-accent); font-weight: 700; }
+.meme-trend:not(.scrub) .meme-trend-point[aria-current=true]::before {
+  content: ''; position: absolute; top: calc(100% + 6px); left: 50%; translate: -50% -50%;
+  width: 12px; height: 12px; border: 2px solid currentColor; border-radius: 50%; opacity: .2;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .meme-trend-point[aria-current=true]::before { animation: meme-pulse 1.8s ease-out infinite; }
+}
+@keyframes meme-pulse { from { transform: scale(1); opacity: .7; } to { transform: scale(3.2); opacity: 0; } }
+.meme-trend-point[aria-current=true]::after {
   content: ''; position: absolute; top: calc(100% + 6px); left: 50%; transform: translate(-50%, -50%);
   width: 12px; height: 12px; background: currentColor; border: 2px solid var(--ux-surface); border-radius: 50%;
 }
-.u096-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; font-size: 11px; color: var(--ux-ink-3); }
-.u096-ticks span[aria-current=true] { color: var(--ux-ink); font-weight: 700; }
-.u096-rg { display: flex; padding: 3px; border-radius: 12px; background: var(--ux-surface-2); }
-.u096-rg button { height: 32px; padding: 0 10px; font-size: 12px; font-weight: 600; color: var(--ux-ink-3); border-radius: 9px; }
-.u096-rg button[aria-pressed=true] { background: var(--ux-surface); color: var(--ux-ink); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.meme-trend-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; font-size: 11px; color: var(--ux-ink-3); }
+.meme-trend-ticks span[aria-current=true] { color: var(--ux-ink); font-weight: 700; }
+.meme-trend-rg { display: flex; padding: 3px; border-radius: 12px; background: var(--ux-surface-2); }
+.meme-trend-rg button { height: 32px; padding: 0 10px; font-size: 12px; font-weight: 600; color: var(--ux-ink-3); border-radius: 9px; }
+.meme-trend-rg button[aria-pressed=true] { background: var(--ux-surface); color: var(--ux-ink); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
 /* The date label changes on blur. Keep the control still between pointer down and click. */
 @container trend (max-width: 290px) {
-  .u096-rg { flex-basis: 100%; }
-  .u096-rg button { flex: 1; height: 38px; }
+  .meme-trend-rg { flex-basis: 100%; }
+  .meme-trend-rg button { flex: 1; height: 38px; }
 }
 @media (prefers-reduced-motion: reduce) { .meme-board .ux * { transition: none; animation: none; } }
 @container (max-width: 580px) {
@@ -136,12 +144,12 @@
   .meme-save { width: 30px; }
   .meme-spark { height: 36px; }
   .meme-details { gap: 18px; padding: 13px; }
-  .u096 { padding: 10px; }
-  .u096-ch { height: 150px; }
+  .meme-trend { padding: 10px; }
+  .meme-trend-ch { height: 150px; }
 }
 @container (max-width: 390px) {
   .meme-title > span > span { display: block; }
   .meme-title > span > .meme-today, .meme-title > span > .meme-phase { display: none; }
   .meme-columns span:nth-child(2) { font-size: 10px; }
-  .u096-ticks span:nth-child(even) { visibility: hidden; }
+  .meme-trend-ticks span:nth-child(even) { visibility: hidden; }
 }
