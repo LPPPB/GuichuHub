@@ -60,8 +60,8 @@ try {
     const home = await page.locator('.dashboard-ranking').evaluate(section => {
       const grid = section.closest('[aria-label="总览"]')
       const tiles = [...grid.querySelectorAll('.overview-tile')]
-      const frames = [...grid.querySelectorAll('.overview-tile, .kb-card, .treasure-card, .danmaku-cloud, .topic-art')]
-      const style = getComputedStyle(tiles[0])
+      const frames = [...grid.querySelectorAll('.kb-card, .treasure-card, .danmaku-cloud, .topic-art')]
+      const style = getComputedStyle(grid.querySelector('.kb-card'))
       return {
         tileHeights: tiles.map(tile => tile.offsetHeight),
         uniformFrames: frames.every(card => {
@@ -69,7 +69,13 @@ try {
           return frame.borderRadius === style.borderRadius && frame.border === style.border &&
             frame.boxShadow === 'none' && (card.matches('.topic-art') || frame.backgroundColor === style.backgroundColor)
         }),
-        tileBackground: style.backgroundColor,
+        glassTiles: tiles.every(card => {
+          const tile = getComputedStyle(card)
+          return tile.borderRadius === style.borderRadius && tile.backgroundImage.includes('linear-gradient') &&
+            tile.boxShadow.includes('inset') && tile.getPropertyValue('--tile-accent').trim() ===
+              'rgb(' + tile.getPropertyValue('--bili-default').trim() + ')'
+        }),
+        cardBackground: style.backgroundColor,
         dark: document.documentElement.classList.contains('dark'),
         top: getComputedStyle(grid.parentElement).paddingTop,
         extra: getComputedStyle(grid).marginTop,
@@ -84,7 +90,8 @@ try {
     assert.equal(home.tileHeights.length, 4)
     assert.ok(home.tileHeights.every(height => height <= 130), 'Keep the overview compact')
     assert.ok(home.uniformFrames, 'Home cards should share one frame and background')
-    if (!home.dark) assert.equal(home.tileBackground, 'rgb(255, 255, 255)')
+    assert.ok(home.glassTiles, 'All overview tiles use the blue accent and glass edge')
+    if (!home.dark) assert.equal(home.cardBackground, 'rgb(255, 255, 255)')
     assert.equal(await page.getByRole('img', { name: '视频数据雷达图' }).count(), 0)
     for (const name of ['鬼畜区排行榜', '鬼畜潜力视频']) {
       await page.goto('https://layout.test/')

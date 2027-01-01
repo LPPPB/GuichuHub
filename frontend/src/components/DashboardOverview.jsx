@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowUpRight, Clock3, Info, X } from 'lucide-react'
 import PublicLink from '../routing/PublicLink'
 import { observedSeries } from './MemeTrend'
+import { trendCurve, trendWidth } from './trendLine'
 import './DashboardOverview.css'
 
 const hasCount = value => Number.isFinite(value) && value >= 0
@@ -34,7 +35,7 @@ function Trend({ values }) {
   const id = useId()
   const max = Math.max(1, ...values)
   const points = values.map((v, i) => [3 + i * 84 / (values.length - 1), 38 - 32 * v / max])
-  const line = 'M' + points.join(' L')
+  const { path: line } = trendCurve(points)
   const [x, y] = points.at(-1)
   return (
     <svg className="overview-trend" viewBox="0 0 92 44" role="img"
@@ -46,8 +47,8 @@ function Trend({ values }) {
         </linearGradient>
       </defs>
       <path d={line + ' V44 H3 Z'} fill={`url(#${id})`} />
-      <path d={line} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={x} cy={y} r="3.5" stroke="currentColor" strokeWidth="2.5" fill="var(--home-card-bg)" />
+      <path d={line} fill="none" stroke="currentColor" strokeWidth={trendWidth} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={x} cy={y} r="4" stroke="var(--home-card-bg)" strokeWidth="1.5" fill="currentColor" />
     </svg>
   )
 }
