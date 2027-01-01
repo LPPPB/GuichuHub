@@ -228,3 +228,25 @@ def report(db, key, now, horizon, k):
                 reasons=dict(Counter(i['status'] for i in items if i['status'] != 'valid')),
                 exploration=exploration(items, k) if verified else None,
                 diagnostics=_diagnostics(items, k) if complete else None, items=items)
+
+def public_report(db, now):
+    """Only expose aggregate metrics for the latest locked official V1 cohort."""
+    from sqlalchemy import func
+
+    b, t = batches.c, tasks.c
+    key = db.scalar(select(b.batch_id).join(tasks, b.batch_id == t.batch_id)
+        .where(b.official_slot.between(now - 7 * 86400, now),
+               t.horizon == 48, t.label_version == VERSION)
+        .group_by(b.batch_id, b.official_slot)
+        .having(func.max(t.lock_at) <= now)
+        .order_by(b.official_slot.desc()).limit(1))
+    if key is None:
+        return None
+    data = report(db, key, now, 48, 10)
+    # report suppresses exploration until settlement and both replay checks pass.
+    metrics = data['exploration']
+    if not metrics:
+        return None
+    return dict(slot=data['batch']['official_slot'], valid=metrics['valid'],
+                total=metrics['total'], top_valid=metrics['top_valid'],
+                growth_bounds=metrics['growth']['bounds'], random=metrics['random'])

@@ -589,6 +589,29 @@ def route_status():
     })
 
 
+_report_lock = threading.Lock()
+_report_cache = (None, 0, None)
+
+
+@app.get('/api/potential/report')
+def route_public_potential_report():
+    from analytics.potential_quality import public_report
+    from sqlalchemy import text
+
+    global _report_cache
+    sessions = app.config['OVERVIEW_SESSIONS']
+    with _report_lock:
+        owner, expires, data = _report_cache
+        if owner is not sessions or time.monotonic() >= expires:
+            with sessions() as session:
+                session.execute(text('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY'))
+                data = public_report(session, int(time.time()))
+            _report_cache = (sessions, time.monotonic() + 300, data)
+    response = jsonify(success=True, data=data)
+    response.headers['Cache-Control'] = 'public, max-age=60'
+    return response
+
+
 @app.get('/api/admin/potential/batches')
 @app.get('/api/admin/potential/batches/<batch_id>/items')
 def route_potential_quality(batch_id=None):

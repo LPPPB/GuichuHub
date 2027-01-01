@@ -148,3 +148,27 @@ def test_bounds_cover_every_completion_of_missing_ranks():
     possible = [_hit_rate([-r['rank'] for r in rows], [a, 1, 2, 2, 3, b, 4], 3)
                 for a, b in product(range(6), repeat=2)]
     assert [low, high] == [min(possible), max(possible)]
+
+
+def test_public_summary(client, postgres_runtime, monkeypatch):
+    import app
+    from analytics.potential_quality import overview, public_report
+
+    monkeypatch.setattr(app, '_is_admin', lambda: False)
+    monkeypatch.setitem(app.app.config, 'OVERVIEW_SESSIONS', postgres_runtime.sessions)
+    with postgres_runtime.sessions.begin() as db:
+        slot = max(s['slot'] for s in overview(db, NOW)['slots'] if s['slot'] < NOW)
+    publish(postgres_runtime, batch(12), slot=slot)
+    later = NOW + 60 * 3600
+    with postgres_runtime.sessions.begin() as db:
+        assert public_report(db, NOW) is None
+        assert public_report(db, later + 7 * 86400) is None
+        for r in db.execute(select(tasks).where(tasks.c.horizon == 48)).mappings():
+            n = r['plan']['rank']
+            status = 'missing' if n == 1 else 'valid'
+            db.execute(labels.insert().values(task_id=r['task_id'], revision=1, finalized_at=later,
+                       status=status, result=dict(status=status, growth=n, delta=n)))
+    monkeypatch.setattr(app.time, 'time', lambda: later)
+    response = client.get('/api/potential/report')
+    assert response.json == dict(success=True, data=dict(
+        slot=slot, total=12, valid=11, top_valid=9, growth_bounds=[0.8, 0.8], random=10/12))

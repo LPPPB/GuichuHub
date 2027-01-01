@@ -250,6 +250,7 @@ export const api = {
   testWordRules: (text) =>
     request('/config/word-rules/test', { method: 'POST', body: JSON.stringify({ text }) }),
   // 开发者后台：回测面板（历史批次 + 运行回测）
+  publicPotentialReport: () => request('/potential/report'),
   potentialWeek: offset => request(`/admin/potential/batches?offset=${offset}`),
   potentialReport: (key, horizon, k) =>
     request(`/admin/potential/batches/${encodeURIComponent(key)}/items?horizon=${horizon}&k=${k}`),

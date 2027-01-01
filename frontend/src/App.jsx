@@ -1,3 +1,4 @@
+import PotentialReport from './components/PotentialReport'
 import RankingSource from './components/RankingSource'
 import MemeBoard from './components/MemeBoard'
 import { useState, useEffect, useRef, lazy, Suspense, startTransition } from 'react'
@@ -414,6 +415,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
                            moreText="查看全部" more={() => setActiveTab('videos')} moreTab="videos"
                            desc="综合播放、互动质量、发布时间和在看人数，发现有爆发潜力的作品。">
                     <RankingSource meta={data.potential_meta} />
+                    <PotentialReport />
                     <div className="space-y-3">
                       {data.hot_videos?.slice(0, 4).map((v, i) => (
                         <VideoCard key={v.bvid || i} video={v} index={i} trendColor={trendColor} formatNumber={formatNumber}
@@ -502,6 +504,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
                 <ContentHeading backToTopTarget title="鬼畜潜力视频" icon={<Zap />}
                                 description="已发布的鬼畜作品中具有爆发潜力的视频。" />
                 <RankingSource meta={data.potential_meta} />
+                <PotentialReport />
                 <div className="space-y-3">
                   {data.hot_videos?.map((v, i) => (
                     <VideoCard key={v.bvid || i} video={v} index={i} trendColor={trendColor} formatNumber={formatNumber} showRadar
