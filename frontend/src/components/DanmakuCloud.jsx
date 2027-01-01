@@ -216,7 +216,7 @@ export default function DanmakuCloud({ words = [], large = false }) {
   }
 
   return (
-    <div ref={containerRef} className={`bg-white rounded-xl border border-slate-200 overflow-hidden ${large ? 'min-h-[420px]' : ''} relative`}>
+    <div ref={containerRef} className={`danmaku-cloud bg-white rounded-xl border border-slate-200 overflow-hidden ${large ? 'min-h-[420px]' : ''} relative`}>
       {/* Toolbar */}
       <div className="flex items-center justify-between px-3 py-1.5 border-b border-slate-100 gap-2">
         <span className="text-xs text-slate-400 flex-shrink-0">

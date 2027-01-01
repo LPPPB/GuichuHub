@@ -47,7 +47,7 @@ function Trend({ values }) {
       </defs>
       <path d={line + ' V44 H3 Z'} fill={`url(#${id})`} />
       <path d={line} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={x} cy={y} r="3.5" stroke="currentColor" strokeWidth="2.5" fill="var(--tile-bg)" />
+      <circle cx={x} cy={y} r="3.5" stroke="currentColor" strokeWidth="2.5" fill="var(--home-card-bg)" />
     </svg>
   )
 }
@@ -85,14 +85,14 @@ function Metric({ tab, navigate, label, value, unit, detail, link, chart, childr
 
   return (
     <div className={'overview-tile overview-' + tab}>
-      <PublicLink tabId={tab} onNavigate={navigate} className="overview-link">
-        <span className="overview-label">{label}</span>
+      <PublicLink tabId={tab} onNavigate={navigate} className="overview-link" title={`查看${link}`}>
+        <span className="overview-label">{label}<ArrowUpRight size={14} aria-hidden="true" /></span>
         <span className="overview-copy">
           <strong title={value ?? undefined}>{value ?? '—'}{unit && <small> {unit}</small>}</strong>
           <span>{detail}</span>
         </span>
         {chart && <span className="overview-chart">{chart}</span>}
-        <span className="overview-action">{link}<ArrowUpRight size={15} aria-hidden="true" /></span>
+        <span className="sr-only">查看{link}</span>
       </PublicLink>
       <div className="overview-info" ref={info}>
         <button type="button" aria-label={label + '说明'} aria-expanded={open} aria-controls={open ? id : undefined}

@@ -59,7 +59,18 @@ try {
     await page.getByText('哔哩哔哩官方榜',{exact:true}).waitFor()
     const home = await page.locator('.dashboard-ranking').evaluate(section => {
       const grid = section.closest('[aria-label="总览"]')
+      const tiles = [...grid.querySelectorAll('.overview-tile')]
+      const frames = [...grid.querySelectorAll('.overview-tile, .kb-card, .treasure-card, .danmaku-cloud, .topic-art')]
+      const style = getComputedStyle(tiles[0])
       return {
+        tileHeights: tiles.map(tile => tile.offsetHeight),
+        uniformFrames: frames.every(card => {
+          const frame = getComputedStyle(card)
+          return frame.borderRadius === style.borderRadius && frame.border === style.border &&
+            frame.boxShadow === 'none' && (card.matches('.topic-art') || frame.backgroundColor === style.backgroundColor)
+        }),
+        tileBackground: style.backgroundColor,
+        dark: document.documentElement.classList.contains('dark'),
         top: getComputedStyle(grid.parentElement).paddingTop,
         extra: getComputedStyle(grid).marginTop,
         next: getComputedStyle(section.nextElementSibling).marginTop,
@@ -70,6 +81,10 @@ try {
     assert.equal(home.extra, '0px', 'Hidden heading must not push down the overview')
     assert.equal(home.next, width < 768 ? '20px' : '24px')
     assert.ok(home.action >= 44)
+    assert.equal(home.tileHeights.length, 4)
+    assert.ok(home.tileHeights.every(height => height <= 130), 'Keep the overview compact')
+    assert.ok(home.uniformFrames, 'Home cards should share one frame and background')
+    if (!home.dark) assert.equal(home.tileBackground, 'rgb(255, 255, 255)')
     assert.equal(await page.getByRole('img', { name: '视频数据雷达图' }).count(), 0)
     for (const name of ['鬼畜区排行榜', '鬼畜潜力视频']) {
       await page.goto('https://layout.test/')
