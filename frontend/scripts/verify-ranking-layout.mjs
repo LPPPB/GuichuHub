@@ -60,16 +60,22 @@ try {
     const home = await page.locator('.dashboard-ranking').evaluate(section => {
       const grid = section.closest('[aria-label="总览"]')
       const tiles = [...grid.querySelectorAll('.overview-tile')]
-      const frames = [...grid.querySelectorAll('.overview-tile, .kb-card, .treasure-card, .danmaku-cloud, .topic-art')]
+      const frames = [...grid.querySelectorAll('.kb-card, .treasure-card, .danmaku-cloud, .topic-art')]
       const style = getComputedStyle(tiles[0])
       return {
         tileHeights: tiles.map(tile => tile.offsetHeight),
         uniformFrames: frames.every(card => {
           const frame = getComputedStyle(card)
           return frame.borderRadius === style.borderRadius && frame.border === style.border &&
-            frame.boxShadow === 'none' && (card.matches('.topic-art') || frame.backgroundColor === style.backgroundColor)
+            frame.boxShadow === style.boxShadow && (card.matches('.topic-art') || frame.backgroundImage === style.backgroundImage)
         }),
-        tileBackground: style.backgroundColor,
+        glassTiles: tiles.every(card => {
+          const tile = getComputedStyle(card)
+          return tile.borderRadius === style.borderRadius && tile.backgroundImage.includes('linear-gradient') &&
+            tile.boxShadow.includes('inset') && tile.getPropertyValue('--tile-accent').trim() ===
+              'rgb(' + tile.getPropertyValue('--bili-default').trim() + ')'
+        }),
+        layers: style.backgroundImage.match(/linear-gradient/g)?.length,
         dark: document.documentElement.classList.contains('dark'),
         top: getComputedStyle(grid.parentElement).paddingTop,
         extra: getComputedStyle(grid).marginTop,
@@ -84,7 +90,21 @@ try {
     assert.equal(home.tileHeights.length, 4)
     assert.ok(home.tileHeights.every(height => height <= 130), 'Keep the overview compact')
     assert.ok(home.uniformFrames, 'Home cards should share one frame and background')
-    if (!home.dark) assert.equal(home.tileBackground, 'rgb(255, 255, 255)')
+    assert.ok(home.glassTiles, 'All overview tiles use the blue accent and glass edge')
+    assert.equal(home.layers, home.dark ? 2 : 1, 'Only dark cards have a gradient rim')
+    const tile = page.locator('.overview-tile').first()
+    const videoCard = page.locator('.dashboard-ranking .kb-card').first()
+    for (const card of [tile, videoCard]) {
+      await card.hover()
+      await page.waitForFunction(el => getComputedStyle(el).translate === '0px -3px', await card.elementHandle(), { timeout: 2000 })
+      await page.mouse.move(0, 0)
+      await page.waitForFunction(el => getComputedStyle(el).translate === 'none', await card.elementHandle(), { timeout: 2000 })
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await tile.hover()
+    assert.equal(await tile.evaluate(el => getComputedStyle(el).translate), 'none')
+    await page.mouse.move(0, 0)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     assert.equal(await page.getByRole('img', { name: '视频数据雷达图' }).count(), 0)
     for (const name of ['鬼畜区排行榜', '鬼畜潜力视频']) {
       await page.goto('https://layout.test/')

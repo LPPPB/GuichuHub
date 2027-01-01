@@ -1,0 +1,39 @@
+.obs-disclosure {
+  --ux-ease: cubic-bezier(.2,.8,.2,1);
+  --ux-spring: cubic-bezier(.34,1.45,.64,1);
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows .5s var(--ux-ease);
+}
+.obs-disclosure[data-open="true"] { grid-template-rows: 1fr; }
+.obs-disclosure > div { overflow: hidden; min-height: 0; min-width: 0; }
+.obs-disclosure-content {
+  display: flow-root;
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: opacity .25s var(--ux-ease), transform .45s var(--ux-spring);
+}
+.obs-disclosure[data-open="true"] .obs-disclosure-content {
+  opacity: 1;
+  transform: none;
+  transition-delay: .12s;
+}
+/* Reserve the toolbar and 200px chart while either lazy import or data is pending. */
+.obs-disclosure .obs-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 242px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .obs-disclosure, .obs-disclosure .obs-disclosure-content { transition: none; }
+  .obs-disclosure .animate-spin { animation: none; }
+}
+/* Ease down to a shorter message if the response is empty or an error. */
+@media (prefers-reduced-motion: no-preference) {
+  .obs-disclosure .video-card-panel { min-height: 0; transition: min-height .5s var(--ux-ease); }
+  .obs-disclosure .video-card-panel:has(.obs-loading) {
+    min-height: calc(242px + 16px + 1px);
+    transition: none;
+  }
+}

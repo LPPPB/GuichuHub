@@ -1,6 +1,9 @@
 .dashboard-home {
   --home-card-bg: rgb(var(--void-900));
-  --home-card-border: 1px solid #e3e5e7;
+  --tile-surface: linear-gradient(180deg, #fff 0%, #f5faff 20%, #fcfdff 75%, #f5f9fe 100%);
+  --tile-shadow: inset 0 1px 1px #fff, inset 0 -2px 5px #59616b0e,
+    0 1px 2px #292c3012, 0 6px 14px -6px #292c3026;
+  --tile-lift: 0 12px 24px -10px #292c3029;
   --home-card-radius: 14px;
   container: dashboard / inline-size;
   display: flex;
@@ -10,18 +13,36 @@
 }
 html.dark .dashboard-home {
   --home-card-bg: rgb(var(--void-800));
-  --home-card-border: 1px solid #302b39;
+  --tile-surface: linear-gradient(180deg, #21232e, #161720 20%, #13141c 76%, #161721);
+  --tile-rim: linear-gradient(155deg, #454956, #2d303e 34%, #242733 70%, #393c4b);
+  --tile-shadow: inset 0 1px 1px #ffffff0d, inset 0 -2px 6px #05091242,
+    0 2px 3px #0003, 0 10px 18px -8px #0009;
+  --tile-lift: 0 16px 28px -10px #0009;
 }
-/* Keep the cover artwork and inner controls independent of the home card frame. */
-html .dashboard-home :is(.overview-tile, .kb-card, .treasure-card, .danmaku-cloud, .topic-art) {
-  border: var(--home-card-border);
+.dashboard-home :is(.overview-tile, .kb-card, .treasure-card, .danmaku-cloud) {
+  background: var(--tile-surface) border-box;
+}
+html.dark .dashboard-home :is(.overview-tile, .kb-card, .treasure-card, .danmaku-cloud) {
+  background: var(--tile-surface) padding-box, var(--tile-rim) border-box;
+}
+/* Keep topic artwork and use independent translate so stagger-in can finish normally. */
+.dashboard-home :is(.overview-tile, .kb-card, .treasure-card, .danmaku-cloud, .topic-art) {
+  border: 1px solid transparent;
   border-radius: var(--home-card-radius);
-  box-shadow: none;
+  box-shadow: var(--tile-shadow);
+  transform: none;
+  transition: none;
 }
-.dashboard-home :is(.overview-tile, .kb-card, .treasure-card, .danmaku-cloud),
-html.dark .dashboard-home :is(.kb-card, .treasure-card) {
-  background: var(--home-card-bg);
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .dashboard-home :is(.overview-tile, .kb-card, .treasure-card, .danmaku-cloud, .topic-art) {
+    transition: translate .26s cubic-bezier(.2,.8,.2,1), box-shadow .26s ease;
+  }
+  .dashboard-home :is(.overview-tile, .kb-card, .treasure-card, .danmaku-cloud, .topic-art):hover {
+    translate: 0 -3px;
+    box-shadow: var(--tile-shadow), var(--tile-lift);
+  }
 }
+.dashboard-home .overview-tile:has(.overview-popover) { z-index: 6; }
 .dashboard-home .kb-card { backdrop-filter: none; }
 .dashboard-home .kb-card::before { content: none; }
 .dashboard-home .danmaku-cloud > .border-b { border-color: rgb(var(--void-700)); }
@@ -89,7 +110,7 @@ html.dark .dashboard-home :is(.kb-card, .treasure-card) {
 .overview-tile {
   --tile-ink: rgb(var(--haze-50));
   --tile-muted: rgb(var(--haze-300));
-  --tile-accent: rgb(var(--neon-pink));
+  --tile-accent: rgb(var(--bili-default));
   --pad: clamp(14px, 1.45cqi, 20px);
   position: relative;
   display: grid;
@@ -97,7 +118,6 @@ html.dark .dashboard-home :is(.kb-card, .treasure-card) {
   color: var(--tile-ink);
   font-variant-numeric: tabular-nums;
 }
-.overview-kichu-rank, .overview-videos { --tile-accent: rgb(var(--bili-default)); }
 .overview-link {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 31%;

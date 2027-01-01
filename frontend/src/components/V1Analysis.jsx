@@ -1,3 +1,4 @@
+import { trendLine } from './trendLine'
 /* <!-- Lucian UX/UI Prompt #155 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#155 --> */
 import { useState } from 'react'
 import EChart from './EChart'
@@ -75,7 +76,7 @@ function Trend({ week, data, metric, choose }) {
       if (!r) return ''
       return r.name+' · ρ '+rho(r.score)+(r.sample ? ' · 有效 '+r.sample.valid+'/'+r.sample.total : '')
     }},
-    series:[{type:'line', symbol:'circle', lineStyle:{color:'#159abd'}, data:rows.map(r=>({
+    series:[{...trendLine('#159abd'), symbol:'circle', data:rows.map(r=>({
       value:r.score ?? null, symbolSize:r.current?12:8, itemStyle:{color:r.current?'#df863a':'#159abd'}
     }))}]
   }

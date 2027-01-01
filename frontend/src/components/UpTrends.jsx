@@ -1,3 +1,4 @@
+import { trendLine } from './trendLine'
 import ContentTypeDonut from './ContentTypeDonut'
 import ContentHeading from './ContentHeading'
 import { motion } from 'framer-motion'
@@ -478,9 +479,8 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
           barMaxWidth: 14,
         },
         {
-          name: '平均播放', type: 'line', yAxisIndex: 1, data: avgs, smooth: true,
+          name: '平均播放', ...trendLine('#f59e0b'), yAxisIndex: 1, data: avgs,
           itemStyle: { color: '#f59e0b' },
-          lineStyle: { width: 2, color: '#f59e0b' },
           symbolSize: 4,
           // 平均播放超过最大值一半的小时标注数值（突出高效果时段）
           label: {
@@ -1738,12 +1738,10 @@ function buildTrendOption(data, color, title, yLabel = (v) => formatNumber(v)) {
       splitLine: { lineStyle: { color: '#f1f5f9' } },
     },
     series: [{
-      type: 'line',
+      ...trendLine(color),
       data: values,
-      smooth: true,
       showSymbol: false,
       itemStyle: { color },
-      lineStyle: { width: 2.2, color },
       areaStyle: {
         color: {
           type: 'linear', x: 0, y: 0, x2: 0, y2: 1,

@@ -1,3 +1,4 @@
+import { trendCurve, trendLine, trendWidth } from './trendLine'
 import PublishTrendLine from './PublishTrendLine'
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
@@ -1072,13 +1073,11 @@ function buildLineTrendOption({ data, color, startColor, yMin, yMax, labelColor,
       splitLine: { lineStyle: { color: '#f1f5f9' } },
     },
     series: [{
-      type: 'line',
+      ...trendLine(color),
       data: data.map(d => d.value),
-      smooth: true,
       symbol: 'circle',
       symbolSize: (value, params) => (params.dataIndex === data.length - 1 ? 7 : 5),
       itemStyle: { color },
-      lineStyle: { width: 2, color },
       showSymbol: showPointLabels,
       label: {
         show: showPointLabels,
@@ -1328,9 +1327,9 @@ export function MiniSparkLine({ data, color = '#3b82f6', height = 40 }) {
   const points = data.map((v, i) => {
     const x = PAD + (i / (data.length - 1)) * (W - PAD * 2)
     const y = (v == null) ? (H - PAD) : (PAD + (H - PAD * 2) - ((v - min) / range) * (H - PAD * 2))
-    return `${x.toFixed(1)},${y.toFixed(1)}`
+    return [x, y]
   })
-  const areaPoints = `${PAD},${H - PAD} ${points.join(' ')} ${W - PAD},${H - PAD}`
+  const { path } = trendCurve(points)
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" preserveAspectRatio="none" style={{ height: `${H}px` }}>
@@ -1340,8 +1339,8 @@ export function MiniSparkLine({ data, color = '#3b82f6', height = 40 }) {
           <stop offset="100%" stopColor={color} stopOpacity="0" />
         </linearGradient>
       </defs>
-      <polygon points={areaPoints} fill={`url(#${gradientId})`} />
-      <polyline points={points.join(' ')} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
+      <path d={`${path} L${W - PAD} ${H - PAD} H${PAD} Z`} fill={`url(#${gradientId})`} />
+      <path d={path} vectorEffect="non-scaling-stroke" fill="none" stroke={color} strokeWidth={trendWidth} strokeLinejoin="round" />
     </svg>
   )
 }
