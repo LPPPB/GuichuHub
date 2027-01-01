@@ -4,9 +4,9 @@ import { proxyImage } from '../utils/image'
 import { formatVideoPublishTime, videoRate } from '../utils/videoCardMeta'
 import VideoRadar from './VideoRadar'
 import { observationTime } from './RadarDetails'
+import ObservationPanel from './ObservationPanel'
 import './ContentLabels.css'
 
-const ObsTrendChart = lazy(() => import('./ObsTrendChart'))
 const AiSummary = lazy(() => import('./AiSummary'))
 
 export default function VideoCard({ video, index, displayRank, formatNumber, onFavorite, isFavorited, staggerDelay = 0, showRadar = false, variant = 'full' }) {
@@ -123,9 +123,7 @@ export default function VideoCard({ video, index, displayRank, formatNumber, onF
         {showPortrait && <div id={`${panelId}-portrait`} className="video-card-panel video-card-mobile-portrait">
           <div className="flex justify-center py-3"><VideoRadar radar={video.radar} /></div>
         </div>}
-        {expanded && <div id={`${panelId}-trend`} className="video-card-panel">
-          <Suspense fallback={<p className="text-xs text-haze-400 py-6">加载趋势图表…</p>}><ObsTrendChart bvid={video.bvid} observedAt={video.observed_at} /></Suspense>
-        </div>}
+        <ObservationPanel id={`${panelId}-trend`} open={expanded} bvid={video.bvid} observedAt={video.observed_at} />
         {showAiSummary && <div id={`${panelId}-summary`} className="video-card-panel">
           <Suspense fallback={<p className="text-xs text-haze-400 py-6">AI 总结加载中…</p>}><AiSummary bvid={video.bvid} /></Suspense>
         </div>}

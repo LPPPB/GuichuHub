@@ -31,7 +31,7 @@ function formatOnline(value, precision) {
 //  - 演示/测试：传入 points（观测点数组），直接渲染、跳过 API 拉取
 export default function ObsTrendChart({ bvid, observedAt, points: demoPoints }) {
   const [points, setPoints] = useState(demoPoints ?? null)  // null=未加载, []=空
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(!demoPoints)
   const [error, setError] = useState(null)
   const [active, setActive] = useState(['views'])  // 默认播放量，可叠加
 
@@ -104,6 +104,7 @@ export default function ObsTrendChart({ bvid, observedAt, points: demoPoints }) 
     })
 
     return {
+      animation: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
       grid: { left: 48, right: 48, top: 16, bottom: 28 },
       tooltip: {
         trigger: 'axis',
@@ -154,7 +155,7 @@ export default function ObsTrendChart({ bvid, observedAt, points: demoPoints }) 
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8 text-sm text-slate-400">
+      <div className="obs-loading flex items-center justify-center py-8 text-sm text-slate-400">
         <div className="w-4 h-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin mr-2" />
         加载观测数据...
       </div>
