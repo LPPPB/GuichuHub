@@ -67,15 +67,18 @@ try {
         uniformFrames: frames.every(card => {
           const frame = getComputedStyle(card)
           return frame.borderRadius === style.borderRadius && frame.border === style.border &&
-            frame.boxShadow === style.boxShadow && (card.matches('.topic-art') || frame.backgroundImage === style.backgroundImage)
+            frame.boxShadow === style.boxShadow && (card.matches('.topic-art') || frame.background === style.background)
         }),
-        glassTiles: tiles.every(card => {
+        overviewTiles: tiles.every(card => {
           const tile = getComputedStyle(card)
-          return tile.borderRadius === style.borderRadius && tile.backgroundImage.includes('linear-gradient') &&
+          return tile.borderRadius === style.borderRadius && tile.background === style.background && tile.border === style.border &&
             tile.boxShadow.includes('inset') && tile.getPropertyValue('--tile-accent').trim() ===
               'rgb(' + tile.getPropertyValue('--bili-default').trim() + ')'
         }),
-        layers: style.backgroundImage.match(/linear-gradient/g)?.length,
+        layers: style.backgroundImage.match(/linear-gradient/g)?.length ?? 0,
+        surface: style.backgroundColor,
+        edge: style.borderColor,
+        radius: style.borderRadius,
         dark: document.documentElement.classList.contains('dark'),
         top: getComputedStyle(grid.parentElement).paddingTop,
         extra: getComputedStyle(grid).marginTop,
@@ -90,8 +93,13 @@ try {
     assert.equal(home.tileHeights.length, 4)
     assert.ok(home.tileHeights.every(height => height <= 130), 'Keep the overview compact')
     assert.ok(home.uniformFrames, 'Home cards should share one frame and background')
-    assert.ok(home.glassTiles, 'All overview tiles use the blue accent and glass edge')
-    assert.equal(home.layers, home.dark ? 2 : 1, 'Only dark cards have a gradient rim')
+    assert.ok(home.overviewTiles, 'All overview tiles use the blue accent and shared edge')
+    assert.equal(home.layers, home.dark ? 2 : 0, 'Only dark cards have a gradient rim')
+    assert.equal(home.radius, home.dark ? '14px' : '16px')
+    if (!home.dark) {
+      assert.equal(home.surface, 'rgb(255, 255, 255)')
+      assert.equal(home.edge, 'rgb(233, 233, 233)')
+    }
     const tile = page.locator('.overview-tile').first()
     const videoCard = page.locator('.dashboard-ranking .kb-card').first()
     for (const card of [tile, videoCard]) {
