@@ -74,7 +74,8 @@ html.dark .gh-loading {
 }
 @media (max-width: 640px) {
   .gh-sk-row .gh-sk-spark { display: none; }
-  .gh-sk-row .gh-sk-rank { width: 26px; }
+  .gh-sk-rows:not(.gh-sk-compact) .gh-sk-rank { display: none; }
+  .gh-sk-rows:not(.gh-sk-compact) .gh-sk-value { width: 76px; }
   .gh-sk-row { gap: 10px; }
   .gh-sk-video { padding: 14px; gap: 12px; }
   .gh-sk-video .gh-sk-copy { gap: 11px; }

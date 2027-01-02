@@ -176,7 +176,7 @@ export default function BurstingVideos() {
                     rel="noopener noreferrer"
                     className="kb-burst-row group hover:bg-[rgba(var(--void-800),0.35)] transition-colors -mx-1 px-1 rounded-md"
                   >
-                    {/* [A] 排名色块（2.5rem 固定列宽） */}
+                    {/* [A] 排名（桌面独立列，手机封面角标） */}
                     <div
                       data-col="rank"
                       className={`w-10 h-8 rounded-lg inline-flex items-center justify-center text-[13px] font-bold shrink-0 ${
@@ -200,9 +200,9 @@ export default function BurstingVideos() {
                       </div>
                       {/* 文字列：Zap⚡ + 标题（大粗字） + UP 主小字 */}
                       <div className="min-w-0 flex flex-col justify-center flex-1">
-                        <div className="flex items-center gap-1 min-w-0">
+                        <div className="kb-burst-title-row flex items-center gap-1 min-w-0">
                           {v.is_bursting && <Zap size={14} className="text-neon-rose shrink-0 -mt-[1px]" />}
-                          <span className="text-[15px] font-bold text-haze-50 truncate leading-snug group-hover:text-primary-500 transition-colors">
+                          <span className="kb-burst-title text-[15px] font-bold text-haze-50 truncate leading-snug group-hover:text-primary-500 transition-colors">
                             {v.title}
                           </span>
                         </div>
