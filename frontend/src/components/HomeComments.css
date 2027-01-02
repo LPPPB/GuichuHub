@@ -1,0 +1,38 @@
+.home-comments {
+  --comment-rule: rgba(var(--haze-300), .14);
+  padding-inline: 16px;
+}
+.home-comments li + li, .home-comments button { border-top: 1px solid var(--comment-rule); }
+.home-comment {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-block: 16px;
+  border-radius: 6px;
+}
+.home-comment-copy { flex: 1; min-width: 0; }
+.home-comment-copy p {
+  color: rgb(var(--haze-50));
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.home-comment-meta, .home-comment-likes, .home-comments button {
+  display: flex;
+  align-items: center;
+  color: rgb(var(--haze-300));
+  font-size: 12px;
+}
+.home-comment-meta { margin-top: 6px; gap: 14px; }
+.home-comment-likes { gap: 4px; flex: none; font-variant-numeric: tabular-nums; }
+.home-comment-cover { width: clamp(60px, 21%, 80px); aspect-ratio: 16/10; object-fit: cover; }
+.home-comments button { min-height: 44px; width: 100%; justify-content: center; gap: 4px; font-size: 13px; }
+.home-comments button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.home-comments button:focus-visible { outline-offset: -3px; }
+@media (hover: hover) {
+  a.home-comment:hover p, .home-comments button:hover { color: rgb(var(--bili-dark)); }
+}
