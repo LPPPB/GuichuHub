@@ -338,7 +338,10 @@ describe('[UI Regression] 卡片背景统一：日间必须纯白，且所有主
     it('标题下方的内容卡片必须使用 kb-card 语义类，禁止单独写死 bg-white + border-slate + shadow-sm', () => {
       const sectionRegex = /<div className="([^"]+)"><div className="inner">/g
       const sectionClasses = [...burstingSrc.matchAll(sectionRegex)].map((m) => m[1])
-      expect(sectionClasses.length >= 2, `BurstingVideos 应至少有 2 个 section（加载/正常），当前=${sectionClasses.length}`).toBe(true)
+      // The loading card is now shared with the initial dashboard shell.
+      // App.dashboard.test.jsx checks its rendered classes in both loading phases.
+      expect(burstingSrc).toContain('<BurstSkeleton')
+      expect(sectionClasses.length, 'BurstingVideos 正常内容卡片').toBeGreaterThanOrEqual(1)
 
       sectionClasses.forEach((cls, i) => {
         expect(

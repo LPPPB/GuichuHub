@@ -1,3 +1,4 @@
+import { PageSkeleton, BurstSkeleton, TopicSkeleton, TreasureSkeleton } from './components/LoadingSkeleton'
 import RankingSource from './components/RankingSource'
 import MemeBoard from './components/MemeBoard'
 import { useState, useEffect, useRef, lazy, Suspense, startTransition } from 'react'
@@ -28,12 +29,6 @@ import { Flame, Music, Video, MessageCircle, Star, TrendingUp, Trophy, Zap, Spar
 const UpTrends = lazy(() => import('./components/UpTrends'))
 const BurstingVideos = lazy(() => import('./components/BurstingVideos'))
 
-const LazyFallback = () => (
-  <div className="flex items-center justify-center py-16">
-    <div className="w-6 h-6 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
-  </div>
-)
-
 const EMPTY_DATA = {
   kichu_rank: [], hot_memes: [], hot_songs: [], hot_videos: [],
   material_candidates: [], meme_materials: [], danmaku_words: [],
@@ -52,12 +47,13 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
   const activeTab = routeTab === 'meme-materials' ? 'memes' : routeTab
   const [data, setData] = useState(() => ({...EMPTY_DATA, ...initialData}))
   const topicList = useTopics(initialData?.topics, activeTab === 'dashboard' || activeTab === 'topics')
-  const [interactionQuality, setInteractionQuality] = useState([])
+  const [interactionQuality, setInteractionQuality] = useState(null)
   const [tagHeat, setTagHeat] = useState([])
   const [risingWords, setRisingWords] = useState([])
   const [risingMeta, setRisingMeta] = useState(null)
   const maxHeat = Math.max(...(data.hot_memes || []).map((m) => Number(m.heat) || 0), 1)
-  const [loading, setLoading] = useState(!initialData)
+  const [loadState, setLoadState] = useState(initialData ? 'ready' : 'pending')
+  const ready = loadState === 'ready'
   const hasPublicData = useRef(Boolean(initialData))
   const [preferencesReady, setPreferencesReady] = useState(!initialData)
   const [favorites, setFavorites] = useState([])
@@ -178,7 +174,12 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
 
   useEffect(() => {
     let cancelled = false
-    api.getInteractionQuality(20).then(res => { if (!cancelled && res.success) startTransition(() => setInteractionQuality(res.data || [])) }).catch(() => {})
+    api.getInteractionQuality(20).then(res => {
+      if (!cancelled && res.success) startTransition(() => setInteractionQuality(res.data || []))
+      else if (!cancelled) setInteractionQuality(previous => previous ?? [])
+    }).catch(() => {
+      if (!cancelled) setInteractionQuality(previous => previous ?? [])
+    })
     return () => { cancelled = true }
   }, [data.last_updated, isLive])
 
@@ -205,7 +206,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
 
   const loadData = async ({ background = false } = {}) => {
     const requestId = ++dashboardRequestRef.current
-    if (!background) setLoading(!hasPublicData.current)
+    if (!background && !hasPublicData.current) setLoadState('pending')
     try {
     const res = await api.getDashboard()
     if (requestId !== dashboardRequestRef.current) return false
@@ -227,7 +228,12 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
     }
     return false
     } catch { return false /* Retain the last successful public snapshot when offline. */ }
-    finally { if (requestId === dashboardRequestRef.current) startTransition(() => setLoading(false)) }
+    finally {
+      if (requestId === dashboardRequestRef.current) {
+        const next = hasPublicData.current ? 'ready' : 'error'
+        startTransition(() => setLoadState(next))
+      }
+    }
   }
   const loadFavorites = async () => { const res = await api.getFavorites(); if (res.success) startTransition(() => setFavorites(res.data || [])) }
   // 三态身份刷新：GET /auth/me → {admin, via, user}（口令超管 / B站管理员会话 / 访客）
@@ -323,7 +329,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
       <Sidebar
         tabGroups={tabGroups} devTab={devTab}
         activeTab={activeTab} onTabChange={setActiveTab}
-        onRefresh={handleRefresh} loading={loading} crawling={crawling}
+        onRefresh={handleRefresh} loading={loadState === 'pending'} crawling={crawling}
         lastUpdated={data.last_updated} isLive={isLive} liveExpired={liveExpired}
         onToggleFavorites={() => { if (!biliUser) { flashNotice('B站登录已下线，收藏功能暂不可用'); return } setShowFavorites(v => !v) }} favoritesCount={favorites.length}
         onOpenLogin={() => flashNotice('B站登录已下线，后续将接入官方授权')} biliUser={biliUser} onLogout={handleLogout}
@@ -348,22 +354,20 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
             )}
 
             {activeTab === 'topics' && <TopicRanking {...topicList} />}
-            {loading && activeTab !== 'topics' && (
-              <div className="flex items-center justify-center py-24">
-                <div className="flex flex-col items-center gap-4">
-                  <div className="w-9 h-9 border-[3px] border-primary-500 border-t-transparent rounded-full animate-spin" />
-                  <p className="text-xs text-haze-400">数据加载中…</p>
-                </div>
-              </div>
+            {!ready && activeTab !== 'topics' && activeTab !== 'not-found' && (
+              loadState === 'error' ? <div role="alert" className="kb-card p-8 text-center">
+                <p>暂时无法加载数据</p>
+                <button type="button" className="mt-3 rounded-lg bg-bili-default/10 px-4 py-2 text-haze-50" onClick={() => loadData()}>重新加载</button>
+              </div> : <PageSkeleton tab={activeTab} />
             )}
 
             {/* ═══════════ 总览 ═══════════ */}
-            {!loading && activeTab === 'dashboard' && (
+            {ready && activeTab === 'dashboard' && (
               <div className="dashboard-home" role="region" aria-label="总览" data-back-to-top-target tabIndex={-1}>
                 <DashboardOverview data={data} onNavigate={setActiveTab} />
                 <div className="dashboard-columns">
                   <div className="kb-sections">
-                    <Suspense fallback={<LazyFallback />}><BurstingVideos /></Suspense>
+                    <Suspense fallback={<BurstSkeleton />}><BurstingVideos /></Suspense>
 
                     <DashboardRanking meta={data.kichu_rank_meta} videos={data.kichu_rank || []} formatNumber={formatNumber}
                                       onViewAll={() => setActiveTab('kichu-rank')} />
@@ -382,10 +386,11 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
 
                   <div className="kb-sections dashboard-rail">
                     <Section title="专题榜" icon={<Layers size={20} className="text-primary-500" />}>
+                      {!topicList.topics && !topicList.error ? <TopicSkeleton/> :
                       <PublicLink tabId="topics" onNavigate={setActiveTab} className="block">
                         {topicList.topics?.[0] ? <TopicArt topic={topicList.topics[0]} compact /> :
                           <span className="kb-card block p-4">进入专题大厅 →</span>}
-                      </PublicLink>
+                      </PublicLink>}
                     </Section>
                     <Section title="热门 BGM" moreTab="songs" more={() => setActiveTab('songs')} moreText="全部热歌" icon={<Music size={20} className="text-primary-500" />}>
                       <div className="kb-card overflow-hidden">
@@ -436,20 +441,20 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
                 </div>
 
                 <Section title="互动质量宝藏视频" icon={<Sparkles size={20} className="text-neon-amber" />}
-                         desc={interactionQuality.length > 0 ? '近 14 天 · 百万播放以下。按点赞、投币、收藏、分享、评论与弹幕的同龄分位综合排序；「宝藏」表示低播放、高投币率。' : null}>
-                  <div className="dashboard-treasures">
+                         desc={interactionQuality?.length > 0 ? '近 14 天 · 百万播放以下。按点赞、投币、收藏、分享、评论与弹幕的同龄分位综合排序；「宝藏」表示低播放、高投币率。' : null}>
+                  {interactionQuality === null ? <TreasureSkeleton/> : <div className="dashboard-treasures">
                     {interactionQuality.slice(0, 10).map((v, i) => (
                       <InteractionQualityCard key={v.bvid} video={v} rank={i + 1}
                                               formatNumber={formatNumber} delay={d(i, 35)} />
                     ))}
                     {interactionQuality.length === 0 && <EmptyHint text="近 14 天暂无符合条件的互动质量视频（需最新批次视频观测）" />}
-                  </div>
+                  </div>}
                 </Section>
               </div>
             )}
 
             {/* ═══════════ 鬼畜榜 ═══════════ */}
-            {!loading && activeTab === 'kichu-rank' && (
+            {ready && activeTab === 'kichu-rank' && (
               <>
                 <ContentHeading backToTopTarget title="鬼畜区排行榜" icon={<RankingHeadingIcon />}
                                 description="查看 B 站鬼畜区近期热门作品。" />
@@ -465,7 +470,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
             )}
 
             {/* ═══════════ 热梗 ═══════════ */}
-            {!loading && activeTab === 'memes' && (
+            {ready && activeTab === 'memes' && (
               <>
                 <ContentHeading backToTopTarget title="热梗库" icon={<Flame />}
                   description="展开关键词，查看作品、UP 主和 BGM 素材。" />
@@ -480,7 +485,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
             )}
 
             {/* ═══════════ 热歌 ═══════════ */}
-            {!loading && activeTab === 'songs' && (
+            {ready && activeTab === 'songs' && (
               <>
                 <ContentHeading backToTopTarget title="热门BGM库" icon={<Music />}
                                 description="音乐区 + 鬼畜区热门作品，适合做 BGM 的素材。" />
@@ -497,7 +502,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
             )}
 
             {/* ═══════════ 潜力视频 ═══════════ */}
-            {!loading && activeTab === 'videos' && (
+            {ready && activeTab === 'videos' && (
               <>
                 <ContentHeading backToTopTarget title="鬼畜潜力视频" icon={<Zap />}
                                 description="已发布的鬼畜作品中具有爆发潜力的视频。" />
@@ -513,7 +518,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
             )}
 
             {/* ═══════════ 素材发掘 ═══════════ */}
-            {!loading && activeTab === 'materials' && (
+            {ready && activeTab === 'materials' && (
               <>
                 <ContentHeading backToTopTarget title="鬼畜素材发掘" icon={<DiscoveryHeadingIcon />}
                                 description="从鬼畜作品中寻找常用标签和创作线索。" />
@@ -579,7 +584,7 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
             )}
 
             {/* ═══════════ 弹幕 & 评论 ═══════════ */}
-            {!loading && activeTab === 'danmaku' && (
+            {ready && activeTab === 'danmaku' && (
               <div className="kb-sections max-w-6xl">
                 <ContentHeading backToTopTarget title="弹幕 & 评论" icon={<MessageCircle />}
                                 description="查看升温热词、弹幕词云和精选评论。" />
@@ -634,8 +639,8 @@ export default function App({initialTab, initialData, initialAux, renderYear} = 
             )}
 
             {/* ═══════════ UP主动态 ═══════════ */}
-            {!loading && activeTab === 'up-trends' && (
-                <Suspense fallback={<LazyFallback />}><UpTrends formatNumber={formatNumber} isAdmin={isAdmin} initialPublicAnalysis={initialAux?.sections?.['up-trends']?.data?.up_analysis} initialRenderYear={renderYear} /></Suspense>
+            {ready && activeTab === 'up-trends' && (
+                <Suspense fallback={<PageSkeleton tab="up-trends" />}><UpTrends formatNumber={formatNumber} isAdmin={isAdmin} initialPublicAnalysis={initialAux?.sections?.['up-trends']?.data?.up_analysis} initialRenderYear={renderYear} /></Suspense>
             )}
             <PublicSnapshotTime bootstrap={initialAux} tab={routeTab} />
           </div>
