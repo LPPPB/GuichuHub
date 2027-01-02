@@ -4,7 +4,7 @@ import {beforeEach, expect, it, vi} from 'vitest'
 import MemeReviewCenter from './MemeReviewCenter'
 import {api} from '../utils/api'
 
-vi.mock('../utils/api', () => ({api: {memeReview: vi.fn(), getMemeSeedWords: vi.fn(), saveMemeSeedWords: vi.fn()}}))
+vi.mock('../utils/api', () => ({api: {vocabulary: vi.fn(), memeReview: vi.fn(), getMemeSeedWords: vi.fn(), saveMemeSeedWords: vi.fn()}}))
 beforeEach(() => {
   vi.clearAllMocks()
   api.getMemeSeedWords.mockResolvedValue({success:true,data:{words:['哈基米'],version:4,links:{}}})
@@ -183,4 +183,37 @@ it('reports the scope of a pending hide even on the other board and allows retur
   await user.click(screen.getByRole('button',{name:'预览调整'}))
   await user.click(await screen.findByRole('button',{name:'继续编辑'}))
   expect(screen.getByText(/热梗库 1 项/)).toBeVisible()
+})
+
+it('reviews AI categories before saving a versioned stopword list and preserves edits on conflict', async () => {
+  const user = userEvent.setup()
+  const view = (await api.memeReview('overview')).data
+  view.revision = 9
+  view.dictionary = [{id:'a',name:'放映厅',aliases:['放映小厅']},{id:'b',name:'AI影视',aliases:[]}]
+  view.preview.boards.hot_memes = [{meme_id:'a',keyword:'放映厅'},{meme_id:'b',keyword:'AI影视'}]
+  api.memeReview.mockImplementation(async path => ({success:true,data:path==='overview'?view:{
+    revision:9,suggestions:[{meme_id:'a',category:'栏目',reason:'栏目名'},{meme_id:'b',category:'泛标签',reason:'分类名'}],
+  }}))
+  api.vocabulary.mockResolvedValueOnce({success:true,data:{
+    versions:{meme_stopwords:4},rules:{meme_stopwords:{categories:{栏目:['旧词'],泛标签:['通用']}}},
+  }}).mockResolvedValueOnce({success:false,message:'规则版本冲突'}).mockResolvedValueOnce({success:true})
+  render(<MemeReviewCenter models={{deepseek:{configured:true,revision:'v1',models:[{enabled:true,id:'flash',name:'快速'}]}}}/>)
+  await user.click(await screen.findByText('分类过滤'))
+  await user.selectOptions(await screen.findByLabelText('分类模型'),'deepseek:flash:v1')
+  await user.click(screen.getByText('AI 自动分类'))
+  expect(api.memeReview).toHaveBeenLastCalledWith('assistant','POST',expect.objectContaining({
+    mode:'classify_filters',board:'hot_memes',ids:['a','b'],model:'flash',revision:'v1',
+  }))
+  await screen.findByText('确认停用 2 个词')
+  expect(api.vocabulary).toHaveBeenCalledTimes(1)
+  await user.selectOptions(screen.getByLabelText('AI影视的过滤分类'),'')
+  await user.selectOptions(screen.getByLabelText('放映厅的过滤分类'),'泛标签')
+  expect(screen.getByText('· 放映厅')).toBeInTheDocument()
+  await user.click(screen.getByText('确认停用 1 个词'))
+  await screen.findByText('规则版本冲突')
+  expect(api.vocabulary).toHaveBeenLastCalledWith('PUT',{name:'meme_stopwords',version:4,
+    value:{categories:{栏目:['旧词'],泛标签:['通用','放映厅']}}})
+  expect(screen.getByLabelText('放映厅的过滤分类')).toHaveValue('泛标签')
+  await user.click(screen.getByText('确认停用 1 个词'))
+  await screen.findByText('已将 1 个词加入双库停用名单。')
 })

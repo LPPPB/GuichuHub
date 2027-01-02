@@ -3,13 +3,17 @@ import {useEffect, useState} from 'react'
 import {api} from '../utils/api'
 
 const btn='border border-slate-300 rounded-lg px-3 py-2 text-sm disabled:opacity-50'
-export default function MemeAssistant({data,preview,proposal,busy,stage,dictionaryEdit,models,onSettings}){
-  const [selected,setProvider]=useState('local'), [text,setText]=useState('')
-  const available=models ?? data.assistant
-  const choices=Object.entries(available||{}).filter(([id,info])=>providers[id]&&info.configured)
+export function reviewModels(available){
+  return Object.entries(available||{}).filter(([id,info])=>providers[id]&&info.configured)
     .flatMap(([provider,info])=>(info.models||[]).filter(row=>row.enabled).map(row=>({
       ...row,provider,revision:info.revision,value:provider+':'+row.id+':'+info.revision,
     })))
+}
+
+export default function MemeAssistant({data,preview,proposal,busy,stage,dictionaryEdit,models,onSettings}){
+  const [selected,setProvider]=useState('local'), [text,setText]=useState('')
+  const available=models ?? data.assistant
+  const choices=reviewModels(available)
   const model=choices.find(o=>o.value===selected)
   const provider=selected==='local'?'local':model?.provider
   const [pending,setPending]=useState(false), [result,setResult]=useState(null), [error,setError]=useState('')

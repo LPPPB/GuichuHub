@@ -190,3 +190,36 @@ def test_corrupt_metadata_never_reactivates_a_default_or_breaks_other_providers(
     status = capabilities()
     assert not status['mimo']['configured'] and status['mimo']['models'] == []
     assert status['deepseek']['configured']
+
+
+def test_filter_suggestions_are_scoped_and_validated(monkeypatch):
+    import json
+    from collectors import bilibili
+    from services import meme_assistant as assistant
+
+    monkeypatch.setattr(bilibili, 'load_meme_stopwords', lambda: {'栏目词': ['旧词']})
+    monkeypatch.setattr(assistant, 'resolve_model', lambda *args: TOKEN)
+    complete = Mock()
+    monkeypatch.setattr(assistant, '_completion', complete)
+    view = dict(dictionary=[dict(id='a', name='放映厅'), dict(id='b', name='AI影视')],
+                revision=7, preview=dict(boards=dict(meme_materials=[dict(meme_id='a')]),
+                                        candidates=dict(meme_materials=[dict(meme_id='b')])))
+    body = dict(mode='classify_filters', ids=['a'], board='meme_materials',
+                provider='deepseek', model='test', revision='rev')
+    with pytest.raises(ValueError):
+        assistant.suggest(dict(body, ids=['unknown']), view)
+    complete.assert_not_called()
+    action = dict(id=1, category='栏目词', reason='栏目名称')
+    complete.return_value = json.dumps(dict(actions=[action]))
+    assert assistant.suggest(body, view) == dict(revision=7, suggestions=[
+        dict(meme_id='a', category='栏目词', reason='栏目名称')])
+    payload = json.loads(complete.call_args.args[1][1]['content'])
+    assert [r['term'] for r in payload['samples']] == ['放映厅']
+    assert payload['categories'] == ['栏目词']
+    for changes in [dict(id=True), dict(id=2), dict(category='新分类'), dict(reason='')]:
+        complete.return_value = json.dumps(dict(actions=[dict(action, **changes)]))
+        with pytest.raises(ValueError):
+            assistant.suggest(body, view)
+    complete.return_value = json.dumps(dict(actions=[action, action]))
+    with pytest.raises(ValueError):
+        assistant.suggest(dict(body, ids=['a', 'b']), view)

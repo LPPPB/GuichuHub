@@ -6,7 +6,7 @@ import {byHeat, nameOf, reviewLimits} from '../utils/memeReviewSelection'
 const control = 'inline-flex min-h-8 min-w-8 items-center justify-center rounded-md text-slate-600 hover:bg-sky-100 hover:text-sky-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600 disabled:opacity-30'
 const utility = 'rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40'
 
-export default function MemeReviewSelection({selection, onChange, onInspect, onSeed, disabled, onManage, newIds, focused}) {
+export default function MemeReviewSelection({selection, onChange, onInspect, onSeed, onFilter, disabled, onManage, newIds, focused}) {
   const {board, selected, candidates, effective}=selection
   const limit=reviewLimits[board]
   const [query,setQuery]=useState('')
@@ -138,6 +138,7 @@ export default function MemeReviewSelection({selection, onChange, onInspect, onS
       </summary>
       <div className="mt-1 flex flex-wrap gap-1 pl-8">
         <button className={utility} onClick={()=>onInspect(entry)}>查看 BV 证据</button>
+        <button className={utility} disabled={disabled} onClick={e=>{e.currentTarget.closest('details').open=false;onFilter([entry])}}>加入过滤名单</button>
         <button className={utility} onClick={()=>onManage(entry)}>管理这个词</button>
         {selected.includes(entry)&&<label className="text-xs">移到第 <select aria-label={'指定名次 '+nameOf(entry)} disabled={disabled} value={selected.indexOf(entry)} onChange={e=>move(entry,Number(e.target.value))}>
           {selected.map((_,i)=><option key={i} value={i}>{i+1}</option>)}</select> 位</label>}
@@ -191,6 +192,7 @@ export default function MemeReviewSelection({selection, onChange, onInspect, onS
       className={`min-w-0 space-y-3 rounded-xl border p-3 sm:p-4 ${target?.zone==='selected' ? 'border-sky-500 bg-sky-100' : 'border-sky-200 bg-sky-50/70'}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold text-slate-900">当前展示 <span className="ml-1 text-xs font-medium tabular-nums text-slate-600">{selected.length} / {limit}</span></h3>
+        <button className={utility} disabled={disabled || !selected.length} onClick={()=>onFilter(selected)}>分类过滤</button>
         <button className={utility} disabled={disabled || selected.length<2 || selected.every((row,i)=>!i || byHeat(selected[i-1],row)<=0)} onClick={()=>onChange([...selected].sort(byHeat))}>按热度排序</button>
       </div>
       <p className="text-xs text-slate-600">{selected.length===limit ? '已满额，加入新词会将最后一项移回备选。' : '拖动调序 · 点词看证据 · 减号隐藏或取消补录'}</p>
@@ -201,6 +203,7 @@ export default function MemeReviewSelection({selection, onChange, onInspect, onS
       className={`min-w-0 space-y-3 rounded-xl border p-3 sm:p-4 ${target?.zone==='candidates' ? 'border-sky-500 bg-sky-50' : 'border-slate-200 bg-white'}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold text-slate-900">可补录 <span className="ml-1 text-xs font-medium tabular-nums text-slate-600">{candidates.length} 词</span></h3>
+        <button className={utility} disabled={disabled || !filtered.length} onClick={()=>onFilter(filtered.slice(page*24,page*24+24))}>过滤本页</button>
         <input className="min-w-0 max-w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm" aria-label="搜索备选词" placeholder="搜索备选词" value={query} onChange={event=>{setPage(0);setQuery(event.target.value)}}/>
       </div>
       <p className="text-xs text-slate-600">共 {filtered.length} 个匹配 · 加号按热度插入 · 调整保留 24 小时</p>

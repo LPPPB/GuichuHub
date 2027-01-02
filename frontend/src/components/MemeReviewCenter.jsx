@@ -3,6 +3,7 @@ import { ChevronDown, History, RefreshCw, Sparkles, Search, ClipboardList } from
 import { api } from '../utils/api'
 import { nameOf, reviewSelection, selectionAdjustments } from '../utils/memeReviewSelection'
 import MemeReviewSelection from './MemeReviewSelection'
+import ReviewFilters from './ReviewFilters'
 import MemeAssistant from './MemeAssistant'
 import { Tabs, Sheet, labels, actions, date, keyOf, wordsOf, check } from './ReviewControls'
 import { HistoryView, Confirmation, Summary } from './ReviewPublish'
@@ -46,6 +47,7 @@ export default function MemeReviewCenter({ route, navigate, initialTab = 'today'
     [busy, setBusy] = useState(false)
   const [draftRevision, setDraftRevision] = useState(0),
     [saved, setSaved] = useState(empty)
+  const [filters, setFilters] = useState(null)
   const [detail, setDetail] = useState(null),
     [form, setForm] = useState(null),
     [linked, setLinked] = useState('')
@@ -79,6 +81,7 @@ export default function MemeReviewCenter({ route, navigate, initialTab = 'today'
   current.current = { preview, undo, count, busy, data, seedDirty, proposal, route }
 
   function closeSheets() {
+    setFilters(null)
     setDetail(null)
     setForm(null)
     setPreview(null)
@@ -533,6 +536,7 @@ export default function MemeReviewCenter({ route, navigate, initialTab = 'today'
               disabled={busy || !!preview}
               newIds={new Set(added.map((r) => r.meme_id))}
               focused={detail?.items[detail.index]?.id}
+              onFilter={(rows) => setFilters({ rows, revision: data.revision })}
               onInspect={inspect}
               onManage={(entry) => edit({ type: 'edit', id: entry.meme_id })}
               onSeed={(r) => seed({ id: r.meme_id, name: nameOf(r) })}
@@ -584,6 +588,20 @@ export default function MemeReviewCenter({ route, navigate, initialTab = 'today'
           {tab === 'history' && <HistoryView {...{ data, name, run, previewUndo, busy }} />}
         </Tabs>
       </div>
+      {filters && (
+        <ReviewFilters
+          {...{ board, pending, rulesDirty, data, models, filters }}
+          close={() => setFilters(null)}
+          afterSave={(n) => {
+            setFilters(null)
+            window.dispatchEvent(new Event('kichu:word-rules-changed'))
+            run(async () => {
+              setMessage('已将 ' + n + ' 个词加入双库停用名单。')
+              await Promise.all([load(), loadSeeds(true)])
+            })
+          }}
+        />
+      )}
       {(seenRules || vocab) && (
         <div hidden={!vocab}>
           <VocabularyWorkspace
