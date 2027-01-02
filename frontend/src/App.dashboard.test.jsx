@@ -91,3 +91,41 @@ it('opens the same topic ranking from the dashboard card and sidebar', async () 
   expect(screen.getByRole('link', {name: /司凤版音乐/})).toHaveAttribute('href', '/rankings/topics/sifeng-music')
   expect(screen.getByRole('link', {name: '专题榜', exact: true})).toHaveAttribute('aria-current', 'page')
 })
+
+it('keeps the home skeleton until dashboard data arrives, then loads sections independently', async () => {
+  let finish
+  api.getDashboard.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+  api.getBurstingVideos.mockReturnValueOnce(new Promise(() => {}))
+  const { container } = render(<App />)
+  expect(screen.getByText('正在加载首页')).toBeInTheDocument()
+  const checkBurstCard = () => {
+    const card = container.querySelector('.gh-sk-rows')
+    expect(card).toHaveClass('kb-card')
+    expect(card.className).not.toMatch(/bg-white|border-slate|shadow-sm/)
+    expect(card.querySelectorAll('.gh-sk-row')).toHaveLength(8)
+  }
+  checkBurstCard()
+  expect(container.querySelectorAll('.gh-sk-stat')).toHaveLength(4)
+  expect(container.querySelector('.gh-loading a, .gh-loading button')).toBeNull()
+  finish({ success: true, data: { kichu_rank: videos } })
+  expect(await screen.findByText('摘要测试视频 1')).toBeVisible()
+  expect(screen.queryByText('正在加载首页')).not.toBeInTheDocument()
+  expect(await screen.findByText('正在加载爆发视频')).toBeInTheDocument()
+  checkBurstCard()
+})
+
+it('offers a retry after initial failure and removes the skeleton on success', async () => {
+  api.getDashboard.mockRejectedValueOnce(new Error('offline'))
+  render(<App />)
+  const retry = await screen.findByRole('button', {name:'重新加载'})
+  expect(screen.queryByText('正在加载首页')).not.toBeInTheDocument()
+  await userEvent.click(retry)
+  expect(await screen.findByText('摘要测试视频 1')).toBeVisible()
+})
+
+it('keeps initial public rows visible during the background request', () => {
+  api.getDashboard.mockReturnValueOnce(new Promise(() => {}))
+  render(<App initialTab="dashboard" initialData={{ kichu_rank: videos }} />)
+  expect(screen.queryByText('正在加载首页')).not.toBeInTheDocument()
+  expect(screen.getByText('摘要测试视频 1')).toBeVisible()
+})

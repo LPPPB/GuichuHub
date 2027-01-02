@@ -1,4 +1,5 @@
 // <!-- Lucian UX/UI Prompt #044 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#044 -->
+import { ChartSkeleton } from './LoadingSkeleton'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import './ObservationPanel.css'
 
@@ -34,7 +35,7 @@ export default function ObservationPanel({ id, open, bvid, observedAt }) {
         <div className="obs-disclosure-content">
           {(open || retained) && (
             <div id={id} className="video-card-panel">
-              <Suspense fallback={<p className="obs-loading text-xs text-haze-400">加载趋势图表…</p>}>
+              <Suspense fallback={<ChartSkeleton/>}>
                 <ObsTrendChart bvid={bvid} observedAt={observedAt} />
               </Suspense>
             </div>

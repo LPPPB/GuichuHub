@@ -1,3 +1,4 @@
+import { TopicSkeleton } from './LoadingSkeleton'
 import { startTransition, useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, Disc3 } from 'lucide-react'
 import { api } from '../utils/api'
@@ -79,7 +80,7 @@ export default function TopicRanking({topics, error}) {
           <span>{work.views.toLocaleString('zh-CN')} 播放{work.observed !== detail.updated &&
             <small className="block text-haze-400">{work.observed ? new Date(work.observed*1000).toLocaleDateString('zh-CN') : '首期快照'}</small>}</span>
         </a></li>)}</ol>
-    </> : <p role="status">{failure || '正在加载专题…'}</p>}
+    </> : failure ? <p role="status">{failure}</p> : <TopicSkeleton/>}
   </section>
   const count = topics?.length || 0
   const pos = count ? index % count : 0
@@ -106,6 +107,6 @@ export default function TopicRanking({topics, error}) {
         <div className="grid gap-4 md:grid-cols-2">{topics.map(t =>
           <a key={t.id} href={link(t)}><TopicArt topic={t} compact /></a>)}</div>
       </>}
-    </> : <p role="status">{error || (topics ? '暂无已发布专题' : '正在加载专题…')}</p>}
+    </> : error || topics ? <p role="status">{error || '暂无已发布专题'}</p> : <TopicSkeleton/>}
   </section>
 }

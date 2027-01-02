@@ -20,14 +20,10 @@
 }
 /* Reserve the toolbar and 200px chart while either lazy import or data is pending. */
 .obs-disclosure .obs-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   min-height: 242px;
 }
 @media (prefers-reduced-motion: reduce) {
   .obs-disclosure, .obs-disclosure .obs-disclosure-content { transition: none; }
-  .obs-disclosure .animate-spin { animation: none; }
 }
 /* Ease down to a shorter message if the response is empty or an error. */
 @media (prefers-reduced-motion: no-preference) {

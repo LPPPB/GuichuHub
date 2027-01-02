@@ -1,3 +1,4 @@
+import { BurstSkeleton } from './LoadingSkeleton'
 import ContentHeading from './ContentHeading'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { Flame, TrendingUp, AlertTriangle, ChevronDown, ChevronUp, Zap } from 'lucide-react'
@@ -139,16 +140,7 @@ export default function BurstingVideos() {
     return () => { cancelled = true; clearInterval(timer) }
   }, [])
 
-  if (loading) {
-    return (
-      <section>
-        <ContentHeading as="h2" title="正在爆发" />
-        <div className="kb-card p-5"><div className="inner">
-          <div className="text-sm text-haze-400 py-4 text-center">加载增速数据...</div>
-        </div>
-      </div></section>
-    )
-  }
+  if (loading) return <BurstSkeleton/>
 
   if (!videos || videos.length === 0) return null
 

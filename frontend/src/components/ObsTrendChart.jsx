@@ -1,3 +1,4 @@
+import { ChartSkeleton } from './LoadingSkeleton'
 import { trendLine } from './trendLine'
 import { useState, useMemo, useEffect } from 'react'
 import EChart from './EChart'
@@ -153,14 +154,7 @@ export default function ObsTrendChart({ bvid, observedAt, points: demoPoints }) 
     }
   }, [points, active])
 
-  if (loading) {
-    return (
-      <div className="obs-loading flex items-center justify-center py-8 text-sm text-slate-400">
-        <div className="w-4 h-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin mr-2" />
-        加载观测数据...
-      </div>
-    )
-  }
+  if (loading) return <ChartSkeleton/>
 
   if (error) {
     return <div className="py-6 text-center text-sm text-slate-400">{error}</div>
