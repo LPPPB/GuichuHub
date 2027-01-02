@@ -1,3 +1,4 @@
+import { BurstSkeleton } from './LoadingSkeleton'
 import ContentHeading from './ContentHeading'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { Flame, TrendingUp, AlertTriangle, ChevronDown, ChevronUp, Zap } from 'lucide-react'
@@ -139,16 +140,7 @@ export default function BurstingVideos() {
     return () => { cancelled = true; clearInterval(timer) }
   }, [])
 
-  if (loading) {
-    return (
-      <section>
-        <ContentHeading as="h2" title="正在爆发" />
-        <div className="kb-card p-5"><div className="inner">
-          <div className="text-sm text-haze-400 py-4 text-center">加载增速数据...</div>
-        </div>
-      </div></section>
-    )
-  }
+  if (loading) return <BurstSkeleton/>
 
   if (!videos || videos.length === 0) return null
 
@@ -184,7 +176,7 @@ export default function BurstingVideos() {
                     rel="noopener noreferrer"
                     className="kb-burst-row group hover:bg-[rgba(var(--void-800),0.35)] transition-colors -mx-1 px-1 rounded-md"
                   >
-                    {/* [A] 排名色块（2.5rem 固定列宽） */}
+                    {/* [A] 排名（桌面独立列，手机封面角标） */}
                     <div
                       data-col="rank"
                       className={`w-10 h-8 rounded-lg inline-flex items-center justify-center text-[13px] font-bold shrink-0 ${
@@ -208,9 +200,9 @@ export default function BurstingVideos() {
                       </div>
                       {/* 文字列：Zap⚡ + 标题（大粗字） + UP 主小字 */}
                       <div className="min-w-0 flex flex-col justify-center flex-1">
-                        <div className="flex items-center gap-1 min-w-0">
+                        <div className="kb-burst-title-row flex items-center gap-1 min-w-0">
                           {v.is_bursting && <Zap size={14} className="text-neon-rose shrink-0 -mt-[1px]" />}
-                          <span className="text-[15px] font-bold text-haze-50 truncate leading-snug group-hover:text-primary-500 transition-colors">
+                          <span className="kb-burst-title text-[15px] font-bold text-haze-50 truncate leading-snug group-hover:text-primary-500 transition-colors">
                             {v.title}
                           </span>
                         </div>

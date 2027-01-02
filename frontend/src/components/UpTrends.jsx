@@ -1,3 +1,4 @@
+import { PageSkeleton } from './LoadingSkeleton'
 import { trendLine } from './trendLine'
 import ContentTypeDonut from './ContentTypeDonut'
 import ContentHeading from './ContentHeading'
@@ -855,13 +856,8 @@ function UpTrendsInner({ formatNumber, isAdmin, initialPublicAnalysis, initialRe
   }, [view, upTrendsList, data])
 
   // ─── Phase: checking ───
-  if (phase === 'checking') {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <div className="w-8 h-8 border-4 border-primary-500 border-t-transparent rounded-full animate-spin" />
-        <div className="ml-3"><ContentHeading title="UP主动态" icon={<Users />} description="正在检查观测配置…" /></div>
-      </div>
-    )
+  if (phase === 'checking' || (phase === 'loading' && !progress)) {
+    return <PageSkeleton tab="up-trends"/>
   }
 
   // ─── Phase: setup ───

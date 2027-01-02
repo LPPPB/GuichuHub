@@ -1,8 +1,11 @@
-import { ThumbsUp, Quote, ExternalLink, MessageSquare, MapPin, BadgeCheck, Heart } from 'lucide-react'
+import { useId, useState } from 'react'
+import './HomeComments.css'
+import { ChevronDown, ThumbsUp, Quote, ExternalLink, MessageSquare, MapPin, BadgeCheck, Heart } from 'lucide-react'
 import { proxyImage } from '../utils/image'
 import './ContentLabels.css'
 
 export default function CommentList({ comments = [], formatNumber, compact = false }) {
+  if (compact) return <HomeComments comments={comments} formatNumber={formatNumber}/>
   return (
     <div className="kb-card overflow-hidden">
       <div className="inner">
@@ -11,51 +14,7 @@ export default function CommentList({ comments = [], formatNumber, compact = fal
         ) : (
           <div className="divide-y divide-white/5">
             {comments.map((comment, idx) => {
-              const videoUrl = comment.source_bvid
-                ? `https://www.bilibili.com/video/${comment.source_bvid}/${comment.rpid ? `#reply${comment.rpid}` : ''}`
-                : null
-
-              // compact 模式（总览侧栏）：左侧封面缩略图 + 评论内容，密度低但保留封面
-              if (compact) {
-                const cover = (
-                  <div className="relative shrink-0 w-20 h-[45px] rounded-lg overflow-hidden bg-void-700 mt-0.5">
-                    {comment.source_cover && (
-                      <img
-                        src={proxyImage(comment.source_cover)}
-                        alt={comment.source_video || ''}
-                        className="w-full h-full object-cover"
-                        onError={(e) => { e.target.style.display = 'none' }}
-                      />
-                    )}
-                  </div>
-                )
-                return (
-                  <div key={`${comment.source_bvid}-${idx}`}>
-                    {videoUrl ? (
-                      <a
-                        href={videoUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex gap-3 p-4 hover:bg-white/5 transition-colors group cursor-pointer"
-                        title={`点击跳转到原视频：${comment.source_video || ''}`}
-                      >
-                        {cover}
-                        <div className="flex-1 min-w-0">
-                          <CommentContent comment={comment} formatNumber={formatNumber} link compact />
-                        </div>
-                      </a>
-                    ) : (
-                      <div className="flex gap-3 p-4 hover:bg-white/5 transition-colors">
-                        {cover}
-                        <div className="flex-1 min-w-0">
-                          <CommentContent comment={comment} formatNumber={formatNumber} compact />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )
-              }
-
+              const videoUrl = commentUrl(comment)
               return (
                 <div key={`${comment.source_bvid}-${idx}`} className="flex">
                   {/* Left: Comment content */}
@@ -113,7 +72,62 @@ export default function CommentList({ comments = [], formatNumber, compact = fal
   )
 }
 
-function CommentContent({ comment, formatNumber, link, compact = false }) {
+function commentUrl(comment) {
+  return comment.source_bvid
+    ? `https://www.bilibili.com/video/${comment.source_bvid}/${comment.rpid ? `#reply${comment.rpid}` : ''}`
+    : null
+}
+
+const previewCount = 5
+
+function HomeComments({ comments, formatNumber }) {
+  const [expanded, setExpanded] = useState(false)
+  const id = useId()
+  const visible = expanded ? comments : comments.slice(0, previewCount)
+
+  return (
+    <div className="kb-card home-comments">
+      {comments.length === 0 && <p className="p-6 text-center text-haze-400">暂无评论</p>}
+      <ul id={id}>
+        {visible.map((comment, index) => {
+          const url = commentUrl(comment)
+          const Row = url ? 'a' : 'div'
+          const linkProps = url ? { href: url, target: '_blank', rel: 'noopener noreferrer', title: comment.source_video } : {}
+          return (
+            <li key={comment.rpid || index}>
+              <Row className="home-comment" {...linkProps}>
+                <div className="home-comment-copy">
+                  <p><CommentMessage message={comment.content} emotes={comment.emotes}/></p>
+                  <div className="home-comment-meta">
+                    <span className="truncate">{comment.author}</span>
+                    {comment.likes != null && <span className="home-comment-likes">
+                      <ThumbsUp size={13} aria-hidden="true"/>
+                      <span className="sr-only">点赞 </span>{formatNumber(comment.likes)}
+                    </span>}
+                  </div>
+                </div>
+                {comment.source_cover && (
+                  <img className="home-comment-cover rounded-lg overflow-hidden bg-void-700"
+                    src={proxyImage(comment.source_cover)} alt="" loading="lazy"
+                    onError={event => { event.currentTarget.hidden = true }}
+                    onLoad={event => { event.currentTarget.hidden = false }}/>
+                )}
+                {url && <span className="sr-only">{comment.rpid ? '查看原评论' : '查看原视频'} {comment.source_video}</span>}
+              </Row>
+            </li>
+          )
+        })}
+      </ul>
+      {comments.length > previewCount && (
+        <button type="button" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(value => !value)}>
+          {expanded ? '收起评论' : '展开更多评论'}<ChevronDown size={14} aria-hidden="true"/>
+        </button>
+      )}
+    </div>
+  )
+}
+
+function CommentContent({ comment, formatNumber, link }) {
   return (
     <div className="flex gap-3">
       <Quote className="text-neon-amber flex-shrink-0 mt-1" size={18} />
@@ -156,7 +170,7 @@ function CommentContent({ comment, formatNumber, link, compact = false }) {
               <span className="font-medium text-haze-300 truncate max-w-[140px]">
                 {comment.author}
               </span>
-              {comment.author_level > 0 && !compact && (
+              {comment.author_level > 0 && (
                 <span className="inline-flex items-center text-[9px] px-1.5 py-px rounded bg-white/5 text-neon-cyan border border-white/10 flex-shrink-0">
                   LV{comment.author_level}
                 </span>

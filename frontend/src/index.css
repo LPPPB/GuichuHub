@@ -440,8 +440,35 @@ html.dark {
   }
   .kb-burst-row:last-child { border-bottom: none; }
   @media (max-width: 640px) {
-    /* 小屏：隐藏 Sparkline 列保留三列即可 */
-    .kb-burst-row { grid-template-columns: 2.5rem minmax(0, 1fr) auto; }
+    /* 排名与封面共享起点，标题换行时角标仍锚定在封面左上角。 */
+    .kb-burst-row { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; --burst-pill-pad: 8px; }
+    .kb-burst-row > [data-col="meta"] { grid-area: 1 / 1; margin-left: 6px; gap: 8px; }
+    .kb-burst-row > [data-col="rank"] {
+      grid-area: 1 / 1;
+      justify-self: start;
+      z-index: 1;
+      translate: 0 -15px;
+      width: 19px;
+      height: 17px;
+      font-size: 11px;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      border-radius: 5px;
+      color: white;
+      box-shadow: 0 0 0 1.5px var(--home-card-bg);
+    }
+    .kb-burst-row:nth-child(n+4) > [data-col="rank"] { background: #555862; }
+    .kb-burst-row .kb-burst-title {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 18px;
+    }
+    .kb-burst-row .kb-burst-title-row { align-items: flex-start; }
+    .kb-burst-row .kb-burst-title-row svg { margin-top: 2px; }
+    .kb-burst-row > [data-col="value"] { min-width: 76px; }
     .kb-burst-row > [data-col="spark"] { display: none; }
   }
   /* 增速 PILL 徽章：极简 纯色不透明 + 白字（避免与玻璃感 kb-chip 混淆） */
@@ -450,7 +477,7 @@ html.dark {
     align-items: center;
     gap: 0.25rem;
     border-radius: 9999px;
-    padding: 0.25rem 0.75rem;
+    padding: 0.25rem var(--burst-pill-pad, 0.75rem);
     font-size: 0.72rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
